@@ -194,12 +194,17 @@ const Madplan = (() => {
     mpUdskift(el) { const [i, s] = el.dataset.v.split(':'); popup(Number(i), s); },
     mpVaelg(el) { const d = ST.plan[aaben.dag], s = aaben.s; lukArk(); goer(() => { d[s] = el.dataset.v; }); },
     async mpHjemme() { // ingredienserne derhjemme i et popupvindue. Ændringer slår igennem i planen med det samme.
-      const d = ark(`<h2>Ingredienser</h2>
+      const d = ark(`<div class="mangler-top"><h2>Ingredienser</h2><button type="button" class="knap slet felt felt-s" data-tpid="mp-ryd-ingredienser" data-h="mpRydHjemme">Ryd ingredienser</button></div>
         <label class="skift" data-tpid="uden-krydderier"><input type="checkbox" id="udenkryd" ${udenKryd() ? 'checked' : ''}> <span>Ignorér krydderier</span></label>
         <div id="hj-boks" data-tpid="hj-boks"></div>
         <div class="rakke"><button type="button" class="knap" data-h="ingOversigt">${ik('tag')} Se alle ingredienser</button>${Ikoner.rund('luk', 'Luk', 'data-tpid="mp-luk" data-h="lukArk"')}</div>`);
       $('.ark-bag', d).addEventListener('click', lukArk);
       await Hjemme.vis($('#hj-boks', d), hjemmeAendret);
+    },
+    async mpRydHjemme() { // bekræft-vinduet afløser popuppen, så den åbnes igen bagefter
+      const ja = await bekraeft('Vil du fjerne alle ingredienser fra listen? Du kan fortryde lige bagefter.', 'Ryd');
+      await H.mpHjemme();
+      if (ja) await Hjemme.ryd();
     },
     mpFjern() { const d = ST.plan[aaben.dag], s = aaben.s; lukArk(); goer(() => { d[s] = null; }); }
   });

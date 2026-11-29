@@ -1511,7 +1511,13 @@ input[type=range]:disabled { opacity: .5; cursor: default; }
 .hj-ny-top h2 { flex: 1 1 auto; min-width: 0; }
 .hj-ny-top .knap.mini { position: relative; top: calc(var(--l0) - 32px); height: 32px; flex: none; }
 /* Dagkortet: lille billede af retten på rækken */
-.mp-plads { grid-template-columns: 44px 40px minmax(0, 1fr) 48px; gap: 0 10px; }
+.mp-plads { grid-template-columns: 32px 40px minmax(0, 1fr) 48px; gap: 0 8px; }
+/* Kompakt dagskort: pladserne står lige under hinanden (to rækker hver), og + er 32 px */
+.mp-plads:not(:last-child) { margin-bottom: 0; }
+.mp-plads + .mp-plads { margin-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
+.mp-plads:has(+ .mp-plads) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.mp-plads .mp-vaelg { width: 32px; height: 32px; }
+.mp-plads .mp-vaelg .ikon { width: 20px; height: 20px; }
 .mp-bil { width: 40px; height: 40px; border-radius: 12px; object-fit: cover; box-shadow: 0 0 0 1px var(--glaskant); display: grid; place-items: center; }
 .mp-bil.tom { background: color-mix(in srgb, var(--k, var(--ik-gryde)) 55%, transparent); }
 .mp-bil.tom .ikon { width: 22px; height: 22px; }

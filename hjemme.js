@@ -391,5 +391,17 @@ Hvis jeg glemmer billederne, så bed mig om at tage dem.`;
     Hjaelper.side('Her ser du det, Claude fandt. Ret navn og mængde, og tryk på krydset for at fjerne noget. Tryk på «Tilføj», når listen er rigtig.');
   }
 
-  return { vis, ids, traek, gennemgang };
+  // Ryd: fjern alt, der står derhjemme. Kan fortrydes (lægges ind igen med samme mængde og enhed).
+  async function ryd() {
+    const gl = D.hj.slice();
+    if (!gl.length) return toast('Listen er allerede tom.');
+    try { await api(`hjemme?id=in.(${gl.map(h => enc(h.id)).join(',')})`, { method: 'DELETE' }); }
+    catch (e) { console.error(e); return fejlbesked('Listen blev ikke ryddet. Tjek internettet, og prøv igen.'); }
+    D.hj = []; tegn(); if (ved) ved();
+    toast(`${gl.length} ${gl.length === 1 ? 'ingrediens' : 'ingredienser'} fjernet`, { fortryd: async () => {
+      try { D.hj = await api('hjemme', { method: 'POST', body: gl.map(h => ({ ingrediens_id: h.ingrediens_id, maengde: h.maengde, enhed: h.enhed })) }); tegn(); if (ved) ved(); }
+      catch (e) { console.error(e); fejlbesked('Ingredienserne kom ikke tilbage. Tjek internettet, og skriv dem ind igen.'); }
+    } });
+  }
+  return { vis, ids, traek, gennemgang, ryd };
 })();

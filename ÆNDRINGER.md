@@ -2,6 +2,10 @@
 
 Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
 
+## 2.38.1 · Ryd ingredienser og kompakt dagskort
+- **«Ryd ingredienser»** øverst i madplanens popup fjerner alt, der står derhjemme, efter et «Er du sikker?». Kan fortrydes fra beskeden bagefter.
+- **Dagskortet er mere kompakt:** pladserne står lige under hinanden uden luft (to rækker hver, stadig på linjerne), og + er 32 px, så retten får mere plads.
+
 ## 2.38.0 · «Hvad kan jeg lave?» er fjernet, ingredienserne står i madplanen
 - **Siden «Hvad kan jeg lave?» er væk** (menuen, forsiden og Designers liste over sider). Gamle links (`#/forslag`, `#/hjemme`) går til madplanen.
 - **Det, du har derhjemme, står i et popupvindue i madplanen** (knappen «Det har jeg derhjemme»), med «Ignorér krydderier» og «Se alle ingredienser». Ændringer slår igennem i planen med det samme. «Med Claude» og «Tjek ingredienserne» fører tilbage til madplanen.
