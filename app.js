@@ -69,7 +69,7 @@ const TYPER = {
       { n: 'tid_minutter', l: 'Tid i minutter', t: 'number', trin: 5, enhed: 'min' },
       { n: 'ingredienser', l: 'Ingredienser', t: 'ingredienser', hint: 'Én ingrediens i hvert felt. Skriv mængden først, fx «2 dl mælk». Skal den hakkes eller skæres, så skriv det efter et komma, fx «2 løg, finthakket». Tryk på «overskrift» for at sætte en overskrift over en ingrediens, fx Sovs eller Kødboller.' },
       { n: 'fremgangsmaade', l: 'Trin', t: 'trin', hint: 'Ét trin i hvert felt. Tryk på «deltrin» for at lave små skridt under et trin, og på «overskrift» for at dele trinene op, fx i sovs og kød. Skriv tiden med, fx «Kog i 10 minutter», så kan man starte et ur.' },
-      { n: 'skjul_forslag', l: 'Foreslå ikke denne ret i «Hvad kan jeg lave?»', t: 'tjek', hint: 'Sæt kryds, hvis retten ikke skal dukke op som forslag.' }
+      { n: 'skjul_forslag', l: 'Foreslå ikke denne ret i madplanen', t: 'tjek', hint: 'Sæt kryds, hvis retten ikke skal dukke op som forslag.' }
     ]
   },
   tips: {
@@ -452,7 +452,7 @@ setInterval(() => {
 }, 500);
 
 // ---------- Router ----------
-let opskriftFra = null; // kom man til opskriften fra Hvad kan jeg lave?, fører tilbage-knappen dertil
+let opskriftFra = null; // kom man til opskriften fra madplanen, fører tilbage-knappen dertil
 const spor = []; // browserens historik: plads k (gemt i history.state.kb) = siden. Bruges til at lade Tilbage og Frem bruge historikken, når siden er den samme, så browserens egne knapper passer sammen med appens
 let sporNu = -1, sporRetning = null;
 function foelgSpor() { // ny side lægges efter den nuværende (det, der lå foran, glemmes). Tilbage og frem i historikken flytter kun pladsen.
@@ -470,7 +470,7 @@ function foelgKnap() {
   if (knap && knap.hash === h) sporRetning = sporRetning || knap.retning; else fremStak.length = 0;
   knap = null;
 }
-const FREM_NAVN = { '#/opskrifter': 'Opskrifter', '#/tips': 'Tips', '#/forslag': 'Hvad kan jeg lave?', '#/forslag/madplan': 'Madplan', '#/mere': 'Indstillinger', '#/': 'forsiden' };
+const FREM_NAVN = { '#/opskrifter': 'Opskrifter', '#/tips': 'Tips', '#/forslag/madplan': 'Madplan', '#/mere': 'Indstillinger', '#/': 'forsiden' };
 const fremNavn = h => FREM_NAVN[h] || (/^#\/opskrifter\/[^/]+$/.test(h) ? 'opskriften' : 'siden');
 // Tilbage og Frem er én pille (Ikoner.tilbage), som altid vises. Siderne giver den deres Tilbage; her får Frem sit link, når der er en side at gå frem til (ellers er den grå).
 // Sider uden egen pille (forsiden og formularer) får en med grå Tilbage. Ikke i trin for trin, i to ruder uden pille, og mens siden hentes.
@@ -490,9 +490,10 @@ function opdaterTf() {
   }
 }
 new MutationObserver(opdaterTf).observe(app, { childList: true, subtree: true });
-const FANER = new Set(['#/opskrifter', '#/tips', '#/forslag', '#/forslag/madplan', '#/mere']); // menuens faner: skift mellem dem er hyppige og står på samme niveau, så kun en kort fade, ingen sidebevægelse
+const FANER = new Set(['#/opskrifter', '#/tips', '#/forslag/madplan', '#/mere']); // menuens faner: skift mellem dem er hyppige og står på samme niveau, så kun en kort fade, ingen sidebevægelse
 const UD_MS = { samme: 70, andet: 90 }; // det gamle toner ud (samme tal som --ud-tid i style.css)
 async function route() {
+  if (/^#\/(forslag|hjemme)\/?$/.test(location.hash)) { location.replace('#/forslag/madplan'); return; } // «Hvad kan jeg lave?» er fjernet: ingredienserne står nu i madplanen
   const id = ++visning;
   const forrige = sidsteHash;
   if (aktivVT) { try { aktivVT.skipTransition(); } catch (e) { /* intet at springe over */ } }
@@ -502,11 +503,11 @@ async function route() {
   const dele = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent), [a, b, c] = dele;
   app.dataset.retning = FANER.has(location.hash) && FANER.has(forrige) ? 'samme' : sporRetning || (dele.length > dybde ? 'frem' : dele.length < dybde ? 'tilbage' : 'samme');
   dybde = dele.length;
-  if (a === 'forslag' || a === 'hjemme') opskriftFra = a === 'forslag' && b === 'madplan' ? '#/forslag/madplan' : '#/forslag'; else if (a !== 'opskrifter' || !b) opskriftFra = null;
+  if (a === 'forslag' && b === 'madplan') opskriftFra = '#/forslag/madplan'; else if (a !== 'opskrifter' || !b) opskriftFra = null;
   if (a !== 'opskrifter') FIL = null; // søgning og filtre huskes kun, mens man er i opskrifterne
   // To ruder (brede skærme, indstilling): kun når en opskrift er valgt. Listen til venstre bliver stående, og kun opskriften til højre skiftes
-  const iRuder = ruderAktiv() && a === 'opskrifter' && !!b && b !== 'ny' && !c, iForslag = ruderAktiv() && (a === 'forslag' || a === 'hjemme') && !b, bliv = iRuder && !!app.querySelector('.ruder');
-  document.body.classList.toggle('ruder-vist', iRuder || iForslag);
+  const iRuder = ruderAktiv() && a === 'opskrifter' && !!b && b !== 'ny' && !c, bliv = iRuder && !!app.querySelector('.ruder');
+  document.body.classList.toggle('ruder-vist', iRuder);
   if (!iRuder) rudeFuld = false; document.body.classList.toggle('rude-fuld', iRuder && rudeFuld); // fuld skærm er midlertidig: slukker, når man lukker opskriften
   // Selve sidebygningen. Med View Transitions (medVT) står den gamle side, til den nye er klar
   const vis = async (medVT) => {
@@ -514,19 +515,17 @@ async function route() {
   window.scrollTo(0, 0);
   document.body.dataset.side = c === 'lav' ? 'lav' : (a || 'forside');
   // Navigationen viser, hvor man er
-  const sted = a === 'forslag' && b === 'madplan' ? 'madplan' : ({ opskrifter: 'opskrifter', opdater: 'opskrifter', import: 'opskrifter', tips: 'tips', tipsimport: 'tips', forslag: 'forslag', hjemme: 'forslag', mere: 'mere', vaerksted: 'mere' })[a] || 'forside';
+  const sted = a === 'forslag' && b === 'madplan' ? 'madplan' : ({ opskrifter: 'opskrifter', opdater: 'opskrifter', import: 'opskrifter', tips: 'tips', tipsimport: 'tips', mere: 'mere', vaerksted: 'mere' })[a] || 'forside';
   document.querySelectorAll('#nav a').forEach(l => { if (l.dataset.nav === sted) l.setAttribute('aria-current', 'page'); else l.removeAttribute('aria-current'); });
   Glid.nav();
   try {
     if (a === 'forslag' && b === 'madplan') return await Madplan.side();
     if (a === 'forslag' && b === 'nye') return await Hjemme.gennemgang();
-    if (a === 'forslag') return await forslagSide();
     if (a === 'import') return LinkImport.side();
     if (a === 'opdater' && b) return await ClaudeEkstra.opdaterSide(b);
     if (a === 'tipsimport') return await ClaudeEkstra.tipsSide();
     if (a === 'mere') return mereSide();
     if (a === 'vaerksted') return await Vaerksted.side(b);
-    if (a === 'hjemme') return await forslagSide();
     if (!TYPER[a]) { document.body.dataset.side = 'forside'; return await forside(); }
     if (b === 'ny') return await formular(a);
     if (c === 'rediger') return await formular(a, b);
@@ -554,15 +553,11 @@ async function forside() {
       <a class="fane f1" href="#/opskrifter"><span aria-hidden="true">${ik('gryde')}</span>Opskrifter</a>
       <a class="fane f3" href="#/tips"><span aria-hidden="true">${ik('paere')}</span>Tips</a>
     </nav>
-    <nav class="genveje">
-      <a class="knap" href="#/forslag">${ik('kurv')} Hvad kan jeg lave?</a>
-    </nav>
     <h2>Favoritter</h2>
     <div id="favoritter"><p class="lille henter-sen">Henter…</p></div>`;
   Hjaelper.side([
     { tekst: 'Se her! Tryk på Opskrifter, når du vil finde en ret.', maal: 'forside|opskrifter', bev: 'salto' },
     { tekst: 'Her er Tips. Det er små råd til køkkenet.', maal: 'forside|tips', bev: 'skridt' },
-    { tekst: 'Har du varer derhjemme? Tryk her, så finder jeg en ret.', maal: 'forside|hvad-kan-jeg-lave', bev: 'dans' },
     { tekst: 'Dine favoritter står her. Tryk på stjernen i en opskrift.', maal: 'forside|favoritter', bev: 'rul' }]);;
   tilfoejTilHjem();
   const [fav, ops, bil] = await Promise.all([api('favoritter?select=opskrift_id'), api('opskrifter?select=id,titel,kategori,koekken,svaerhed,tid_minutter&order=titel'), Billeder.hentForsider()]);
@@ -602,7 +597,7 @@ const toRuder = () => { const v = lager.hent('toRuder', null); return v === null
 const ruderAktiv = () => toRuder() && BRED.matches;
 let rudeFuld = false; // to ruder: opskriften fylder hele bredden, og listen er skjult (knappen ved siden af Luk)
 const iOpskrifter = () => /^#\/opskrifter(\/(?!ny$)[^/]+)?$/.test(location.hash);
-BRED.addEventListener('change', () => { if (toRuder() && (iOpskrifter() || /^#\/(forslag|hjemme)\/?$/.test(location.hash))) route(); });
+BRED.addEventListener('change', () => { if (toRuder() && iOpskrifter()) route(); });
 const HENTER = '<p class="tomt henter-sen">Henter…</p>';
 // Ruller kun listen (ikke siden), så den valgte opskrift kan ses
 function visValgt() {
@@ -1158,7 +1153,7 @@ document.addEventListener('change', async e => {
   if (d && K) { K.afkr[d.dataset.del] = d.checked; return; } // husk flueben på deltrin
 });
 
-// ---------- Hvad kan jeg lave? (ren logik, ingen AI) ----------
+// ---------- Forslag til madplanen (ren logik, ingen AI) ----------
 const BASIS = ['salt', 'olie', 'vand', 'peber'];
 const stamme = s => { s = s.toLowerCase().replace(/[^a-zæøåéü ]/g, '').trim(); return s.length > 4 ? s.replace(/(erne|ene|er|en|et|e|r)$/, '') : s; };
 const erBasis = n => BASIS.some(b => n === b || n.endsWith(b) || n.split(' ').includes(b));
@@ -1190,52 +1185,8 @@ function beregnForslag(opskrifter, har, udenKrydderier) {
 }
 // Det, der vises for en vare, der mangler: teksten, som den står i opskrifterne. Står den på flere måder, vises varens navn og de andre tekster i parentes.
 const visMangler = (vare, tekster) => { const d = [...new Set(tekster.filter(Boolean))]; return d.length <= 1 ? d[0] || vare : `${vare} (${d.filter(t => t !== vare).join(', ')})`; };
-let F = [], FAV = new Set(), BIL = {}; // Hvad kan jeg lave?: opskrifterne, favoritterne og forsidebillederne
-async function forslagSide() {
-  const id = visning;
-  henter();
-  const [ops, fav, bil] = await Promise.all([api('opskrifter?select=id,titel,kategori,koekken,svaerhed,tid_minutter,ingredienser,skjul_forslag&order=titel'), api('favoritter?select=opskrift_id'), Billeder.hentForsider()]);
-  F = ops.filter(r => !r.skjul_forslag); FAV = new Set(fav.map(f => f.opskrift_id)); BIL = bil;
-  await Katalog.hent().catch(() => {}); // linjerne læses på id, og kategorierne bruges til at kende krydderier
-  if (id !== visning) return;
-  // Brede skærme med «to ruder»: ingredienserne i et kort til venstre, forslagene til højre. Ellers én kolonne, som før.
-  const tilbage = Ikoner.tilbage('#/'), titel = '<h1>Hvad kan jeg lave?</h1>',
-    madplan = rude => `<a class="knap felt felt-m" data-tpid="${rude ? 'madplan-rude' : 'madplan'}" href="#/forslag/madplan">${ik('gryde')} Madplan</a>`, // i ruden står knappen på en anden plads end i én kolonne, så den har sit eget id
-    oversigt = `<button type="button" class="knap" data-h="ingOversigt">${ik('tag')} Se alle ingredienser</button>`;
-  app.innerHTML = ruderAktiv()
-    ? `<div class="ruder ruder-forslag"><section class="rude-liste" aria-label="Det, du har derhjemme">${titel}<div id="hj-boks" data-tpid="hj-boks"></div><div id="hj-liste-boks"></div>${oversigt}</section>
-      <div class="rude-indhold">${tilbage}${madplan(true)}<div id="forslag-nu" data-tpid="forslag-nu"></div><div id="forslag-resten"></div></div></div>`
-    : `${tilbage}${titel}<div id="hj-boks" data-tpid="hj-boks"></div><div id="forslag-nu" data-tpid="forslag-nu"></div>${madplan(false)}<div id="hj-liste-boks"></div><div id="forslag-resten"></div>${oversigt}`;
-  Hjaelper.side([
-    { tekst: 'Skriv det, du har derhjemme. Ét ord i hvert felt.', maal: 'hj-boks', bev: 'salto' },
-    { tekst: 'Her kommer de retter, du kan lave nu.', maal: 'forslag-nu', bev: 'skridt', valgfri: true },
-    { tekst: 'Tag billeder af dit køleskab. Så skriver Claude listen for dig.', maal: 'hj-claude', bev: 'skridt' }]);
-  await visHjemme();
-}
-const visHjemme = () => Hjemme.vis($('#hj-boks'), tegnForslag, $('#hj-liste-boks'));
-let visNaesten = 20; // hvor mange af «Du mangler lidt»-retterne der vises
-const udenKryd = () => lager.hent('udenKrydderier', false);
-const maksMangler = () => Math.max(0, Math.min(20, Math.round(Number(lager.hent('maxMangler', 3))) || 0));
-function tegnForslag() {
-  const nu = $('#forslag-nu'), rest = $('#forslag-resten'), har = Hjemme.ids();
-  if (!nu) return;
-  if (!har.size) { nu.innerHTML = '<h2>Det kan du lave nu</h2><p class="tomt">Skriv mindst én ting i feltet ovenfor, så finder jeg retter.</p>'; rest.innerHTML = ''; return; }
-  const f = beregnForslag(F, har, udenKryd()), maks = maksMangler(), naesten = f.naesten.filter(x => x.mangler.length <= maks);
-  nu.innerHTML = `<div class="mangler-top"><h2>Det kan du lave nu</h2>
-      <label class="skift" data-tpid="uden-krydderier"><input type="checkbox" id="udenkryd" ${udenKryd() ? 'checked' : ''}> <span>Ignorér krydderier</span></label></div>
-    ${f.kan.length ? f.kan.map(r => opskriftKort(r, { fav: FAV.has(r.id), bil: BIL[r.id] })).join('') : '<p class="lille">Ingen retter endnu. Se, hvad du kan købe længere nede.</p>'}`;
-  rest.innerHTML = `${f.koeb.length ? `<h2>Køb lidt, og lav mere</h2>${f.koeb.map(k => `<div class="kort koebsforslag"><strong>Køb ${esc(k.koeb.map(m => visMangler(m, f.naesten.map(x => x.tekst[m]))).join(' og '))}</strong>
-      <span>Så kan du også lave: ${k.retter.map(r => `<a href="#/opskrifter/${r.id}">${esc(r.titel)}</a>`).join(', ')}</span></div>`).join('')}` : ''}
-    <div class="mangler-top"><h2>Du mangler lidt</h2>
-      <div class="stepper" role="group" aria-label="Højst så mange ingredienser må mangle">
-        <button type="button" class="rund felt felt-s" data-h="maksNed" aria-label="Færre">${ik('fjern')}</button>
-        <input id="maks" class="felt felt-s" type="text" inputmode="numeric" autocomplete="off" value="${maks}" aria-label="Højst så mange ingredienser må mangle">
-        <button type="button" class="rund felt felt-s" data-h="maksOp" aria-label="Flere">${ik('plus')}</button></div></div>
-    <small>Højst ${maks} ${maks === 1 ? 'ingrediens' : 'ingredienser'} må mangle.${naesten.length > visNaesten ? ` Viser ${visNaesten} af ${naesten.length} retter.` : ''}</small>
-    ${naesten.length ? naesten.slice(0, visNaesten).map(x => opskriftKort(x.r, { bil: BIL[x.r.id], mangler: x.mangler.map(m => x.tekst[m] || m) })).join('') : '<p class="lille">Ingen retter mangler så få. Skriv et højere tal.</p>'}
-    ${naesten.length > visNaesten ? '<button type="button" class="knap felt felt-m" data-tpid="vis-flere" data-h="visFlere">Vis flere</button>' : ''}`;
-}
-function saetMaks(n) { lager.gem('maxMangler', Math.max(0, Math.min(20, Math.round(Number(n)) || 0))); visNaesten = 20; tegnForslag(); }
+let F = []; // opskrifterne, som madplanen vælger imellem
+const udenKryd = () => lager.hent('udenKrydderier', false); // «Ignorér krydderier» (madplanens popup med ingredienser)
 
 // ---------- Beskeden til Claude (bruges af «Opdater med Claude») og læsning af svaret ----------
 const CLAUDE_BESKED = `Omskriv opskriften nederst til min kogebog-app. Den skal kunne laves af en 10-årig, men uden at være mere detaljeret end nødvendigt.
@@ -1432,9 +1383,6 @@ const H = {
   rudeFuld() { rudeFuld = !rudeFuld; document.body.classList.toggle('rude-fuld', rudeFuld); const l = $('.rude-luk'); if (l) l.outerHTML = rudeLuk(); rasterIgen(); $('.rude-luk .rund')?.focus(); },
   igen: () => route(),
   vaelgKat(el) { const f = $('#f_' + (el.dataset.f || 'kategori')); if (!f) return; f.value = el.dataset.v; markerKat(); f.dispatchEvent(new Event('input', { bubbles: true })); }, // input: så Fortryd i bjælken ser valget
-  visFlere: () => { visNaesten += 20; tegnForslag(); },
-  maksNed: () => saetMaks(maksMangler() - 1),
-  maksOp: () => saetMaks(maksMangler() + 1),
   async slet(el) {
     const [type, id] = el.dataset.v.split(':');
     if (!await bekraeft(TYPER[type].bekraeft)) return;
@@ -1480,7 +1428,6 @@ const H = {
       if (til) await api('favoritter?on_conflict=opskrift_id,bruger_id', { method: 'POST', flet: true, body: { opskrift_id: id, bruger_id: FAELLES } });
       else await api(`favoritter?opskrift_id=eq.${enc(id)}`, { method: 'DELETE' });
     } catch (e) { console.error(e); return fejlbesked('Favoritten blev ikke gemt. Tjek internettet, og prøv igen.'); }
-    if (til) FAV.add(id); else FAV.delete(id);
     if (L && L.fav) { if (til) L.fav.add(id); else L.fav.delete(id); if (L.kunFav && $('#liste')) return tegnListe(); } // opskriftslisten
     el.setAttribute('aria-pressed', til); el.innerHTML = ik(til ? 'stjerne' : 'stjerne0');
     toast(til ? 'Den er nu en favorit' : 'Ikke længere favorit');
@@ -1632,14 +1579,14 @@ document.addEventListener('input', e => { if (e.target.id === 'f_kategori' || e.
 document.addEventListener('change', e => {
   if (e.target.matches('select[data-hs]') && H[e.target.dataset.hs]) H[e.target.dataset.hs](e.target);
   if (e.target.id === 'maks') saetMaks(e.target.value);
-  if (e.target.id === 'udenkryd') { lager.gem('udenKrydderier', e.target.checked); tegnForslag(); }
+  if (e.target.id === 'udenkryd') { lager.gem('udenKrydderier', e.target.checked); Madplan.hjemmeAendret(); }
   if (e.target.id === 'portinp') { S.port = Math.max(1, Math.min(50, Math.round(Number(e.target.value)) || S.r.portioner || 4)); portValg[S.r.id] = S.port; tegnIng(); }
 });
 // ---------- Tastatur (Mac, og iPad med tastatur) ----------
 // Escape lukker det øverste: menu, vindue, forklaring, Grydelil. / eller ⌘K søger. ⌘1–5 (eller ⌥1–5 i browseren) går til de fem steder.
 // Trin for trin: → eller mellemrum er Næste, ← er Tilbage.
 const skriverNu = el => !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
-const STEDER = ['#/opskrifter', '#/tips', '#/forslag', '#/forslag/madplan', '#/mere'];
+const STEDER = ['#/opskrifter', '#/tips', '#/forslag/madplan', '#/mere'];
 function fokusSoeg(forsoeg = 0) {
   const s = $('#soeg');
   if (s) { s.focus(); s.select(); return; }

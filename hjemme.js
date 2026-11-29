@@ -118,7 +118,7 @@ const Hjemme = (() => {
     Object.assign(h, ny);
     tegn();
   }
-  const ids = () => new Set(D.hj.map(h => h.ingrediens_id)); // det, der er derhjemme, til «Hvad kan jeg lave?»
+  const ids = () => new Set(D.hj.map(h => h.ingrediens_id)); // det, der er derhjemme, til madplanen
   // Lægger listen ind i en boks på siden. «aendret» kaldes, hver gang listen ændrer sig.
   const LISTE = '<h2>Hvad har du derhjemme?</h2><div id="hj-liste"></div>';
   async function vis(boks, aendret, listeBoks) {
@@ -168,23 +168,24 @@ const Hjemme = (() => {
     }
   });
 
+  const iSiden = el => app.contains(el) || !!el.closest('#ark'); // listen står på en side eller i madplanens popupvindue
   // Retur: videre til næste felt, eller gem det nye felt og lav plads til det næste
   document.addEventListener('keydown', async e => {
     if (e.key !== 'Enter' || e.isComposing) return;
     const rk = e.target.closest && e.target.closest('.hj-rk, #hj-ny');
-    if (!rk || !app.contains(rk)) return;
+    if (!rk || !iSiden(rk)) return;
     e.preventDefault();
     try {
       if (rk.id === 'hj-ny') { if (e.target.classList.contains('hj-navn')) await tilfoej(); else $('#hj-ny-navn').focus(); return; }
       if (e.target.classList.contains('hj-navn')) await gemNavn(rk);
-      const alle = [...app.querySelectorAll('.hj-rk')], nu = alle.indexOf(rk), naeste = alle[nu + 1];
+      const alle = [...(rk.closest('#ark') || app).querySelectorAll('.hj-rk')], nu = alle.indexOf(rk), naeste = alle[nu + 1];
       (naeste || $('#hj-ny')).querySelector('.hj-navn').focus();
     } catch (err) { console.error(err); fejlbesked('Det blev ikke gemt. Tjek internettet, og tryk retur igen.'); }
   });
   // Ændringer gemmes, når man forlader feltet
   document.addEventListener('change', async e => {
     const rk = e.target.closest && e.target.closest('.hj-rk, #hj-ny');
-    if (!rk || !app.contains(rk)) return;
+    if (!rk || !iSiden(rk)) return;
     const ny = rk.id === 'hj-ny', h = ny ? null : D.hj.find(x => x.id === rk.dataset.id);
     try {
       if (e.target.classList.contains('hj-navn')) { if (!ny) await gemNavn(rk); } // det nye navn gemmes med retur eller «Tilføj», ikke når man trykker videre til mængden
@@ -210,7 +211,7 @@ const Hjemme = (() => {
     const a = FAM[fra], b = FAM[til];
     return a && b && a[0] === b[0] ? q * a[1] / b[1] : null;
   }
-  // Varen findes på id med samme regel som «Hvad kan jeg lave?» (Katalog.opfyldt): først selve varen, så en variant af et fællesnavn.
+  // Varen findes på id med samme regel som madplanen (Katalog.opfyldt): først selve varen, så en variant af et fællesnavn.
   // Ved en «eller»-linje trækkes den første vare fra, der står derhjemme.
   async function traek(liste, faktor = 1) {
     const [hj] = await Promise.all([api('hjemme?select=*'), Katalog.sikr()]);
@@ -305,7 +306,7 @@ Hvis jeg glemmer billederne, så bed mig om at tage dem.`;
       lager.gem('hjcNye', G); tegnGennemgang();
       if (x) toast(`${x.navn} er fjernet fra listen`, { fortryd: () => { G.splice(i, 0, x); lager.gem('hjcNye', G); tegnGennemgang(); } });
     },
-    gnFortryd() { lager.gem('hjcNye', []); location.hash = '#/forslag'; },
+    gnFortryd() { lager.gem('hjcNye', []); location.hash = '#/forslag/madplan'; },
     async gnGem() {
       const nye = [], ret = [];
       G.forEach(x => { const d = dublet(x.navn); if (d) { if (x.ret) ret.push([d, x]); } else nye.push(x); });
@@ -327,7 +328,7 @@ Hvis jeg glemmer billederne, så bed mig om at tage dem.`;
       }
       lager.gem('hjcNye', []); lager.gem('hjcSvar', '');
       toast([ny && `${ny} tilføjet`, rettet && `${rettet} mængder rettet`, ikke && `${ikke} ikke tilføjet`, fejl && `${fejl} kunne ikke gemmes`].filter(Boolean).join(', ') || 'Der var ikke noget nyt');
-      location.hash = '#/forslag';
+      location.hash = '#/forslag/madplan';
       if (ny || rettet) Hjaelper.glad();
     }
   });
@@ -361,12 +362,12 @@ Hvis jeg glemmer billederne, så bed mig om at tage dem.`;
   async function gennemgang() {
     const id = visning;
     G = lager.hent('hjcNye', []).map(x => ({ ...x }));
-    if (!G.length) { location.hash = '#/forslag'; return; }
+    if (!G.length) { location.hash = '#/forslag/madplan'; return; }
     await Katalog.hent().catch(() => {});
     const [kat, ing, hj] = await Promise.all([api('ingrediens_kategorier?select=*'), api('ingredienser?select=*'), api('hjemme?select=*&order=oprettet')]);
     if (id !== visning) return;
     D = { kat, ing, hj }; ved = null;
-    app.innerHTML = `${Ikoner.tilbage('#/forslag')}<h1>Tjek ingredienserne</h1>
+    app.innerHTML = `${Ikoner.tilbage('#/forslag/madplan')}<h1>Tjek ingredienserne</h1>
       <small>Claude fandt ${G.length} ${G.length === 1 ? 'ting' : 'ting'}. Ret navn og mængde, og fjern det, du ikke vil have. Først når du trykker på «Tilføj», bliver det gemt.</small>
       <div id="gn"></div>`;
     tegnGennemgang();

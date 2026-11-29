@@ -127,6 +127,8 @@ const Madplan = (() => {
       <div class="rakke">${d[s] ? '<button type="button" class="knap annuller" data-tpid="mp-fjern" data-h="mpFjern">Fjern retten</button>' : ''}${Ikoner.rund('luk', 'Luk', 'data-tpid="mp-luk" data-h="lukArk"')}</div>`);
     $('.ark-bag').addEventListener('click', lukArk);
   }
+  // Det, der er derhjemme, er ændret (popupvinduet): regn retterne om, og tegn planen igen. Valgte retter bliver stående.
+  function hjemmeAendret() { if (!$('#mp-plan')) return; har = Hjemme.ids(); P = new Map(pool(() => true).map(x => [x.r.id, x])); tegn(); }
   const TRINID = { dage: 'dage', prRet: 'mangler', i_alt: 'varer' }; // id'er har ingen tal eller store bogstaver
   const raekke = k => `<div class="mp-rk"><span class="tekst-m" data-tpid="mp-navn-${TRINID[k]}">${VALG[k][0]}</span>
     <div class="stepper" data-tpid="mp-trin-${TRINID[k]}" role="group" aria-label="${VALG[k][0]}">
@@ -149,7 +151,8 @@ const Madplan = (() => {
     app.innerHTML = `${Ikoner.tilbage('#/')}<h1>Madplan</h1>
       <section class="kort mp-indst" data-tpid="${'kort:↶ Fortryd\n      Gentag ↷\n      Ryd madpl'}" aria-label="Valg til madplanen">
         <div class="mp-a"><div id="mp-knapper"></div>
-          <button type="button" class="knap hoved felt felt-m" data-tpid="mp-generer" data-h="mpGenerer">${ik('gryde')} Generer ny madplan</button></div>
+          <button type="button" class="knap hoved felt felt-m" data-tpid="mp-generer" data-h="mpGenerer">${ik('gryde')} Generer ny madplan</button>
+          <button type="button" class="knap felt felt-m" data-tpid="mp-hjemme" data-h="mpHjemme">${ik('kurv')} Det har jeg derhjemme</button></div>
         <div class="mp-b"><h2>Hvad skal med hver dag?</h2>
           <div class="filter mp-alle" id="mp-alle" data-tpid="bjaelke-madplan"></div>
           <small>Tryk for at slå hovedret, salat eller tilbehør til eller fra på alle dage. Under hver dag kan du vælge selv.</small>
@@ -159,6 +162,7 @@ const Madplan = (() => {
     tegn();
     Hjaelper.side([
       { tekst: 'Tryk på «Generer ny madplan», så vælger jeg retterne.', maal: 'mp-generer', bev: 'salto' },
+      { tekst: 'Skriv her, hvad du har derhjemme. Så vælger jeg retter, du næsten kan lave.', maal: 'mp-hjemme', bev: 'skridt' },
       { tekst: 'Slå hovedret, salat og tilbehør til eller fra her. Eller vælg for hver dag.', maal: 'bjaelke-madplan', bev: 'skridt' },
       { tekst: 'Vælg, hvor mange dage og hvor meget der må mangle eller købes.', maal: 'mp-valg', bev: 'hop' },
       { tekst: 'Passer en ret ikke? Tryk på plus ved retten, og vælg en anden.', maal: ['mp-udskift', 'mp-vaelg-ret'], bev: 'dans', valgfri: true }]);
@@ -189,8 +193,16 @@ const Madplan = (() => {
     },
     mpUdskift(el) { const [i, s] = el.dataset.v.split(':'); popup(Number(i), s); },
     mpVaelg(el) { const d = ST.plan[aaben.dag], s = aaben.s; lukArk(); goer(() => { d[s] = el.dataset.v; }); },
+    async mpHjemme() { // ingredienserne derhjemme i et popupvindue. Ændringer slår igennem i planen med det samme.
+      const d = ark(`<h2>Ingredienser</h2>
+        <label class="skift" data-tpid="uden-krydderier"><input type="checkbox" id="udenkryd" ${udenKryd() ? 'checked' : ''}> <span>Ignorér krydderier</span></label>
+        <div id="hj-boks" data-tpid="hj-boks"></div>
+        <div class="rakke"><button type="button" class="knap" data-h="ingOversigt">${ik('tag')} Se alle ingredienser</button>${Ikoner.rund('luk', 'Luk', 'data-tpid="mp-luk" data-h="lukArk"')}</div>`);
+      $('.ark-bag', d).addEventListener('click', lukArk);
+      await Hjemme.vis($('#hj-boks', d), hjemmeAendret);
+    },
     mpFjern() { const d = ST.plan[aaben.dag], s = aaben.s; lukArk(); goer(() => { d[s] = null; }); }
   });
   document.addEventListener('change', e => { if (e.target.classList && e.target.classList.contains('mp-inp')) saet(e.target.dataset.k, e.target.value); });
-  return { side };
+  return { side, hjemmeAendret };
 })();

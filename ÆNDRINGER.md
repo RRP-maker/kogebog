@@ -2,6 +2,11 @@
 
 Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
 
+## 2.38.0 · «Hvad kan jeg lave?» er fjernet, ingredienserne står i madplanen
+- **Siden «Hvad kan jeg lave?» er væk** (menuen, forsiden og Designers liste over sider). Gamle links (`#/forslag`, `#/hjemme`) går til madplanen.
+- **Det, du har derhjemme, står i et popupvindue i madplanen** (knappen «Det har jeg derhjemme»), med «Ignorér krydderier» og «Se alle ingredienser». Ændringer slår igennem i planen med det samme. «Med Claude» og «Tjek ingredienserne» fører tilbage til madplanen.
+- Kryds i opskriften hedder nu «Foreslå ikke denne ret i madplanen».
+
 ## 2.37.2 · Skyderens fyld ender rundt, og pillen er to runde dele
 - **Skyderens fyldte linje ender nu med en rund ende** (som i dit eksempel) og lyser igennem den gennemsigtige glastommel. Før var enden en lodret kant.
 - **Pillens knapper laver ikke længere en ny cirkel ved tryk.** Pillen er to runde dele (en svag ring), og en trykket del trykkes ind (indre skygge og lidt mørkere flade), mens ikonet krymper. Glansen er fjernet fra de to dele.

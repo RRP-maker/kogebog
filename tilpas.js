@@ -555,7 +555,7 @@ const Tilpas = (() => {
   }
   // Dine egne felter: tekst, knap, billede, afstand og beholder. De står på den side, de blev lavet på.
   const EGNE = [['tekst', 'Tekst', 'Et stykke tekst'], ['knap', 'Knap', 'Fører til en side, en adresse eller et popupvindue'], ['billede', 'Billede', 'Fra en adresse på nettet'], ['afstand', 'Afstand', 'Luft mellem felterne'], ['beholder', 'Beholder', 'En ramme, du kan flytte felter ind i']];
-  const STEDER = [['#/', 'Forsiden'], ['#/opskrifter', 'Opskrifter'], ['#/tips', 'Tips'], ['#/forslag', 'Hvad kan jeg lave?'], ['#/forslag/madplan', 'Madplan'], ['#/mere', 'Indstillinger']];
+  const STEDER = [['#/', 'Forsiden'], ['#/opskrifter', 'Opskrifter'], ['#/tips', 'Tips'], ['#/forslag/madplan', 'Madplan'], ['#/mere', 'Indstillinger']];
   const sikkerUrl = u => /^https:\/\/\S+$/i.test(String(u || '').trim());
   // Hvor en knap fører hen: en side i appen, en adresse eller et popupvindue med egen overskrift og tekst (4d-2). Bruges, når knappen laves, og når den tilpasses.
   const popAf = o => { try { const p = JSON.parse(o.indhold || ''); return p && typeof p === 'object' ? p : {}; } catch (e) { return {}; } };
