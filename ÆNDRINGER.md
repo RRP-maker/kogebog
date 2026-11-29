@@ -2,6 +2,10 @@
 
 Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
 
+## 2.38.2 · Kompakt kort med madplanens valg
+- Valgene (antal dage, mangler pr. ret, varer i alt) står på hver sin række uden luft imellem, og overskriften over hovedret/salat/tilbehør har ingen ekstra række foroven.
+- Hjælpeteksten under hovedret/salat/tilbehør er fjernet. Den var skjult i Designer, men fyldte stadig tre rækker.
+
 ## 2.38.1 · Ryd ingredienser og kompakt dagskort
 - **«Ryd ingredienser»** øverst i madplanens popup fjerner alt, der står derhjemme, efter et «Er du sikker?». Kan fortrydes fra beskeden bagefter.
 - **Dagskortet er mere kompakt:** pladserne står lige under hinanden uden luft (to rækker hver, stadig på linjerne), og + er 32 px, så retten får mere plads.

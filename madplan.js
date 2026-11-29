@@ -155,7 +155,6 @@ const Madplan = (() => {
           <button type="button" class="knap felt felt-m" data-tpid="mp-hjemme" data-h="mpHjemme">${ik('kurv')} Det har jeg derhjemme</button></div>
         <div class="mp-b"><h2>Hvad skal med hver dag?</h2>
           <div class="filter mp-alle" id="mp-alle" data-tpid="bjaelke-madplan"></div>
-          <small>Tryk for at slå hovedret, salat eller tilbehør til eller fra på alle dage. Under hver dag kan du vælge selv.</small>
           <div class="mp-valg" data-tpid="mp-valg">${Object.keys(VALG).map(raekke).join('')}</div></div>
       </section>
       <div id="mp-plan"></div>`;
