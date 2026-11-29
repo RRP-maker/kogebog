@@ -2,6 +2,9 @@
 
 Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
 
+## 2.38.3 · «Højst mangler pr. ret» er fjernet
+- Madplanen har kun to valg: antal dage og højst varer at købe i alt, med en tom række imellem. En ret må nu mangle lige så meget, som der må købes i alt.
+
 ## 2.38.2 · Kompakt kort med madplanens valg
 - Valgene (antal dage, mangler pr. ret, varer i alt) står på hver sin række uden luft imellem, og overskriften over hovedret/salat/tilbehør har ingen ekstra række foroven.
 - Hjælpeteksten under hovedret/salat/tilbehør er fjernet. Den var skjult i Designer, men fyldte stadig tre rækker.

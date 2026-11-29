@@ -692,7 +692,8 @@ body.tilpas [data-flyt] { -webkit-touch-callout: none; -webkit-user-select: none
 .hj-labels { display: grid; grid-template-columns: 48px 64px minmax(0, 1fr); font-size: 17px; line-height: 32px; color: var(--blyant); } /* synlige navne over felterne, samme kolonner som rækkerne */
 .hj-rk.blink .hj-navn, .hj-rk.blink .hj-mgd { animation: hjblink 1.2s var(--ud); }
 .mp-valg { display: flex; flex-direction: column; }
-.mp-rk { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 32px; margin: 0; } /* kompakt: valgene står på hver sin række uden luft */
+.mp-rk { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 32px; margin: 0; }
+.mp-rk + .mp-rk { margin-top: 32px; } /* én tom række mellem valgene */
 .mp-b h2 { margin-top: 0; }
 .traek { display: flex; flex-direction: column; }
 .hj-katvalg { display: flex; flex-wrap: wrap; gap: 0 6px; margin: var(--m) 0 var(--pt); }

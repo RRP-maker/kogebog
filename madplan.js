@@ -4,11 +4,10 @@
 const Madplan = (() => {
   const VALG = { // navn: [tekst, standard, mindst, højst]
     dage: ['Antal dage', 5, 1, 14],
-    prRet: ['Højst mangler pr. ret', 2, 0, 10],
     i_alt: ['Højst varer at købe i alt', 4, 0, 20]
   };
   const RAEKKE = 'faelles', SLOTS = ['hoved', 'salat', 'tilbehoer'], NAVN = { hoved: 'Hovedret', salat: 'Salat', tilbehoer: 'Tilbehør' };
-  const STD = { dage: 5, prRet: 2, i_alt: 4, plan: null }; // plan: [{ paa: { hoved, salat, tilbehoer }, hoved: id, salat: id, tilbehoer: id }]
+  const STD = { dage: 5, i_alt: 4, plan: null }; // plan: [{ paa: { hoved, salat, tilbehoer }, hoved: id, salat: id, tilbehoer: id }]
   let ST = { ...STD }, har = new Set(), P = new Map(), gemTimer, fortrydes = [], gentages = [], aaben = null, BILL = {}; // BILL: forsidebillederne
   const vaerdi = k => { const [, std, min, max] = VALG[k]; return Math.max(min, Math.min(max, Math.round(Number(ST[k])))) || (min > 0 ? std : 0); };
   const gem = straks => {
@@ -25,8 +24,9 @@ const Madplan = (() => {
   // Prøv hver ret som den første. Læg derefter den ret til, der giver færrest nye varer at købe
   // (og bruger flest af dem, der allerede skal købes). Den plan med flest dage og kortest indkøbsliste vinder.
   // K0: varer, der allerede skal købes til en anden del af planen. De tæller med i grænsen.
-  function vaelgSaet(alle, dage, prRet, iAlt, K0 = new Set()) {
-    const kand = alle.filter(x => x.mangler.length <= prRet);
+  // En ret må mangle lige så meget, som der må købes i alt (der er ingen grænse pr. ret).
+  function vaelgSaet(alle, dage, iAlt, K0 = new Set()) {
+    const kand = alle.filter(x => x.mangler.length <= iAlt);
     let bedst = null;
     for (const start of kand) {
       const K = new Set([...K0, ...start.n]), valgt = [start];
@@ -65,13 +65,13 @@ const Madplan = (() => {
   }
   // Generer: fyld alle felter, der er slået til, med nye retter. Hvilke felter der er til, ændres ikke.
   function nyPlan() {
-    const pl = ST.plan, prRet = vaerdi('prRet'), iAlt = vaerdi('i_alt');
+    const pl = ST.plan, iAlt = vaerdi('i_alt');
     let K = new Set();
     SLOTS.forEach(s => {
       const dd = pl.filter(d => d.paa[s]);
       pl.forEach(d => { if (!d.paa[s]) d[s] = null; });
       if (!dd.length) return;
-      const r = vaelgSaet(pool(x => slotAf(x) === s), dd.length, prRet, iAlt, K);
+      const r = vaelgSaet(pool(x => slotAf(x) === s), dd.length, iAlt, K);
       K = r.K;
       dd.forEach((d, j) => { d[s] = r.valgt[j] ? r.valgt[j].r.id : null; });
     });
@@ -112,7 +112,7 @@ const Madplan = (() => {
   function kandidater(dag, s) {
     const d = ST.plan[dag], brugt = new Set(ST.plan.flatMap(x => SLOTS.map(sl => x[sl])).filter(Boolean));
     const K = new Set(); ST.plan.forEach((x, i) => SLOTS.forEach(sl => { const y = x[sl] && P.get(x[sl]); if (y && !(i === dag && sl === s)) y.n.forEach(v => K.add(v)); }));
-    return pool(r => slotAf(r) === s).filter(x => x.mangler.length <= vaerdi('prRet') && (!brugt.has(x.r.id) || x.r.id === d[s]))
+    return pool(r => slotAf(r) === s).filter(x => x.mangler.length <= vaerdi('i_alt') && (!brugt.has(x.r.id) || x.r.id === d[s]))
       .map(x => ({ x, nye: x.n.filter(v => !K.has(v)).length })).filter(c => K.size + c.nye <= vaerdi('i_alt'))
       .sort((a, b) => a.nye - b.nye || a.x.n.length - b.x.n.length).map(c => c.x);
   }
@@ -120,16 +120,16 @@ const Madplan = (() => {
     aaben = { dag, s };
     const d = ST.plan[dag], liste = kandidater(dag, s).slice(0, 12);
     ark(`<h2>${d[s] ? 'Udskift' : 'Vælg'} ${NAVN[s].toLowerCase()} · Dag ${dag + 1}</h2>
-      <small>Retterne følger dine valg: højst ${vaerdi('prRet')} mangler pr. ret og ${vaerdi('i_alt')} varer i alt.</small>
+      <small>Retterne følger dine valg: højst ${vaerdi('i_alt')} varer at købe i alt.</small>
       ${liste.length && liste.length < 6 ? '<small>Vil du se flere retter? Tillad flere varer at købe øverst på siden.</small>' : ''}
       <div class="mp-valgliste">${liste.length ? liste.map(x => `<button type="button" class="kort${x.r.id === d[s] ? ' valgt' : ''}" data-tpid="mp-vaelg" data-h="mpVaelg" data-v="${x.r.id}"><strong>${esc(x.r.titel)}</strong><span>${esc(manglerTekst(x))}</span></button>`).join('')
-        : '<p class="tomt">Jeg finder ingen retter, der passer. Tillad flere mangler eller varer øverst på siden.</p>'}</div>
+        : '<p class="tomt">Jeg finder ingen retter, der passer. Tillad flere varer at købe øverst på siden.</p>'}</div>
       <div class="rakke">${d[s] ? '<button type="button" class="knap annuller" data-tpid="mp-fjern" data-h="mpFjern">Fjern retten</button>' : ''}${Ikoner.rund('luk', 'Luk', 'data-tpid="mp-luk" data-h="lukArk"')}</div>`);
     $('.ark-bag').addEventListener('click', lukArk);
   }
   // Det, der er derhjemme, er ændret (popupvinduet): regn retterne om, og tegn planen igen. Valgte retter bliver stående.
   function hjemmeAendret() { if (!$('#mp-plan')) return; har = Hjemme.ids(); P = new Map(pool(() => true).map(x => [x.r.id, x])); tegn(); }
-  const TRINID = { dage: 'dage', prRet: 'mangler', i_alt: 'varer' }; // id'er har ingen tal eller store bogstaver
+  const TRINID = { dage: 'dage', i_alt: 'varer' }; // id'er har ingen tal eller store bogstaver
   const raekke = k => `<div class="mp-rk"><span class="tekst-m" data-tpid="mp-navn-${TRINID[k]}">${VALG[k][0]}</span>
     <div class="stepper" data-tpid="mp-trin-${TRINID[k]}" role="group" aria-label="${VALG[k][0]}">
       <button type="button" class="rund felt felt-s" data-tpid="mp-minus" data-h="mpTrin" data-v="${k}:-1" aria-label="Færre">${ik('fjern')}</button>
@@ -163,7 +163,7 @@ const Madplan = (() => {
       { tekst: 'Tryk på «Generer ny madplan», så vælger jeg retterne.', maal: 'mp-generer', bev: 'salto' },
       { tekst: 'Skriv her, hvad du har derhjemme. Så vælger jeg retter, du næsten kan lave.', maal: 'mp-hjemme', bev: 'skridt' },
       { tekst: 'Slå hovedret, salat og tilbehør til eller fra her. Eller vælg for hver dag.', maal: 'bjaelke-madplan', bev: 'skridt' },
-      { tekst: 'Vælg, hvor mange dage og hvor meget der må mangle eller købes.', maal: 'mp-valg', bev: 'hop' },
+      { tekst: 'Vælg, hvor mange dage og hvor mange varer der må købes.', maal: 'mp-valg', bev: 'hop' },
       { tekst: 'Passer en ret ikke? Tryk på plus ved retten, og vælg en anden.', maal: ['mp-udskift', 'mp-vaelg-ret'], bev: 'dans', valgfri: true }]);
   }
   const saet = (k, v) => {
