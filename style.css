@@ -755,6 +755,15 @@ body.tilpas .tp-afstand { background: repeating-linear-gradient(135deg, rgba(var
 .sw.navn > i { width: 20px; height: 20px; flex: none; border-radius: 50%; border: 1px solid rgba(var(--blaek-rgb), .4); box-sizing: border-box; }
 .sw.navn > i.glas { background: linear-gradient(135deg, var(--smor) 0 34%, var(--himmel) 34% 67%, var(--rosa) 67%); }
 .sw.navn.ingen > i { border: 1px dashed var(--blyant); background: transparent; }
+/* Designer: symbol foran teksten (span.tp-ikon) og «Intet»/eget symbol skjuler appens ikon i feltet */
+.tp-uden-ikon > svg.ikon, .tp-uden-ikon > [data-ikon] { display: none; }
+.tp-ikon { display: inline-flex; vertical-align: -.15em; margin-right: .35em; }
+.tp-ikon .ikon { width: 1.2em; height: 1.2em; }
+:is(.knap, .fane, .chip) > .tp-ikon { margin-right: 0; vertical-align: 0; }
+.tp-symboler { display: flex; flex-wrap: wrap; gap: 8px; }
+.tp-sym { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 12px; border: 1px solid var(--glaskant); background: var(--felt-bg); color: var(--blaek); cursor: pointer; }
+.tp-sym .ikon { width: 26px; height: 26px; }
+.tp-sym.valgt { box-shadow: 0 0 0 3px var(--gem); }
 .tp-flade { border-radius: 8px; padding-inline: 4px; margin-inline: -4px; } /* tekst med feltfarve: luft til siderne uden at flytte teksten fra nettet */
 .tp-pop-tekst { white-space: pre-line; overflow-wrap: anywhere; }
 /* Et af appens popupvinduer er åbent, mens Designer er slået til: bjælken står over vinduet, så Designer kan sættes i gang og på pause. Tilføj virker kun på siden. */

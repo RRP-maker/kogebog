@@ -170,7 +170,7 @@ const Tilpas = (() => {
   const stilAf = o => {
     const r = {};
     if (o.tekst) r.t = o.tekst; if (o.stoerrelse) r.s = Number(o.stoerrelse); if (o.farve) r.f = o.farve; if (o.baggrund) r.b = o.baggrund;
-    if (o.skjult) r.x = true; if (o.felt) r.z = o.felt; if (o.laast === true || o.laast === false) r.l = o.laast; if (o.ikkeflyt) r.m = true; if (o.ramme) r.r = true;
+    if (o.skjult) r.x = true; if (o.felt) r.z = o.felt; if (o.laast === true || o.laast === false) r.l = o.laast; if (o.ikkeflyt) r.m = true; if (o.ramme) r.r = true; if (o.justering) r.j = o.justering; if (o.ikon) r.i = o.ikon;
     if (o.pos) r.p = String(o.pos).split(',').map(Number);
     return r;
   };
@@ -198,6 +198,27 @@ const Tilpas = (() => {
   // Data (navne, beskeder med «», fejl, opskriftens linjer) og tekster med et felt inde i sig kan ikke ændres. Designers egne vinduer har klassen tp-ark.
   const DATA = '.tp-ark, #tilpas-gruppe, #tilpas-knap, #tilpas-forlad, #tilpas-fortryd, #tilpas-gentag, .titelrakke, .h-boble, .tekst, .ark-tekst, .fejlboks, [data-tpdata], th[scope=row], .opsk-felt :is(p, li, label), .kort[href^="#/opskrifter"], .koebsforslag';
   const egnet = (el, k) => k && !/\d/.test(k) && !/[«»]/.test(el.dataset.orgtekst || '') && !el.closest(DATA) && !(el.matches('p, small, h3, label, li, legend, summary, th') && !el.matches('.knap, .tilbage, .fane') && el.firstElementChild);
+
+  // Tekstens placering i feltet (j: vandret v/m/h eller -, lodret t/m/b) og et symbol fra appen foran teksten (i: navn, eller - = intet symbol).
+  const UDEN_JUST = '.mp-dagfelt, .mp-ret, table, .tilbage, .rund';
+  const VANDRET = { v: ['flex-start', 'left'], m: ['center', 'center'], h: ['flex-end', 'right'] }, LODRET = { t: 'flex-start', m: 'center', b: 'flex-end' };
+  const flexAf = el => { const d = getComputedStyle(el).display; return /flex/.test(d) ? (/column/.test(getComputedStyle(el).flexDirection) ? 'kol' : 'rk') : /grid/.test(d) ? 'grid' : ''; };
+  function juster(el, j) {
+    const h = j && VANDRET[j[0]], v = j && LODRET[j[1]];
+    el.style.textAlign = h ? h[1] : ''; el.style.justifyContent = ''; el.style.alignItems = ''; el.style.alignContent = '';
+    if (!h && !v) return;
+    const fx = flexAf(el);
+    if (fx === 'grid') { if (h) el.style.justifyContent = h[0]; if (v) el.style.alignContent = v; }
+    else if (fx) { if (h) el.style[fx === 'kol' ? 'alignItems' : 'justifyContent'] = h[0]; if (v) el.style[fx === 'kol' ? 'justifyContent' : 'alignItems'] = v; }
+  }
+  function symbol(el, i) {
+    const s = el.querySelector(':scope > .tp-ikon'), navn = i && i !== '-' && Ikoner.navne.includes(i) ? i : '';
+    el.classList.toggle('tp-uden-ikon', !!i);
+    if (!navn) { if (s) s.remove(); return; }
+    if (s && s.dataset.navn === navn) return;
+    const ny = document.createElement('span'); ny.className = 'tp-ikon'; ny.dataset.navn = navn; ny.setAttribute('aria-hidden', 'true'); ny.innerHTML = Ikoner.svg(navn);
+    if (s) s.replaceWith(ny); else el.prepend(ny);
+  }
 
   let iGang = false;
   function anvend() { iGang = true; try { anvend0(); } finally { vagt.takeRecords(); iGang = false; } }
@@ -234,6 +255,7 @@ const Tilpas = (() => {
       el.style.background = bgCss(o.b);
       el.classList.toggle('tp-flade', !!o.b && o.b !== 'glas' && !el.matches('.knap, .tilbage, .fane, .rund, .chip, .mp-dagfelt, .mp-ret, table')); // en tekst med feltfarve får runde hjørner
       el.classList.toggle('tp-ramme', !!o.r);
+      if (!el.matches(UDEN_JUST)) { juster(el, o.j); symbol(el, o.i); }
     });
     if (ryd.length) setTimeout(() => ryd.forEach(k => { if (get(k) && get(k).x) { const ny = { ...get(k) }; delete ny.x; gem(k, ny, true); } }), 0);
     { // rækkefølge, kant og bredde (to gange, så felter, der peger på hinanden, også lander rigtigt)
@@ -321,10 +343,10 @@ const Tilpas = (() => {
       if (!stille) toast('Gemt');
     } catch (err) { console.error(err); fejlbesked('Ændringen er kun gemt på denne enhed. Der er ikke forbindelse til databasen. Prøv igen senere.'); }
   }
-  const KOLONNER = ['side', 'efter', 'efter_bred', 'kant', 'kant_bred', 'bredde', 'bredde_bred', 'type', 'indhold', 'link', 'tekst', 'stoerrelse', 'farve', 'baggrund', 'felt', 'ramme', 'laast', 'ikkeflyt', 'skjult', 'pos', 'skabelon_for', 'undtagelse_for', 'omregnet'];
+  const KOLONNER = ['side', 'efter', 'efter_bred', 'kant', 'kant_bred', 'bredde', 'bredde_bred', 'type', 'indhold', 'link', 'tekst', 'stoerrelse', 'farve', 'baggrund', 'felt', 'ramme', 'laast', 'ikkeflyt', 'skjult', 'pos', 'skabelon_for', 'undtagelse_for', 'omregnet', 'justering', 'ikon'];
   const STILNOEGLER = ['tekst', 'stoerrelse', 'farve', 'baggrund', 'skjult', 'felt', 'laast', 'ikkeflyt', 'pos'];
-  const tilRaekke = ny => ({ tekst: ny.t || null, stoerrelse: ny.s || null, farve: ny.f || null, baggrund: ny.b || null, skjult: !!ny.x, felt: ny.z || null, laast: ny.l === undefined ? null : !!ny.l, ikkeflyt: !!ny.m, pos: ny.p && ny.l ? ny.p.join(',') : null });
-  // ny: feltets stil i den korte form (t, s, f, b, x, z, l, m, p). Pladsen (rækkefølge, kant, bredde) beholdes.
+  const tilRaekke = ny => ({ tekst: ny.t || null, stoerrelse: ny.s || null, farve: ny.f || null, baggrund: ny.b || null, skjult: !!ny.x, felt: ny.z || null, laast: ny.l === undefined ? null : !!ny.l, ikkeflyt: !!ny.m, pos: ny.p && ny.l ? ny.p.join(',') : null, justering: ny.j || null, ikon: ny.i || null });
+  // ny: feltets stil i den korte form (t, s, f, b, x, z, l, m, p, j = tekstens placering, i = symbol). Pladsen (rækkefølge, kant, bredde) beholdes.
   async function gem(k, ny, stille, plads) {
     if (!stille) husk();
     const o = { ...(obj[k] || {}) };
@@ -396,6 +418,13 @@ const Tilpas = (() => {
     const egenO = el.dataset.egen ? obj[el.dataset.egen] : null; let rk = egenO ? Number(egenO.indhold) || 1 : 1, ramme = !!o.r;
     const opsk = el.matches(FAST), inst = el.dataset.tpinst, u = inst ? undtag(el) : null; let egen = !!u; // inst: feltet er et element i en liste (skabelon)
     const st0 = o.s ? pxAf(o.s) : naermestStr(parseFloat(el.dataset.fs) || 20); let st = st0, f = o.f || std.f, b = ALIAS[o.b] || o.b || std.b, kanSkjule = !(beskyttet.has(k) || beskyttet.has(el.dataset.orgtekst)), x = !!o.x && kanSkjule, z = o.z || nat, foer = erFast(el, k), l = foer, m = !!o.m;
+    const kanJust = !el.matches(UDEN_JUST), lodret = kanJust && !!flexAf(el); let j = o.j || '', ik = o.i || ''; // lodret: kun felter, der er højere end teksten (knapper, faner, mærker)
+    const jNu = n => (j[n] && j[n] !== '-' ? j[n] : ''), chipJ = (n, v, t) => `<button class="chip${jNu(n) === v ? ' valgt' : ''}" type="button" data-j${n}="${v}" aria-pressed="${jNu(n) === v}">${t}</button>`;
+    const justHtml = !kanJust ? '' : `<label>Teksten i feltet, vandret</label><div class="rakke venstre">${chipJ(0, '', 'Appens egen')}${chipJ(0, 'v', 'Venstre')}${chipJ(0, 'm', 'Midten')}${chipJ(0, 'h', 'Højre')}</div>
+      ${lodret ? `<label>Teksten i feltet, lodret</label><div class="rakke venstre">${chipJ(1, '', 'Appens egen')}${chipJ(1, 't', 'Øverst')}${chipJ(1, 'm', 'Midten')}${chipJ(1, 'b', 'Nederst')}</div>` : ''}
+      <label>Symbol foran teksten</label><div class="tp-symboler" role="group" aria-label="Symbol foran teksten">
+        <button class="chip${!ik ? ' valgt' : ''}" type="button" data-ik="" aria-pressed="${!ik}">Appens eget</button><button class="chip${ik === '-' ? ' valgt' : ''}" type="button" data-ik="-" aria-pressed="${ik === '-'}">Intet</button>
+        ${Ikoner.navne.map(n => `<button class="tp-sym${ik === n ? ' valgt' : ''}" type="button" data-ik="${n}" aria-pressed="${ik === n}" aria-label="${n}" title="${n}">${Ikoner.svg(n)}</button>`).join('')}</div>`;
     const laasTekst = v => v ? 'Feltet sidder fast på skærmen og følger med, når du ruller.' : 'Feltet bliver liggende på sin plads, når du ruller.';
     const d = tpArk(`<div class="tp-top"><h2>Designer: feltet</h2><div class="rakke"><button class="knap gem" type="button" data-tp="gem">Gem</button><button class="knap annuller" type="button" data-tp="nulstil">Nulstil</button>${kanSkjule ? `<button class="knap annuller" type="button" data-tp="skjul">${x ? 'Vis igen' : 'Skjul'}</button>` : ''}</div></div>
       ${egenO && egenO.type === 'knap' ? linkHtml(egenO) : ''}
@@ -403,6 +432,7 @@ const Tilpas = (() => {
       ${egenO && egenO.type === 'afstand' ? `<label>Hvor meget luft?</label><div class="rakke venstre">${[1, 2].map(n => `<button type="button" class="chip${String(n) === String(egenO.indhold || 1) ? ' valgt' : ''}" data-rk="${n}">${n} ${n === 1 ? 'række' : 'rækker'}</button>`).join('')}</div>` : ''}
       ${el.matches('.mp-dagfelt, .mp-ret, table') || inst || (egenO && !['tekst', 'knap', 'billede'].includes(egenO.type)) ? '' : `<label for="tp-tekst">${egenO && egenO.type === 'billede' ? 'Hvad viser billedet?' : 'Tekst'}</label>
       <input type="text" id="tp-tekst" value="${esc(o.t || el.dataset.orgtekst || '')}" maxlength="200" autocomplete="off">`}
+      ${justHtml}
       <label>Tekststørrelse</label>
       <div class="rakke venstre">${STR.map(([v, n]) => `<button class="chip${v === st ? ' valgt' : ''}" type="button" data-st="${v}">${n}</button>`).join('')}</div>
       ${felt ? `<label>Feltets størrelse</label><div class="rakke venstre">${FELTSTR.map(([v, n]) => `<button class="chip${v === z ? ' valgt' : ''}" type="button" data-fz="${v}">${n}</button>`).join('')}</div>` : ''}
@@ -427,6 +457,9 @@ const Tilpas = (() => {
     { const h = Math.max(20, Math.min(90, Number(lager.hent('tilpasHoejde', 33)) || 33)); $('.ark-kort', d).style.maxHeight = `min(max(${h}dvh, var(--ark-min, 280px)), calc(100dvh - 16px))`; } // vinduets højde i procent af skærmen (sættes under Mere), dog mindst --ark-min (280 px, på iPad 480 px), så det kan bruges på en vendt telefon
     d.addEventListener('click', e => {
       const s = e.target.closest('[data-st]'), a = e.target.closest('[data-tp]'), c = e.target.closest('.sw'), fz = e.target.closest('[data-fz]');
+      const jb = e.target.closest('[data-j0], [data-j1]'), ib = e.target.closest('[data-ik]');
+      if (jb) { const n = 'j0' in jb.dataset ? 0 : 1, a2 = [j[0] || '-', j[1] || '']; a2[n] = jb.dataset['j' + n] || (n ? '' : '-'); j = a2.join('') === '-' ? '' : a2.join(''); d.querySelectorAll(`[data-j${n}]`).forEach(x => { x.classList.toggle('valgt', x === jb); x.setAttribute('aria-pressed', x === jb); }); return; }
+      if (ib) { ik = ib.dataset.ik; d.querySelectorAll('[data-ik]').forEach(x => { x.classList.toggle('valgt', x === ib); x.setAttribute('aria-pressed', x === ib); }); return; }
       if (fz) { z = fz.dataset.fz; d.querySelectorAll('[data-fz]').forEach(x => x.classList.toggle('valgt', x === fz)); return; }
       if (a && a.dataset.tp === 'flyt') { m = !m; a.textContent = m ? 'Kan flyttes igen' : 'Kan ikke flyttes'; $('#tp-flyttekst', d).textContent = flytTekst(m); return; }
       if (a && a.dataset.tp === 'laas') { l = !l; a.innerHTML = Ikoner.svg(l ? 'laasop' : 'laas') + (l ? ' Lås op' : ' Lås på skærmen'); $('#tp-laastekst', d).textContent = laasTekst(l); return; }
@@ -461,6 +494,8 @@ const Tilpas = (() => {
         if (p && !opsk) ny.p = p;
         if (felt && z !== nat) ny.z = z;
         if (l !== standardFast(el)) ny.l = l;
+        if (kanJust && j) ny.j = j;
+        if (kanJust && ik) ny.i = ik;
       }
       if (ramme) ny.r = true;
       let ekstra = { ramme };

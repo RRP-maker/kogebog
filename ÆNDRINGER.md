@@ -2,6 +2,11 @@
 
 Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
 
+## 2.39.0 · Designer: tekstens placering og symboler
+- **Teksten i feltet:** i Designer vælger du, om teksten står til venstre, i midten eller til højre. På felter, der er højere end teksten (knapper, faner, mærker), også øverst, i midten eller nederst. «Appens egen» er som før.
+- **Symbol foran teksten:** vælg et af appens symboler, «Intet» (fjerner også appens eget symbol i feltet) eller «Appens eget».
+- Gemmes i `objekter` i to nye kolonner: `justering` (fx `mt`: vandret v/m/h eller -, lodret t/m/b) og `ikon` (navnet i `Ikoner`, eller `-`). Ikke for dagskort, tabeller, Tilbage/Frem og runde knapper.
+
 ## 2.38.3 · «Højst mangler pr. ret» er fjernet
 - Madplanen har kun to valg: antal dage og højst varer at købe i alt, med en tom række imellem. En ret må nu mangle lige så meget, som der må købes i alt.
 
