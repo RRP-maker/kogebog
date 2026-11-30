@@ -35,3 +35,31 @@ begin
 end $$;
 revoke execute on function adgang.invitation_brugt() from public, anon, authenticated;
 create trigger invitation_brugt after insert on auth.users for each row execute function adgang.invitation_brugt();
+
+-- Migration profiler_6: én indgang til log ind og opret konto. Svarer en ny konto ja til «Er du under 15 år?», slettes den med det samme.
+create function public.konto_uden_profil_slet() returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then raise exception 'Du skal være logget ind.' using errcode = '42501'; end if;
+  if exists (select 1 from public.profiler where id = auth.uid()) then
+    raise exception 'Kontoen har en profil. Brug «Slet konto».' using errcode = '42501';
+  end if;
+  delete from auth.users where id = auth.uid();
+end $$;
+revoke execute on function public.konto_uden_profil_slet() from public, anon;
+grant execute on function public.konto_uden_profil_slet() to authenticated;
+
+-- Migration profiler_6_konto_fortryd: en ny konto uden profil kan slette sig selv
+-- (et barn under 15, før børnekonti findes, eller «Fortryd» under tilmeldingen)
+create function public.konto_fortryd() returns void
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := auth.uid();
+begin
+  if u is null then raise exception 'Du skal være logget ind.' using errcode = '42501'; end if;
+  if exists (select 1 from public.profiler where id = u) then
+    raise exception 'Kontoen har en profil og slettes under Privatliv og data.' using errcode = '42501';
+  end if;
+  delete from auth.users where id = u;
+end $$;
+revoke execute on function public.konto_fortryd() from public, anon;
+grant execute on function public.konto_fortryd() to authenticated;

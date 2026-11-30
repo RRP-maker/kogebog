@@ -1,11 +1,11 @@
-// Skærmene til konti (profiler og husstande, fase 4): log ind, opret konto og konti på denne enhed.
+// Skærmene til konti (profiler og husstande, fase 4): log ind eller opret konto i ét, og konti på denne enhed.
 // Selve login ligger i konto.js. Ét spørgsmål ad gangen (valg 14). Fejl står øverst og ved feltet, og fokus flyttes til feltet (som i vaerksted.js).
 // Indtil databasen låses (fase 7), virker appen også uden login. Kun inviterede kan oprette en konto (tilmeldingsvagten i databasen, valg 8).
 const Konti = (() => {
   const ALDER = 'tilmeldingAlder'; // tidspunktet for svaret «Nej» til «Er du under 15 år?», så det ikke skal gives igen efter Google. Gælder en time.
   const IKON = 'gryde'; // alle får gryden, til profilikonerne kommer (fase 5)
   const over15 = () => Date.now() - lager.hent(ALDER, 0) < 3600000;
-  let T = {}; // forløbet: { ny, id, mail, type }
+  let T = {}; // forløbet: { id, mail }
 
   // ---------- Fejl ----------
   const fejlBoks = '<p class="fejlboks" id="ko-fejl" role="alert" hidden></p>';
@@ -43,7 +43,7 @@ const Konti = (() => {
     let p = [];
     try { p = await api(`profiler?id=eq.${enc(Konto.aktivId())}&select=navn,ikon`); } catch (e) { console.error(e); /* navnetrinnet tjekker igen */ }
     if (p.length) { Konto.gemProfil(p[0]); lager.gem('besked', `Du er logget ind som ${p[0].navn}.`); Konto.genstart('#/'); }
-    else Konto.genstart(over15() ? '#/opret-konto/navn' : '#/opret-konto');
+    else Konto.genstart('#/opret-konto'); // ny konto: alder, adgangskode og navn
     return new Promise(() => {}); // siden genindlæses
   }
   // Kaldes, før første side vises: Google kommer tilbage med ?code=, og en besked fra før genindlæsningen vises
@@ -54,29 +54,26 @@ const Konti = (() => {
     if (b) { lager.fjern('besked'); setTimeout(() => b.fejl ? fejlbesked(b.fejl) : toast(b), 300); }
   }
 
-  // ---------- Mail (log ind og opret konto) ----------
+  // ---------- Log ind eller opret konto: Google eller mail ----------
   function mailTrin() {
-    const { ny } = T, kendt = T.id && Konto.konti().find(k => k.id === T.id);
-    const andre = ny ? [] : Konto.konti().filter(k => k.fornyelse && k.id !== Konto.aktivId());
-    app.innerHTML = `${Ikoner.tilbage(ny ? '#/opret-konto' : '#/profil/konti')}
-      <h2 data-tpdata>${ny ? 'Opret konto' : kendt ? 'Log ind som ' + esc(kendt.navn || 'kontoen') : 'Log ind'}</h2>
+    const kendt = T.id && Konto.konti().find(k => k.id === T.id);
+    const andre = Konto.konti().filter(k => k.fornyelse && k.id !== Konto.aktivId());
+    app.innerHTML = `${Ikoner.tilbage('#/profil/konti')}
+      <h2 data-tpdata>${kendt ? 'Log ind som ' + esc(kendt.navn || 'kontoen') : 'Log ind eller opret konto'}</h2>
       ${kendt && kendt.beskyttet ? '<p class="lille">Kontoen er beskyttet, så du skal logge ind for at bruge den.</p>' : ''}
       ${fejlBoks}
+      <button type="button" class="knap" id="ko-google" data-tpid="ko-google">Fortsæt med Google</button>
+      <p class="lille">Eller brug din mail. Er du ny, laver vi din konto, hvis du har en invitation.</p>
       <form id="ko-form" novalidate>
         <label for="ko-mail" class="lille">Mail</label>
         <input id="ko-mail" class="felt felt-m" type="email" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" enterkeyhint="send" value="${esc(T.mail || '')}">
         <button type="submit" class="knap hoved" data-tpid="ko-send-kode">${ik('tjek')} Send en kode til mailen</button>
-        <button type="button" class="knap" id="ko-til-adg" data-tpid="ko-til-adgangskode">${ik('laas')} ${ny ? 'Vælg en adgangskode i stedet' : 'Brug adgangskode i stedet'}</button>
+        <button type="button" class="knap" id="ko-til-adg" data-tpid="ko-til-adgangskode">${ik('laas')} Brug adgangskode i stedet</button>
       </form>
-      <p class="lille">Eller brug din Google-konto.</p>
-      <button type="button" class="knap" id="ko-google" data-tpid="ko-google">Fortsæt med Google</button>
-      ${ny ? privatliv : `${andre.length ? `<h2>Konti på denne enhed</h2>
-        <div class="rakke">${andre.map(k => `<button type="button" class="knap" data-h="kontoSkift" data-v="${esc(k.id)}" data-tpid="ko-skift">Skift til <span data-tpdata>${esc(k.navn || 'kontoen')}</span></button>`).join('')}</div>` : ''}
-        <h2>Ny i Kogebogen?</h2>
-        <p class="lille">Du skal have en invitation for at oprette en konto.</p>
-        <a class="knap" data-tpid="ko-opret-link" href="#/opret-konto">${ik('plus')} Opret konto</a>`}`;
+      ${privatliv}
+      ${andre.length ? `<h2>Konti på denne enhed</h2>
+        <div class="rakke">${andre.map(k => `<button type="button" class="knap" data-h="kontoSkift" data-v="${esc(k.id)}" data-tpid="ko-skift">Skift til <span data-tpdata>${esc(k.navn || 'kontoen')}</span></button>`).join('')}</div>` : ''}`;
     const mail = $('#ko-mail');
-    if (!T.mail) mail.focus();
     const tjek = () => {
       nulstilFejl(); T.mail = mail.value.trim();
       if (!T.mail) { visFejl(mail, 'Skriv din mail.'); return false; }
@@ -87,7 +84,7 @@ const Konti = (() => {
       e.preventDefault();
       if (!tjek()) return;
       travl(e.submitter || $('#ko-form [type=submit]'), async () => {
-        try { await Konto.kodeSend(T.mail, ny); T.type = 'email'; kodeTrin(); }
+        try { await Konto.kodeSend(T.mail); kodeTrin(); }
         catch (err) { console.error(err); visFejl(mail, tekstAf(err)); }
       });
     });
@@ -99,19 +96,17 @@ const Konti = (() => {
 
   // ---------- Kode fra mailen ----------
   function kodeTrin() {
-    const { ny } = T;
-    app.innerHTML = `${Ikoner.tilbage(ny ? '#/opret-konto' : '#/profil/konti')}
+    app.innerHTML = `${Ikoner.tilbage('#/profil/konti')}
       <h2>Skriv koden fra mailen</h2>
-      <p class="lille" data-tpdata>Vi har sendt en kode på 6 cifre til ${esc(T.mail)}${ny ? '' : ', hvis der er en konto med den mail'}. Koden virker i 10 minutter. Kom den ikke, så se i spam.</p>
-      ${T.type === 'signup' ? '<p class="lille">Har du allerede en konto med den mail, kommer der ingen kode. Log ind i stedet.</p>' : ''}
+      <p class="lille" data-tpdata>Vi har sendt en kode på 6 cifre til ${esc(T.mail)}, hvis du har en konto eller en invitation. Koden virker i 10 minutter. Kom den ikke, så se i spam.</p>
       ${fejlBoks}
       <form id="ko-form" novalidate>
         <label for="ko-kode" class="lille">Kode</label>
         <input id="ko-kode" class="felt felt-m" type="text" inputmode="numeric" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" enterkeyhint="go">
-        <button type="submit" class="knap hoved" data-tpid="ko-log-ind">${ik('tjek')} ${ny ? 'Fortsæt' : 'Log ind'}</button>
+        <button type="submit" class="knap hoved" data-tpid="ko-log-ind">${ik('tjek')} Fortsæt</button>
       </form>
       <div class="rakke">
-        ${T.type === 'signup' ? '' : `<button type="button" class="knap" id="ko-igen" data-tpid="ko-ny-kode">${ik('genindlaes')} Send en ny kode</button>`}
+        <button type="button" class="knap" id="ko-igen" data-tpid="ko-ny-kode">${ik('genindlaes')} Send en ny kode</button>
         <button type="button" class="knap" id="ko-skiftmail" data-tpid="ko-skift-mail">Skift mail</button>
       </div>`;
     const felt = $('#ko-kode'), form = $('#ko-form');
@@ -122,38 +117,36 @@ const Konti = (() => {
       if (!kode) return visFejl(felt, 'Skriv koden fra mailen.');
       if (kode.length !== 6) return visFejl(felt, 'Koden har 6 cifre. Tjek, at du har skrevet dem alle.');
       travl(form.querySelector('[type=submit]'), async () => {
-        try { await Konto.kodeTjek(T.mail, kode, T.type); await efterLogin(); }
+        try { await Konto.kodeTjek(T.mail, kode); await efterLogin(); }
         catch (err) { console.error(err); visFejl(felt, tekstAf(err)); }
       });
     });
     // 6 cifre skrevet eller sat ind: koden sendes med det samme
     felt.addEventListener('input', () => { if (felt.value.replace(/\D/g, '').length === 6 && !form.querySelector('[type=submit]').disabled) form.requestSubmit(); });
-    $('#ko-igen')?.addEventListener('click', e => travl(e.currentTarget, async () => {
+    $('#ko-igen').addEventListener('click', e => travl(e.currentTarget, async () => {
       nulstilFejl();
-      try { await Konto.kodeSend(T.mail, T.ny); toast('Der er sendt en ny kode'); felt.value = ''; felt.focus(); }
+      try { await Konto.kodeSend(T.mail); toast('Der er sendt en ny kode'); felt.value = ''; felt.focus(); }
       catch (err) { console.error(err); visFejl(felt, tekstAf(err)); }
     }));
     $('#ko-skiftmail').addEventListener('click', mailTrin);
   }
 
-  // ---------- Adgangskode ----------
+  // ---------- Adgangskode (konti, der allerede har en) ----------
   function adgangskodeTrin() {
-    const { ny } = T;
-    app.innerHTML = `${Ikoner.tilbage(ny ? '#/opret-konto' : '#/profil/konti')}
-      <h2>${ny ? 'Vælg en adgangskode' : 'Log ind med adgangskode'}</h2>
+    app.innerHTML = `${Ikoner.tilbage('#/profil/konti')}
+      <h2>Log ind med adgangskode</h2>
       <p class="lille" data-tpdata>Mail: ${esc(T.mail)}</p>
       ${fejlBoks}
       <form id="ko-form" novalidate>
         <input type="email" autocomplete="username" value="${esc(T.mail)}" hidden>
         <label for="ko-adgk" class="lille">Adgangskode</label>
-        ${ny ? '<p class="lille" id="ko-adgk-hint">Mindst 8 tegn. Flere ord i træk er lette at huske, fx «gryde sol cykel kage».</p>' : ''}
-        <input id="ko-adgk" class="felt felt-m" type="password" autocomplete="${ny ? 'new-password' : 'current-password'}" autocapitalize="off" spellcheck="false" enterkeyhint="go"${ny ? ' data-hint="ko-adgk-hint" aria-describedby="ko-adgk-hint"' : ''}>
+        <input id="ko-adgk" class="felt felt-m" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" enterkeyhint="go">
         <label class="skift"><input type="checkbox" id="ko-vis"> <span>Vis adgangskoden</span></label>
-        <button type="submit" class="knap hoved" data-tpid="ko-adg-ok">${ik('tjek')} ${ny ? 'Fortsæt' : 'Log ind'}</button>
+        <button type="submit" class="knap hoved" data-tpid="ko-adg-ok">${ik('tjek')} Log ind</button>
       </form>
-      ${ny ? '' : '<p class="lille">Glemt adgangskoden? Log ind med en kode på mail i stedet.</p>'}
+      <p class="lille">Glemt adgangskoden? Log ind med en kode på mail i stedet.</p>
       <div class="rakke">
-        ${ny ? '' : `<button type="button" class="knap" id="ko-til-kode" data-tpid="ko-til-kode">Send en kode til mailen</button>`}
+        <button type="button" class="knap" id="ko-til-kode" data-tpid="ko-til-kode">Send en kode til mailen</button>
         <button type="button" class="knap" id="ko-skiftmail" data-tpid="ko-skift-mail">Skift mail</button>
       </div>`;
     const felt = $('#ko-adgk'), form = $('#ko-form');
@@ -161,42 +154,39 @@ const Konti = (() => {
     $('#ko-vis').addEventListener('change', e => { felt.type = e.target.checked ? 'text' : 'password'; });
     form.addEventListener('submit', e => {
       e.preventDefault(); nulstilFejl();
-      const kode = felt.value;
-      if (!kode) return visFejl(felt, 'Skriv din adgangskode.');
-      if (ny && kode.length < 8) return visFejl(felt, 'Adgangskoden skal have mindst 8 tegn.');
+      if (!felt.value) return visFejl(felt, 'Skriv din adgangskode.');
       travl(form.querySelector('[type=submit]'), async () => {
-        try {
-          if (!ny) { await Konto.logInd(T.mail, kode); return efterLogin(); }
-          const r = await Konto.opret(T.mail, kode);
-          if (r.bekraeft) { T.type = 'signup'; return kodeTrin(); }
-          await efterLogin();
-        } catch (err) { console.error(err); felt.value = ''; visFejl(felt, tekstAf(err)); } // adgangskoden bevares ikke efter et forkert forsøg
+        try { await Konto.logInd(T.mail, felt.value); await efterLogin(); }
+        catch (err) { console.error(err); felt.value = ''; visFejl(felt, tekstAf(err)); } // adgangskoden bevares ikke efter et forkert forsøg
       });
     });
-    $('#ko-til-kode')?.addEventListener('click', e => travl(e.currentTarget, async () => {
-      try { await Konto.kodeSend(T.mail, false); T.type = 'email'; kodeTrin(); }
+    $('#ko-til-kode').addEventListener('click', e => travl(e.currentTarget, async () => {
+      try { await Konto.kodeSend(T.mail); kodeTrin(); }
       catch (err) { console.error(err); visFejl(null, tekstAf(err)); }
     }));
     $('#ko-skiftmail').addEventListener('click', mailTrin);
   }
 
   // ---------- Log ind ----------
-  function logInd(id) { T = { ny: false, id: id || null }; mailTrin(); }
+  function logInd(id) { T = { id: id || null }; mailTrin(); }
 
   // ---------- Opret konto: alder, mail, kode eller adgangskode, navn ----------
+  // En ny konto (efter koden eller Google): alder, adgangskode (kun med mail) og navn
   function opret(trin) {
     const k = Konto.aktiv();
+    if (trin === 'boern') return boernSide();
+    if (!k) return location.replace('#/log-ind');
+    if (k.navn) return location.replace('#/');
     if (!trin) return alderTrin(k);
-    if (trin === 'boern') return boernSide(k);
-    if (trin === 'navn') return navnTrin(k);
     if (!over15()) return location.replace('#/opret-konto');
-    T = { ny: true }; mailTrin();
+    if (trin === 'adgangskode') return nyAdgangskodeTrin(k);
+    navnTrin(k);
   }
 
-  // Spørgsmålet kommer først, så et barn ikke får en konto uden en forælders ja (valg 8 og 14)
+  // Spørgsmålet kommer lige efter koden. Et barn under 15 får ikke en konto: den nye konto slettes med det samme (valg 8 og 14)
   function alderTrin(k) {
-    app.innerHTML = `${Ikoner.tilbage(k && !k.navn ? null : '#/log-ind')}
-      <h2>Opret konto</h2>
+    app.innerHTML = `${Ikoner.tilbage(null)}
+      <h2>Ny konto</h2>
       ${fejlBoks}
       <form id="ko-form" novalidate>
         <fieldset class="kilde-valg" data-tpid="ko-alder"><legend>Er du under 15 år?</legend>
@@ -211,24 +201,52 @@ const Konti = (() => {
       e.preventDefault(); nulstilFejl();
       const v = ($('#ko-form input[name=alder]:checked') || {}).value;
       if (!v) return visFejl($('#ko-form input[name=alder]'), 'Vælg Ja eller Nej.');
-      if (v === 'ja') { lager.fjern(ALDER); location.hash = '#/opret-konto/boern'; return; }
+      if (v === 'ja') return travl(e.submitter || $('#ko-form [type=submit]'), async () => { lager.fjern(ALDER); await fortryd(k); Konto.genstart('#/opret-konto/boern'); });
       lager.gem(ALDER, Date.now());
-      location.hash = k && !k.navn ? '#/opret-konto/navn' : '#/opret-konto/mail';
+      location.hash = k.maade === 'email' ? '#/opret-konto/adgangskode' : '#/opret-konto/navn';
     });
   }
 
-  async function boernSide(k) {
-    if (k && !k.navn) await Konto.logUd(k.id); // en konto fra Google uden profil bliver ikke til noget
-    app.innerHTML = `${Ikoner.tilbage('#/opret-konto')}
+  // Den nye konto slettes (kun en konto uden profil kan det) og logges ud på enheden
+  async function fortryd(k) {
+    try { await api('rpc/konto_fortryd', { method: 'POST', body: {} }); } catch (e) { console.error(e); }
+    await Konto.logUd(k.id);
+  }
+
+  function boernSide() {
+    app.innerHTML = `${Ikoner.tilbage('#/log-ind')}
       <h2>Børnekonti kommer snart</h2>
       <p>Snart kan børn under 15 år få deres egen konto, når en forælder har sagt ja. Indtil da kan du bruge Kogebogen sammen med en voksen.</p>
       <a class="knap" data-tpid="ko-til-forsiden" href="#/">${ik('hus')} Til forsiden</a>`;
   }
 
+  function nyAdgangskodeTrin(k) {
+    app.innerHTML = `${Ikoner.tilbage(null)}
+      <h2>Vælg en adgangskode</h2>
+      ${fejlBoks}
+      <form id="ko-form" novalidate>
+        <input type="email" autocomplete="username" value="${esc(T.mail || '')}" hidden>
+        <label for="ko-adgk" class="lille">Adgangskode</label>
+        <p class="lille" id="ko-adgk-hint">Mindst 8 tegn. Flere ord i træk er lette at huske, fx «gryde sol cykel kage». Du kan altid logge ind med en kode på mail i stedet.</p>
+        <input id="ko-adgk" class="felt felt-m" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" enterkeyhint="go" data-hint="ko-adgk-hint" aria-describedby="ko-adgk-hint">
+        <label class="skift"><input type="checkbox" id="ko-vis"> <span>Vis adgangskoden</span></label>
+        <button type="submit" class="knap hoved" data-tpid="ko-adg-ok">${ik('tjek')} Fortsæt</button>
+      </form>`;
+    const felt = $('#ko-adgk'), form = $('#ko-form');
+    felt.focus();
+    $('#ko-vis').addEventListener('change', e => { felt.type = e.target.checked ? 'text' : 'password'; });
+    form.addEventListener('submit', e => {
+      e.preventDefault(); nulstilFejl();
+      if (!felt.value) return visFejl(felt, 'Vælg en adgangskode.');
+      if (felt.value.length < 8) return visFejl(felt, 'Adgangskoden skal have mindst 8 tegn.');
+      travl(form.querySelector('[type=submit]'), async () => {
+        try { await Konto.vaelgAdgangskode(felt.value); location.hash = '#/opret-konto/navn'; }
+        catch (err) { console.error(err); visFejl(felt, tekstAf(err)); }
+      });
+    });
+  }
+
   function navnTrin(k) {
-    if (!k) return location.replace('#/log-ind');
-    if (k.navn) return location.replace('#/');
-    if (!over15()) return location.replace('#/opret-konto');
     app.innerHTML = `${Ikoner.tilbage(null)}
       <h2>Hvad skal vi kalde dig?</h2>
       ${fejlBoks}
@@ -239,7 +257,7 @@ const Konti = (() => {
         <button type="submit" class="knap gem" data-tpid="ko-opret-profil">${ik('tjek')} Opret profil</button>
       </form>
       ${privatliv}
-      <button type="button" class="knap annuller" id="ko-fortryd" data-tpid="ko-fortryd">Fortryd og log ud</button>`;
+      <button type="button" class="knap annuller" id="ko-fortryd" data-tpid="ko-fortryd">Fortryd, og slet den nye konto</button>`;
     const felt = $('#ko-navn'), form = $('#ko-form');
     felt.focus();
     form.addEventListener('submit', e => {
@@ -258,7 +276,7 @@ const Konti = (() => {
         }
       });
     });
-    $('#ko-fortryd').addEventListener('click', async () => { await Konto.logUd(k.id); Konto.genstart('#/'); });
+    $('#ko-fortryd').addEventListener('click', e => travl(e.currentTarget, async () => { await fortryd(k); Konto.genstart('#/'); }));
   }
 
   // ---------- Konti på denne enhed (sidekort: #/profil/konti) ----------

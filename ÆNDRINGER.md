@@ -2,6 +2,11 @@
 
 Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
 
+## 2.41.1 · Log ind eller opret konto i ét
+- **Én indgang** (`#/log-ind`): «Fortsæt med Google» øverst, derefter mail og «Send en kode til mailen». Findes kontoen, er koden et login. Findes den ikke, og mailen er inviteret, oprettes kontoen. Uden invitation sendes ingen mail, men svaret er det samme (appen afslører ikke, hvem der har en konto). Siden «Opret konto» før login er fjernet.
+- **Ny konto** efter koden eller Google: «Er du under 15 år?» → «Vælg en adgangskode» (kun med mail, mindst 8 tegn) → navn. Svarer man ja til under 15, slettes den nye konto straks (`konto_fortryd`, migration `profiler_6_konto_fortryd`).
+- «Fortryd» under navnet sletter også den nye konto.
+
 ## 2.41.0 · Profiler, fase 4: login og flere konti
 - **Log ind** (`#/log-ind`): kode på mail, adgangskode eller Google. En mail uden konto får samme svar som en med (siger ikke, hvem der har en konto). Konti på enheden kan vælges direkte.
 - **Opret konto** (`#/opret-konto`): «Er du under 15 år?» først (intet valgt). Ja: «Børnekonti kommer snart», og intet gemmes. Nej: mail, kode eller adgangskode, navn. Kort privatlivstekst (udkast, lovgivning §12.1). Kun inviterede mails kan oprette sig.

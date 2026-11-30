@@ -30,6 +30,8 @@ const Konto = (() => {
     refresh_token_not_found: 'Du er logget ud. Log ind igen.',
     refresh_token_already_used: 'Du er logget ud. Log ind igen.',
     session_not_found: 'Du er logget ud. Log ind igen.',
+    same_password: 'Vælg en anden adgangskode end den, du har nu.',
+    reauthentication_needed: 'Log ind igen, og prøv så igen.',
     invitation: 'Du skal have en invitation for at oprette en konto. Spørg den, der bad dig bruge Kogebogen.'
   };
   class KontoFejl extends Error { constructor(kode, tekst, status) { super(tekst); this.kode = kode; this.status = status; } }
@@ -156,10 +158,11 @@ const Konto = (() => {
   const gemProfil = ({ navn, ikon }) => ret(aktivId(), { navn, ikon });
 
   // ---------- Engangskode på mail ----------
-  // Log ind (ny = false): en mail uden konto får samme svar som en med konto, så appen ikke afslører, hvem der har en konto (valg 15)
-  async function kodeSend(mail, ny = false) {
-    try { await kald('/otp', { body: { email: mail, create_user: !!ny } }); }
-    catch (e) { if (ny || !['otp_disabled', 'signup_disabled', 'user_not_found'].includes(e.kode)) throw e; }
+  // Log ind eller opret konto i ét: findes kontoen ikke, og mailen er inviteret, oprettes den. Uden invitation sendes ingen mail,
+  // men svaret er det samme, så appen ikke afslører, hvem der har en konto (valg 15)
+  async function kodeSend(mail) {
+    try { await kald('/otp', { body: { email: mail, create_user: true } }); }
+    catch (e) { if (!['invitation', 'otp_disabled', 'signup_disabled', 'user_not_found'].includes(e.kode)) throw e; }
   }
   async function kodeTjek(mail, kode, type = 'email') {
     const ren = String(kode).replace(/\D/g, ''); // mellemrum og bindestreger fra en indsat kode ignoreres
@@ -167,12 +170,8 @@ const Konto = (() => {
   }
 
   // ---------- Adgangskode ----------
-  // Opret: Supabase sender en mail med en kode. Den tjekkes med kodeTjek(mail, kode, 'signup').
-  async function opret(mail, kode) {
-    const s = await kald('/signup', { body: { email: mail, password: kode } });
-    if (s && s.access_token) return { bruger: modtagSession(s), bekraeft: false };
-    return { bruger: null, bekraeft: true };
-  }
+  // En ny konto vælger sin adgangskode efter koden fra mailen
+  const vaelgAdgangskode = async kode => kald('/user', { method: 'PUT', body: { password: kode }, token: await token() });
   const logInd = async (mail, kode) => modtagSession(await kald('/token?grant_type=password', { body: { email: mail, password: kode } }));
 
   // ---------- Google med PKCE ----------
@@ -199,5 +198,5 @@ const Konto = (() => {
   // En anden fane har skiftet konto: denne fane hentes forfra, så den ikke blander to konti
   addEventListener('storage', e => { if (e.key === 'kogebog_' + K_AKTIV && e.newValue !== e.oldValue) location.reload(); });
 
-  return { konti, aktiv, aktivId, token, hoved, skift, logUd, beskyt, gemProfil, genstart, kodeSend, kodeTjek, opret, logInd, google, modtagRetur, KontoFejl };
+  return { konti, aktiv, aktivId, token, hoved, skift, logUd, beskyt, gemProfil, genstart, kodeSend, kodeTjek, vaelgAdgangskode, logInd, google, modtagRetur, KontoFejl };
 })();

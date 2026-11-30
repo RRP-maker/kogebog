@@ -511,7 +511,7 @@ async function route() {
   const dele = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent), [a, b, c] = dele;
   // En konto uden profil (navn) skal have et navn, før den kan bruge appen (profil_opret)
   const k = Konto.aktiv();
-  if (k && !k.navn && !['opret-konto', 'log-ind', 'profil'].includes(a)) { location.replace('#/opret-konto/navn'); return; }
+  if (k && !k.navn && !['opret-konto', 'log-ind', 'profil'].includes(a)) { location.replace('#/opret-konto'); return; }
   app.dataset.retning = FANER.has(location.hash) && FANER.has(forrige) ? 'samme' : sporRetning || (dele.length > dybde ? 'frem' : dele.length < dybde ? 'tilbage' : 'samme');
   dybde = dele.length;
   if (a === 'forslag' && b === 'madplan') opskriftFra = '#/forslag/madplan'; else if (a !== 'opskrifter' || !b) opskriftFra = null;
