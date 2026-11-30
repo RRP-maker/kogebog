@@ -2,6 +2,13 @@
 
 Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
 
+## 2.40.0 · Profiler, fase 1: loginforsøg
+- **`konto.js`** (nyt, ingen pakke): login mod Supabase Auth over REST med kode på mail, adgangskode og Google (PKCE). Flere konti på enheden, skift genindlæser siden. Kun fornyelsestokenet gemmes på enheden, adgangstokenet ligger i hukommelsen.
+- **`proeve-login.html`** (ny, skjult, ingen link fra appen): prøveside til de tre måder, to konti og fornyelse. Følger ikke skabelonen og fjernes i fase 4.
+- **`sw.js`** gemmer aldrig svar fra `/auth/v1/`.
+- **`supabase/mails/skabeloner.md`**: danske mails med kode til Supabase Auth.
+- Appen selv er uændret. Databasen er uændret.
+
 ## 2.39.0 · Designer: tekstens placering og symboler
 - **Teksten i feltet:** i Designer vælger du, om teksten står til venstre, i midten eller til højre. På felter, der er højere end teksten (knapper, faner, mærker), også øverst, i midten eller nederst. «Appens egen» er som før.
 - **Symbol foran teksten:** vælg et af appens symboler, «Intet» (fjerner også appens eget symbol i feltet) eller «Appens eget».
