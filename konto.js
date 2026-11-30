@@ -146,10 +146,11 @@ const Konto = (() => {
     saetAktiv(id); adgang = null; genstart('#/');
   }
 
-  async function logUd(id = aktivId()) {
+  // hos = false: kontoen er slettet hos Supabase (privatliv.js), så der er ingen session at lukke
+  async function logUd(id = aktivId(), hos = true) {
     const k = konti().find(x => x.id === id);
     if (!k) return;
-    try { if (k.fornyelse) await logudHos(k); } catch (e) { /* logges ud på enheden alligevel */ }
+    try { if (hos && k.fornyelse) await logudHos(k); } catch (e) { /* logges ud på enheden alligevel */ }
     lager.gem(K_KONTI, konti().filter(x => x.id !== id)); sletKladder(id);
     if (aktivId() === id) { saetAktiv(null); adgang = null; }
   }

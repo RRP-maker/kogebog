@@ -44,6 +44,13 @@ const Billeder = (() => {
   const hentFor = id => api(`opskrift_billeder?opskrift_id=eq.${enc(id)}&select=*&order=raekke`).then(async r => { await signer(r.map(x => x.sti), { stor: true }); return r; }).catch(() => []);
   const hentForsider = () => api('opskrift_billeder?forside=eq.true&select=opskrift_id,sti').then(async r => { await signer(r.map(x => x.sti)); return Object.fromEntries(r.map(x => [x.opskrift_id, x.sti])); }).catch(() => ({}));
 
+  // Selve filen (den store udgave) med den aktive kontos login, til «Hent dine data» (privatliv.js)
+  async function hentFil(sti) {
+    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/authenticated/${BUCKET}/${fil(sti, false)}`, { headers: await Konto.hoved(), cache: 'no-store' });
+    if (!res.ok) throw new Error(res.status + ' ' + await res.text());
+    return new Uint8Array(await res.arrayBuffer());
+  }
+
   // ---------- Gør billedet mindre ----------
   async function laes(fil) {
     try { return await createImageBitmap(fil, { imageOrientation: 'from-image' }); } // retter drejning fra telefonen. Safari læser også HEIC.
@@ -253,5 +260,5 @@ const Billeder = (() => {
   }
   async function ryd(uden) { for (let i = 0; i < uden.length; i += 50) await sletStier(uden.slice(i, i + 50).map(f => f.sti)); }
 
-  return { url, signer, kb, hentFor, hentForsider, toppen, trinHtml, formular, gem, fraFil, sletFor, gennemgang, ryd };
+  return { url, signer, kb, hentFil, hentFor, hentForsider, toppen, trinHtml, formular, gem, fraFil, sletFor, gennemgang, ryd };
 })();

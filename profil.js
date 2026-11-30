@@ -104,6 +104,7 @@ const Profil = (() => {
       } else if (Object.keys(lokal).length) indSend(); // første login: enhedens indstillinger bliver kontoens
     })();
     hent.catch(console.error).finally(klarOK);
+    api('rpc/konto_set', { method: 'POST', body: {} }).catch(console.error); // «sidst set»: en konto uden login i 24 måneder slettes (valg 35)
     await Promise.race([hent.catch(() => {}), new Promise(r => setTimeout(r, 3000))]);
     // En invitation, man åbnede, før man loggede ind
     const v = lager.hent('ventendeLink', null);
@@ -146,6 +147,8 @@ const Profil = (() => {
     const k = Konto.aktiv();
     if (k) await Promise.race([klar, new Promise(r => setTimeout(r, 1500))]);
     const navn = (k && (P.navn || k.navn)) || '', ikon = (k && (P.ikon || k.ikon)) || 'person';
+    let tilbud = [];
+    if (k) try { tilbud = await Privatliv.tilbud(); } catch (e) { console.error(e); }
     const v = valgt(), husnavne = flere() ? `Viser ${v === 'alle' ? 'alle husstande' : husNavn(v)}` : P.husstande.map(h => h.navn).join(', ');
     app.innerHTML = `${Ikoner.tilbage('#/')}
       <h2>Profil</h2>
@@ -159,9 +162,11 @@ const Profil = (() => {
       : `<p class="lille">Du er ikke logget ind. Kogebogen kræver en konto.</p>
         <a class="knap hoved" data-tpid="pr-log-ind" href="#/log-ind">${ik('laasop')} Log ind</a>`}
       <div class="pr-liste">
+        ${tilbud.length ? link('#/profil/beskeder', 'gryde', 'Beskeder', tilbud.length === 1 ? 'Et tilbud om en opskrift venter på dit svar' : `${tilbud.length} tilbud om opskrifter venter på dit svar`, 'pr-beskeder') : ''}
         ${k ? link('#/profil/husstande', 'hus', 'Husstande', husnavne || 'Du er ikke med i en husstand endnu', 'pr-husstande') : ''}
         ${link('#/profil/konti', 'laas', 'Konti på denne enhed', '', 'pr-konti')}
         ${link('#/profil/indstillinger', 'tandhjul', 'Indstillinger', 'Udseende, lyde og hjælperen', 'pr-indstillinger')}
+        ${k ? link('#/profil/privatliv', 'hent', 'Privatliv og data', 'Hent dine data, slet konto', 'pr-privatliv') : ''}
         ${k && erUdvikler() ? link('#/vaerksted', 'designer', 'Værkstedet', 'Designer og ingredienser', 'pr-vaerksted') : ''}
       </div>`;
     if (k) Konto.bruger().then(u => { const e = $('#pr-mail'); if (e && u && u.email) e.textContent = u.email; }).catch(() => {});
@@ -279,6 +284,11 @@ const Profil = (() => {
     const andre = h.medlemmer.filter(m => m.id !== mig());
     const alene = !andre.length, sidsteVoksne = !alene && h.medlemmer.find(m => m.id === mig())?.voksen && !andre.some(m => m.voksen && m.godkendt);
     const andreHus = P.husstande.filter(x => x.id !== hid);
+    // Ens opskrifter i husstanden kan gives til et andet medlem (punkt 38). Ellers følger de med.
+    let mine = 0;
+    try { mine = (await api(`opskrifter?ejer=eq.${enc(mig())}&husstand_id=eq.${enc(hid)}&select=id`)).length; } catch (e) { console.error(e); }
+    if (id !== visning) return;
+    const modtagere = andre.filter(m => m.godkendt);
     app.innerHTML = `${Ikoner.tilbage('#/profil/husstande/' + enc(hid))}
       <h2>Forlad <span data-tpdata>${esc(h.navn)}</span></h2>
       <form id="fl-form" novalidate>
@@ -295,8 +305,12 @@ const Profil = (() => {
             <label><input type="radio" name="fl-boern" value="slet"> <span>Slet husstanden</span></label>
           </div></fieldset>
           <p class="lille">Beholder du den, styrer børnene den selv. Sletter du den, mister børnene husstandens varer, madplan og indkøb.</p>` : ''}
+        ${mine && modtagere.length ? `<fieldset class="kilde-valg" data-tpid="fl-opskrifter"><legend>Dine opskrifter i husstanden (${mine})</legend>
+          <label class="skift"><input type="radio" name="fl-giv" value="" checked> <span>Tag dem med</span></label>
+          ${modtagere.map(x => `<label class="skift"><input type="radio" name="fl-giv" value="${esc(x.id)}"> <span>Giv dem til <span data-tpdata>${esc(x.navn)}</span></span></label>`).join('')}</fieldset>
+          <p class="lille">Giver du dem videre, bliver de i husstanden, og du kan ikke se dem mere.</p>` : ''}
         <h3>Det følger med dig</h3>
-        <p class="lille">Dine opskrifter, dine tips og dine egne favoritter.${alene ? ' Vælger du «Ingen kopi», bliver dine opskrifter fra husstanden private.' : ' Husstanden kan ikke se dine opskrifter mere. Dine svar på «Hvordan smagte det?» bliver i husstanden uden dit navn.'}</p>
+        <p class="lille">${mine && modtagere.length ? 'Dine opskrifter (medmindre du giver dem videre)' : 'Dine opskrifter'}, dine tips og dine egne favoritter.${alene ? ' Vælger du «Ingen kopi», bliver dine opskrifter fra husstanden private.' : ' Husstanden kan ikke se dine opskrifter mere. Dine svar på «Hvordan smagte det?» bliver i husstanden uden dit navn.'}</p>
         <div class="rakke"><a class="knap annuller" data-tpid="fl-annuller" href="#/profil/husstande/${enc(hid)}">Annuller</a>
           <button type="submit" class="knap hoved" data-tpid="fl-forlad">Forlad husstanden</button></div>
       </form>`;
@@ -311,11 +325,12 @@ const Profil = (() => {
     form.addEventListener('submit', async e => {
       e.preventDefault(); boks.hidden = true;
       const maal = form.elements['fl-maal'].value, b = form.elements['fl-boern'] && form.elements['fl-boern'].value;
+      const giv = (form.elements['fl-giv'] && form.elements['fl-giv'].value) || null;
       if (sidsteVoksne && !b) return fejl('Vælg, om husstanden skal beholdes til børnene eller slettes.');
       knap.disabled = true;
       try {
         if (maal === 'ingen') await api('rpc/husstand_slet', { method: 'POST', body: { husstand: hid } });
-        else await api('rpc/husstand_forlad', { method: 'POST', body: { husstand: hid, maal: maal === 'ny' ? null : maal, slet_husstand: sidsteVoksne ? b === 'slet' : null } });
+        else await api('rpc/husstand_forlad', { method: 'POST', body: { husstand: hid, maal: maal === 'ny' ? null : maal, slet_husstand: sidsteVoksne ? b === 'slet' : null, giv_til: giv } });
         if (lager.hent('husstand', null) === hid) lager.fjern('husstand');
         lager.gem('besked', maal === 'ingen' ? 'Husstanden er slettet.' : `Du har forladt ${h.navn}. Din kopi er klar.`);
         Konto.genstart('#/profil/husstande'); // alt hentes forfra

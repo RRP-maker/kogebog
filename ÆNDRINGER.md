@@ -2,6 +2,16 @@
 
 Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
 
+## 2.45.0 · Profiler, fase 8: eksport, sletning og overdragelse
+- **Privatliv og data** (Profil › Privatliv og data): «Hent dine data» giver én zip-fil med `kogebog-data.json` (alt med ens id: konto og mail, profil, indstillinger, husstande med varer, madplan og indkøb, opskrifter, tips, favoritter, svar, venner, links, tilbud, samtykker og loggen over Rasmus' adgang), billederne og «LÆS MIG.txt». Zip-filen laves i appen uden pakke og uden komprimering. «Hent sikkerhedskopi» under Indstillinger er fjernet.
+- **Slet konto** (`#/profil/privatliv/slet`): én side med hvad der slettes, opskrifterne (slettes, giv til nogen i husstanden med det samme eller til en ven som tilbud) og knappen «Slet min konto». Alt sker i `konto_slet` (alt eller intet), også brugeren i `auth.users`. Mærket på andres kopier bliver «En tidligere brugers opskrift» uden personens id.
+- **Forlad husstanden:** «Dine opskrifter i husstanden» med «Tag dem med» (valgt) eller «Giv dem til …».
+- **Beskeder** (`#/profil/beskeder`, link på Profil kun når noget venter): tilbud om opskrifter med «Nej tak» og «Ja tak».
+- **Daglig rydning:** `adgang.daglig()` kl. 03.17 (pg_cron) sletter brugte og udløbne links og invitationer (14 dage), udløbne tilbud, opskrifter uden ejer og konti uden login i 24 måneder 30 dage efter mailen. Rasmus' konto (udvikler) slettes ikke automatisk. Edge-funktionen `rydning` sletter filerne og sender mailen (kræver secret `BREVO_API_KEY`, ellers sendes ingen mail, og ingen slettes for manglende login).
+- **«Sidst set»:** appen kalder `konto_set()` ved start (højst én skrivning i timen).
+- **Rettet fra fase 7:** en ny opskrift gav 403, fordi læsepolitikken slog den nye række op, før den kunne ses (migration `profiler_fase8_opret_opskrift`).
+- Database: migrationer `profiler_fase8_*` (`supabase/profiler/8-sletning.sql`), Edge-funktion `supabase/functions/rydning`.
+
 ## 2.44.0 · Profiler, fase 7: databasen låses
 - **Login kræves:** uden en aktiv konto viser appen «Log ind eller opret konto» (med en linje om, at kun inviterede kan lave en konto). Profil uden login siger, at kogebogen kræver en konto.
 - **Private billeder:** lageret bliver privat. `Billeder.signer` henter tidsbegrænsede adresser (1 time) samlet pr. side og husker dem i 55 minutter. `Billeder.url` er stadig synkron.

@@ -572,6 +572,8 @@ async function route() {
       if (b === 'indstillinger') return mereSide();
       if (b === 'konti') return Konti.enhed();
       if (b === 'husstande') return await (c && d === 'forlad' ? Profil.forlad(c) : c ? Profil.husstand(c) : Profil.husstande());
+      if (b === 'privatliv') return await (c === 'slet' ? Privatliv.slet() : Privatliv.side());
+      if (b === 'beskeder') return await Privatliv.beskeder();
       location.replace('#/profil'); return;
     }
     if (a === 'invitation' && b) return await Profil.invitation(b);
@@ -1480,9 +1482,6 @@ function mereSide() {
     <h2>Genindlæs</h2>
     <p class="lille">Henter appen forfra, så du får den nyeste version.</p>
     <button type="button" class="knap" id="genstart">${ik('genindlaes')} Genindlæs appen</button>
-    <h2>Sikkerhedskopi</h2>
-    <p class="lille">Hent alt indhold som en fil. Gem den et sikkert sted.</p>
-    <button class="knap" data-h="eksport">${ik('hent')} Hent sikkerhedskopi</button>
     <p class="lille" id="versionstekst">${versionstekst()}</p>
     <h2>Kilder</h2>
     <p class="lille" data-tpdata>Mange ingrediensnavne stammer fra DTU Fødevareinstituttet, Fødevaredatabasen (Frida), version 6.1, frida.fooddata.dk. Licens: <a href="https://creativecommons.org/licenses/by/4.0/deed.da" target="_blank" rel="noopener">CC BY 4.0</a>. Navnene er ændret: tilstande som «rå» er fjernet, og navnene er sat i ental.</p>
@@ -1500,8 +1499,7 @@ function mereSide() {
   Hjaelper.side([
     { tekst: 'Vælg lyst eller mørkt udseende.', maal: 'udseende', bev: 'salto' },
     { tekst: 'Her kan du skjule mig. Du kan altid hente mig igen.', maal: 'vis-hjaelper', bev: 'skridt' },
-    { tekst: 'Slå lydene til og fra her.', maal: 'lyde', bev: 'hop' },
-    { tekst: 'Hent en sikkerhedskopi. Så har du alle opskrifter i en fil.', maal: 'mere|hent-sikkerhedskopi', bev: 'rul' }]);;
+    { tekst: 'Slå lydene til og fra her.', maal: 'lyde', bev: 'hop' }]);
 }
 
 // ---------- Klik ----------
@@ -1731,16 +1729,6 @@ const H = {
     feltHusk(felt); felt.value = foer + mellem + t + '\n';
     felt.dispatchEvent(new Event('input', { bubbles: true }));
     felt.scrollTop = felt.scrollHeight; toast('Sat ind');
-  },
-  async eksport() {
-    const tabeller = ['opskrifter', 'tips', 'favoritter', 'stjerner'], data = { hentet: new Date().toISOString() };
-    for (const t of tabeller) data[t] = await api(`${t}?select=*`);
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-    a.download = `kogebog-${data.hentet.slice(0, 10)}.json`;
-    document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    toast('Sikkerhedskopien er hentet');
   }
 };
 document.addEventListener('input', e => { // teksten i felter med data-husk huskes, også hvis appen lukkes eller opdateres
