@@ -2,6 +2,16 @@
 
 Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
 
+## 2.42.0 · Profiler, fase 5: Profil og overgang af data
+- **Profil** afløser Indstillinger i bjælken og viser personens ikon (`#/profil`): personkort med navn, ikon og din mail (kun du ser den), «Skift konto», Husstande, Konti på denne enhed, Indstillinger og Værkstedet (kun rollen «udvikler»; uden login stadig med koden til databasen låses). Gammel `#/mere` sendes til `#/profil/indstillinger`.
+- **Ikoner:** 21 profilikoner (farm, køkken, bageri) i `ikoner.js` med navne. Vælges ved tilmeldingen og under «Tilpas navn og ikon». «gryde» bruges ikke mere (den er Opskrifter i bjælken), men vises stadig for dem, der har den.
+- **Indstillinger følger kontoen:** udseende, lyde, glas, søgetype, standardfilter, to ruder og hjælperens nøgler ligger pr. konto på enheden (`kogebog_ind@<konto>`) og sendes til `konti.indstillinger`. Første login overtager enhedens egne. Serverens kopi vinder på en anden enhed. Beskyttet konto: kopien slettes ved skift.
+- **Personlige favoritter:** stjernen er nu ens egen. Forsiden har «Mine favoritter» og «Husstandens favoritter». Husstandens knap kommer i fase 6.
+- **Mærket** på en opskrift er «Importeret opskrift» eller «[navn]s opskrift» (fra `ophav`).
+- **Husstand og invitation:** `#/profil/husstande`, `#/profil/husstande/<id>` (medlemmer, «Invitér» med et link, der virker i 14 dage) og `#/invitation/<link>` (Ja tak / Nej tak). Nye opskrifter og svar på «Hvordan smagte det?» hører til ens husstand, når man kun er i én.
+- **Værkstedet** åbnes med login kun af rollen «udvikler».
+- `proeve`-koden og `gryde` som standardikon er væk. Nyt: `profil.js`, `Konto.bruger()`.
+
 ## 2.41.1 · Log ind eller opret konto i ét
 - **Én indgang** (`#/log-ind`): «Fortsæt med Google» øverst, derefter mail og «Send en kode til mailen». Findes kontoen, er koden et login. Findes den ikke, og mailen er inviteret, oprettes kontoen. Uden invitation sendes ingen mail, men svaret er det samme (appen afslører ikke, hvem der har en konto). Siden «Opret konto» før login er fjernet.
 - **Ny konto** efter koden eller Google: «Er du under 15 år?» → «Vælg en adgangskode» (kun med mail, mindst 8 tegn) → navn. Svarer man ja til under 15, slettes den nye konto straks (`konto_fortryd`, migration `profiler_6_konto_fortryd`).

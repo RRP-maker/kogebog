@@ -3,7 +3,7 @@
 // Indtil databasen låses (fase 7), virker appen også uden login. Kun inviterede kan oprette en konto (tilmeldingsvagten i databasen, valg 8).
 const Konti = (() => {
   const ALDER = 'tilmeldingAlder'; // tidspunktet for svaret «Nej» til «Er du under 15 år?», så det ikke skal gives igen efter Google. Gælder en time.
-  const IKON = 'gryde'; // alle får gryden, til profilikonerne kommer (fase 5)
+  const IKON = 'person'; // reserve, hvis en konto ingen ikon har
   const over15 = () => Date.now() - lager.hent(ALDER, 0) < 3600000;
   let T = {}; // forløbet: { id, mail }
 
@@ -248,12 +248,13 @@ const Konti = (() => {
 
   function navnTrin(k) {
     app.innerHTML = `${Ikoner.tilbage(null)}
-      <h2>Hvad skal vi kalde dig?</h2>
+      <h2>Navn og ikon</h2>
       ${fejlBoks}
       <form id="ko-form" novalidate>
         <label for="ko-navn" class="lille">Navn</label>
-        <p class="lille" id="ko-navn-hint">Din husstand og dine venner ser navnet. Du kan ændre det senere.</p>
+        <p class="lille" id="ko-navn-hint">Din husstand og dine venner ser navnet og ikonet. Du kan ændre dem senere.</p>
         <input id="ko-navn" class="felt felt-m" type="text" autocomplete="nickname" autocapitalize="words" maxlength="40" enterkeyhint="done" data-hint="ko-navn-hint" aria-describedby="ko-navn-hint">
+        ${Profil.ikonValg(Profil.tilfaeldigtIkon())}
         <button type="submit" class="knap gem" data-tpid="ko-opret-profil">${ik('tjek')} Opret profil</button>
       </form>
       ${privatliv}
@@ -262,13 +263,14 @@ const Konti = (() => {
     felt.focus();
     form.addEventListener('submit', e => {
       e.preventDefault(); nulstilFejl();
-      const navn = felt.value.trim().replace(/\s+/g, ' ');
+      const navn = felt.value.trim().replace(/\s+/g, ' '), ikon = (form.querySelector('input[name=ikon]:checked') || {}).value;
       if (!navn) return visFejl(felt, 'Skriv dit navn.');
+      if (!ikon) return visFejl(form.querySelector('input[name=ikon]'), 'Vælg et ikon.');
       if (navn.length > 40) return visFejl(felt, 'Navnet må højst have 40 tegn.');
       travl(form.querySelector('[type=submit]'), async () => {
         try {
-          await api('rpc/profil_opret', { method: 'POST', body: { navn, ikon: IKON, under_15: false } });
-          Konto.gemProfil({ navn, ikon: IKON }); lager.fjern(ALDER);
+          await api('rpc/profil_opret', { method: 'POST', body: { navn, ikon, under_15: false } });
+          Konto.gemProfil({ navn, ikon }); lager.fjern(ALDER);
           lager.gem('besked', `Velkommen, ${navn}. Din konto er klar.`); Konto.genstart('#/');
         } catch (err) {
           if (/allerede en profil/.test(err.message)) return efterLogin();
@@ -280,10 +282,9 @@ const Konti = (() => {
   }
 
   // ---------- Konti på denne enhed (sidekort: #/profil/konti) ----------
-  // Tilbage går til Indstillinger, til Profil findes (fase 5)
   function enhed() {
     const liste = Konto.konti(), a = Konto.aktivId();
-    app.innerHTML = `${Ikoner.tilbage('#/mere')}
+    app.innerHTML = `${Ikoner.tilbage('#/profil')}
       <h2>Konti på denne enhed</h2>
       ${liste.length ? '<p class="lille">Skift mellem konti uden at logge ind igen. Hver konto ser kun sit eget.</p>'
         : '<p class="lille">Du er ikke logget ind. Appen virker uden login lidt endnu. Snart skal alle have en konto.</p>'}

@@ -9,7 +9,7 @@ const Vaerksted = (() => {
   const ssSaet = v => { try { v ? sessionStorage.setItem(SS, '1') : sessionStorage.removeItem(SS); } catch (e) { /* privat tilstand */ } };
   const husk = () => !!lager.hent('vaerkstedHusk', false); // «Lås ikke Værkstedet på denne enhed»
   const behold = () => !!lager.hent('vaerkstedBehold', false); // Designer bliver tændt, når Værkstedet låses
-  const oplaast = () => husk() || ssHent();
+  const oplaast = () => husk() || ssHent() || (!!Konto.aktivId() && Profil.erUdvikler()); // med login er rollen låsen, uden login stadig koden (til databasen låses)
   const maaDesigner = () => oplaast() || behold();
   // Er Designer tændt uden at måtte være det, slukkes den
   const haandhaev = () => { if (typeof Tilpas !== 'undefined' && Tilpas.til() && !maaDesigner()) Tilpas.saet(false); };
@@ -45,7 +45,7 @@ const Vaerksted = (() => {
 
   function laastSide(rk) {
     const ny = !rk;
-    app.innerHTML = `${Ikoner.tilbage('#/mere')}
+    app.innerHTML = `${Ikoner.tilbage('#/profil')}
       <h2>Værkstedet</h2>
       <p class="lille">${ny ? 'Her ligger værktøjerne. Vælg en kode, så de ikke bliver åbnet ved et uheld. Skriv den ikke andre steder end her.' : 'Her ligger værktøjerne. De er låst med en kode, så de ikke bliver åbnet ved et uheld.'}</p>
       ${fejlBoks}
@@ -85,7 +85,7 @@ const Vaerksted = (() => {
 
   // Designer-afsnittet, flyttet hertil fra Indstillinger (felterne beholder deres data-tpid)
   function oplaastSide() {
-    app.innerHTML = `${Ikoner.tilbage('#/mere')}
+    app.innerHTML = `${Ikoner.tilbage('#/profil')}
       <h2>Værkstedet</h2>
       <h2>Designer</h2>
       <label class="skift"><input type="checkbox" id="tilpastil" ${Tilpas.til() ? 'checked' : ''}> <span>Åbn Designer</span></label>
@@ -187,8 +187,12 @@ const Vaerksted = (() => {
   }
 
   async function side(under) { // under: «ingredienser» = Ingrediensværktøjet. Det ses kun, når Værkstedet er låst op.
+    if (Konto.aktivId()) { // med login åbner kun rollen «udvikler» Værkstedet
+      await Profil.klar;
+      if (!Profil.erUdvikler()) { app.innerHTML = `${Ikoner.tilbage('#/profil')}<h2>Værkstedet</h2><p class="tekst">Værkstedet er kun for Rasmus. Det er hans værktøj til at lave appen.</p>`; return; }
+    }
     if (oplaast()) { ssSaet(true); return under === 'ingredienser' ? IngVaerktoej.side() : oplaastSide(); }
-    app.innerHTML = `${Ikoner.tilbage('#/mere')}<h2>Værkstedet</h2><p class="lille henter-sen">Henter…</p>`;
+    app.innerHTML = `${Ikoner.tilbage('#/profil')}<h2>Værkstedet</h2><p class="lille henter-sen">Henter…</p>`;
     const rk = await hentRaekke();
     if (location.hash.startsWith('#/vaerksted')) laastSide(rk); // man kan have forladt siden, mens koden blev hentet
   }

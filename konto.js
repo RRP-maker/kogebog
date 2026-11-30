@@ -155,6 +155,8 @@ const Konto = (() => {
   }
 
   const beskyt = (id, til) => ret(id, { beskyttet: !!til });
+  // Kontoens egne oplysninger hos Supabase (mailen vises kun på ens egen Profil)
+  const bruger = async () => kald('/user', { method: 'GET', token: await token() });
   const gemProfil = ({ navn, ikon }) => ret(aktivId(), { navn, ikon });
 
   // ---------- Engangskode på mail ----------
@@ -198,5 +200,5 @@ const Konto = (() => {
   // En anden fane har skiftet konto: denne fane hentes forfra, så den ikke blander to konti
   addEventListener('storage', e => { if (e.key === 'kogebog_' + K_AKTIV && e.newValue !== e.oldValue) location.reload(); });
 
-  return { konti, aktiv, aktivId, token, hoved, skift, logUd, beskyt, gemProfil, genstart, kodeSend, kodeTjek, vaelgAdgangskode, logInd, google, modtagRetur, KontoFejl };
+  return { konti, aktiv, aktivId, token, hoved, bruger, skift, logUd, beskyt, gemProfil, genstart, kodeSend, kodeTjek, vaelgAdgangskode, logInd, google, modtagRetur, KontoFejl };
 })();

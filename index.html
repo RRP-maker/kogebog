@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Kogebog">
   <title>Kogebog</title>
-  <script>try{var v=JSON.parse(localStorage.getItem("kogebog_tema"));document.documentElement.dataset.tema=v==="moerk"||(v!=="lys"&&matchMedia("(prefers-color-scheme: dark)").matches)?"moerk":"lys"}catch(e){}</script>
+  <script>try{var a=JSON.parse(localStorage.getItem("kogebog_konto_aktiv")),o=a&&JSON.parse(localStorage.getItem("kogebog_ind@"+a)),v=o?o.tema:JSON.parse(localStorage.getItem("kogebog_tema"));document.documentElement.dataset.tema=v==="moerk"||(v!=="lys"&&matchMedia("(prefers-color-scheme: dark)").matches)?"moerk":"lys"}catch(e){}</script>
   <!-- Indlæsningsskærm: står i HTML'en og har sin egen CSS, så den ses, før style.css og scripts er hentet. Farverne er rollerne fra style.css (--papir, --blaek, --gryde, --smor) med faste reserveværdier, til style.css er hentet. -->
   <style>
     #indlaes { position: fixed; inset: 0; z-index: 99999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center;
@@ -43,7 +43,7 @@
   <link rel="preload" href="skrifter/patrick-hand-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <!-- Versionen står kun her. Den bruges til ?v= på filerne, til cachens navn i sw.js og til teksten under Indstillinger. Hæv den (og datoen), når filer ændres. -->
   <script>
-    window.KOGEBOG = { version: '2.41.1', dato: '2026-11-30' };
+    window.KOGEBOG = { version: '2.42.0', dato: '2026-11-30' };
     // style.css hentes uden at blokere første tegning (media=print, til den er hentet), så indlæsningsskærmen ses med det samme. app.js starter, når CssKlar er opfyldt.
     window.CssKlar = new Promise(function (r) { window.CssOK = r; });
     document.write('<link rel="stylesheet" href="style.css?v=' + KOGEBOG.version + '" media="print" onload="this.media=\'all\';CssOK()" onerror="this.media=\'all\';CssOK()">');
@@ -74,7 +74,7 @@
     <a href="#/opskrifter" data-nav="opskrifter"><span data-ikon="gryde"></span><span>Opskrifter</span></a>
     <a href="#/tips" data-nav="tips"><span data-ikon="paere"></span><span>Tips</span></a>
     <a href="#/forslag/madplan" data-nav="madplan"><span data-ikon="kalender"></span><span>Madplan</span></a>
-    <a href="#/mere" data-nav="mere"><span data-ikon="tandhjul"></span><span>Indstillinger</span></a>
+    <a href="#/profil" data-nav="profil"><span data-ikon="person"></span><span>Profil</span></a>
   </nav>
   <div id="ure" aria-live="polite"></div>
   <main id="app"></main>
@@ -93,7 +93,7 @@
   </script>
   <script src="config.js"></script>
   <script>
-    ['konto', 'ikoner', 'billeder', 'app', 'konti', 'farver', 'glas', 'tilpas', 'vaerksted', 'katalog', 'ingvaerktoej', 'hjemme', 'claude-ekstra', 'tekstlaeser', 'filleser', 'linkimport', 'madplan', 'hjaelper']
+    ['konto', 'ikoner', 'billeder', 'app', 'konti', 'profil', 'farver', 'glas', 'tilpas', 'vaerksted', 'katalog', 'ingvaerktoej', 'hjemme', 'claude-ekstra', 'tekstlaeser', 'filleser', 'linkimport', 'madplan', 'hjaelper']
       .forEach(function (n) { document.write('<script src="' + n + '.js?v=' + KOGEBOG.version + '"><\/script>'); });
   </script>
 </body>

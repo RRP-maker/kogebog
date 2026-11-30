@@ -39,6 +39,28 @@ const Ikoner = (() => {
     fuldskaerm: `<path d="M4.5 9.5v-5h5M14.5 4.5h5v5M19.5 14.5v5h-5M9.5 19.5h-5v-5" stroke-width="2"/>`,
     lilleskaerm: `<path d="M9.5 4.5v5h-5M19.5 9.5h-5v-5M14.5 19.5v-5h5M4.5 14.5h5v5" stroke-width="2"/>`,
     deltrin:`<path d="M6 5v8a2 2 0 0 0 2 2h10M14.5 11.5 18 15l-3.5 3.5"/>`,
+    // Profilikoner (profiler og husstande, fase 5): farm, køkken og bageri. Alle har et navn i PROFIL nedenfor.
+    person: `<circle cx="12" cy="8.5" r="3.6" fill="var(--i1,var(--ik-himmel))"/><path d="M5 20c.6-4 3.4-6 7-6s6.400 2 7 6z" fill="var(--i1,var(--ik-himmel))"/>`,
+    kage: `<path d="M5 12h14v6.500a1.500 1.500 0 0 1-1.500 1.500h-11A1.500 1.500 0 0 1 5 18.500z" fill="var(--i1,var(--ik-rosa))"/><path d="M5 12q1.750-2.200 3.500 0t3.500 0 3.500 0 3.500 0" fill="var(--i2,var(--ik-papir))"/><path d="M12 9.500V6.500"/><path d="M12 6.200q-1.300-1.200 0-2.600 1.300 1.400 0 2.600z" fill="var(--ik-smoer)"/>`,
+    broed: `<path d="M4 12.500a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4V18a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 18z" fill="var(--i1,var(--ik-orange))"/><path d="M9 11.500l1.500 2.500M13 11l1.500 2.500"/>`,
+    croissant: `<path d="M3.500 16c0-5 3.800-9 8.500-9s8.500 4 8.500 9l-3 1.500-2-2-3.500 2-3.500-2-2 2z" fill="var(--i1,var(--ik-orange))"/><path d="M9 8.500l1.500 5M15 8.500l-1.500 5M12 7.200v6"/>`,
+    aeg: `<path d="M12 3.500c3.400 0 6 5.200 6 9.300a6 6 0 0 1-12 0c0-4.100 2.600-9.300 6-9.300z" fill="var(--i1,var(--ik-papir))"/><path d="M9.500 14.500a2.800 2.800 0 0 0 2.500 2"/>`,
+    ko: `<path d="M8 7.500C7.200 5.500 5.800 5 4.600 5.300M16 7.500c.8-2 2.200-2.500 3.400-2.200"/><ellipse cx="4.500" cy="10.800" rx="2.200" ry="1.300" fill="var(--i2,var(--ik-rosa))"/><ellipse cx="19.500" cy="10.800" rx="2.200" ry="1.300" fill="var(--i2,var(--ik-rosa))"/><rect x="7" y="6.500" width="10" height="13.500" rx="4.500" fill="var(--i1,var(--ik-papir))"/><path d="M7.700 9.200h3.300v3.200H8.700a1.200 1.200 0 0 1-1-1.200z" fill="currentColor" stroke="none"/><ellipse cx="12" cy="16.500" rx="3.200" ry="2.300" fill="var(--i2,var(--ik-rosa))"/><path d="M10.900 16.500h.01M13.100 16.500h.01M14.500 10.500h.01" stroke-width="2.200"/>`,
+    gris: `<path d="M6.500 8 5 4.500 9 6M17.500 8 19 4.500 15 6" fill="var(--i1,var(--ik-rosa))"/><circle cx="12" cy="12.500" r="7" fill="var(--i1,var(--ik-rosa))"/><ellipse cx="12" cy="14.500" rx="3" ry="2.300" fill="var(--i2,var(--ik-papir))"/><path d="M10.900 14.500h.01M13.100 14.500h.01M9 10.500h.01M15 10.500h.01" stroke-width="2.200"/>`,
+    hoene: `<circle cx="11" cy="13" r="6.500" fill="var(--i1,var(--ik-papir))"/><path d="M8 7.200q.8-2.700 2.400-1.600.9-2 2.300-.2 1.800-.6 1.300 1.800" fill="var(--i2,var(--ik-rosa))"/><path d="M17 12l3.500 1.300-3.500 1.200z" fill="var(--ik-orange)"/><path d="M14 11h.01" stroke-width="2.200"/><path d="M7 14q2 2.500 4.500 1"/>`,
+    faar: `<path d="M6 10a3 3 0 0 1 3.500-3 3 3 0 0 1 5 0 3 3 0 0 1 3.500 3 3 3 0 0 1 0 5.500 3 3 0 0 1-3.500 2.500h-5A3 3 0 0 1 6 15.500 3 3 0 0 1 6 10z" fill="var(--i1,var(--ik-papir))"/><ellipse cx="12" cy="14" rx="3.200" ry="3.800" fill="var(--i2,var(--ik-himmel))"/><path d="M10.700 13h.01M13.300 13h.01" stroke-width="2.200"/>`,
+    bi: `<ellipse cx="8.500" cy="7.500" rx="2.500" ry="3.500" fill="var(--i2,var(--ik-himmel))"/><ellipse cx="15.500" cy="7.500" rx="2.500" ry="3.500" fill="var(--i2,var(--ik-himmel))"/><ellipse cx="12" cy="14.500" rx="5" ry="5.500" fill="var(--i1,var(--ik-smoer))"/><path d="M7.200 13.500h9.600M7.500 17h9"/>`,
+    aeble: `<path d="M12 8c-1.500-1.300-6-1.500-6.500 3.500-.4 4.500 2.500 8.500 5 8.500.8 0 1-.4 1.500-.4s.7.4 1.500.4c2.500 0 5.400-4 5-8.500C18 6.500 13.500 6.700 12 8z" fill="var(--i1,var(--ik-mynte))"/><path d="M12 8c0-2 .5-3.500 1.800-4.500"/><path d="M12.500 6.200c1.500-1.800 3.500-1.600 4-1.500-.4 1.800-2 2.600-4 1.500z" fill="var(--i2,var(--ik-papir))"/>`,
+    tomat: `<circle cx="12" cy="13.500" r="7" fill="var(--i1,var(--ik-rosa))"/><path d="M8.500 8.500 12 10l3.500-1.500-1.500-2.200-2 1.200-2-1.200z" fill="var(--i2,var(--ik-mynte))"/><path d="M12 10V6"/>`,
+    citron: `<path d="M3.500 12.500c0-4 3.800-7 8.500-7s8.500 3 8.500 7-3.800 6.500-8.500 6.500-8.500-2.500-8.500-6.500z" fill="var(--i1,var(--ik-smoer))"/><path d="M20.500 12.500l1.300-1M3.500 12.500l-1.300-1"/><path d="M8.500 10q3.500-1.500 7 0"/>`,
+    svamp: `<path d="M3.500 12a8.500 7.500 0 0 1 17 0z" fill="var(--i1,var(--ik-rosa))"/><path d="M9 12v5.500a3 3 0 0 0 6 0V12" fill="var(--i2,var(--ik-papir))"/><path d="M8.500 9.500h.01M13 8h.01M16 10.500h.01" stroke-width="2.600"/>`,
+    ost: `<path d="M3.500 17.500V11L20.500 7v10.500a1 1 0 0 1-1 1h-15z" fill="var(--i1,var(--ik-smoer))"/><circle cx="9" cy="14.500" r="1.300" fill="var(--i2,var(--ik-papir))"/><circle cx="15" cy="12.500" r="1.500" fill="var(--i2,var(--ik-papir))"/><circle cx="16.500" cy="15.800" r="1" fill="var(--i2,var(--ik-papir))"/>`,
+    honning: `<rect x="6" y="9" width="12" height="11" rx="3" fill="var(--i1,var(--ik-smoer))"/><rect x="7.500" y="5.500" width="9" height="3.500" rx="1" fill="var(--i2,var(--ik-papir))"/><rect x="8.500" y="12" width="7" height="5" rx="1.200" fill="var(--i2,var(--ik-papir))"/>`,
+    kokkehue: `<path d="M7 19.500v-4.200a4 4 0 0 1-1-7.300 3.800 3.800 0 0 1 6-1.800 3.800 3.800 0 0 1 6 1.800 4 4 0 0 1-1 7.300v4.200z" fill="var(--i1,var(--ik-papir))"/><path d="M7 16.500h10M10 13v3M14 13v3"/>`,
+    kagerulle: `<rect x="6" y="9" width="12" height="6" rx="3" fill="var(--i1,var(--ik-orange))"/><path d="M6 12H2.500M18 12h3.500" stroke-width="2.200"/><path d="M10 9.500v5M14 9.500v5"/>`,
+    solsikke: `<g fill="var(--i1,var(--ik-smoer))"><circle cx="12" cy="5.500" r="2.300"/><circle cx="16.200" cy="7.300" r="2.300"/><circle cx="18" cy="11.500" r="2.300"/><circle cx="16.200" cy="15.700" r="2.300"/><circle cx="12" cy="17.500" r="2.300"/><circle cx="7.800" cy="15.700" r="2.300"/><circle cx="6" cy="11.500" r="2.300"/><circle cx="7.800" cy="7.300" r="2.300"/></g><circle cx="12" cy="11.500" r="3.200" fill="var(--i2,var(--ik-orange))"/><path d="M12 19.500v2"/>`,
+    kande: `<path d="M7 7.500h9l-1 12.500a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1z" fill="var(--i1,var(--ik-himmel))"/><path d="M16 10.500h1.800a2 2 0 0 1 0 4.500h-2.200"/><path d="M6 7.500h11M7.500 11.500h8"/>`,
+    vindmoelle: `<path d="M9.500 21l1.500-9h2l1.500 9z" fill="var(--i1,var(--ik-rosa))"/><path d="M12 11 5.500 6.200 7 4.200zM12 11l6.500-4.800 1.500 2zM12 11l-6.500 4.800L4 13.800zM12 11l6.500 4.800-1.500 2z" fill="var(--i2,var(--ik-himmel))"/><circle cx="12" cy="11" r="1.200" fill="var(--i1,var(--ik-rosa))"/>`,
   };
 
   const svg = (navn, extra = '') => {
@@ -55,7 +77,12 @@ const Ikoner = (() => {
   const tilbage = (href, kl = '') => `<div class="tilbage tf${kl ? ' ' + kl : ''}" data-tpid="tilbage" role="group" aria-label="Tilbage og frem">`
     + (href ? `<a class="tf-del tf-tilbage" href="${href}" aria-label="Tilbage" title="Tilbage">${svg('tilbage')}</a>` : `<a class="tf-del tf-tilbage" role="link" aria-disabled="true" aria-label="Tilbage" title="Tilbage">${svg('tilbage')}</a>`)
     + `<a class="tf-del tf-frem" role="link" aria-disabled="true" aria-label="Frem" title="Frem">${svg('frem')}</a></div>`;
-  return { svg, stjerner, rund, tilbage, navne: Object.keys(D) };
+  // Profilikonerne (valg 32): id og navn. Navnet er det, en skærmlæser og teksten under ikonet siger. «gryde» bruges ikke mere (den er Opskrifter i bjælken), men gamle profiler har den, og den vises stadig.
+  const PROFIL = [['gulerod', 'Gulerod'], ['kage', 'Kage'], ['broed', 'Brød'], ['croissant', 'Croissant'], ['aeg', 'Æg'], ['ko', 'Ko'], ['gris', 'Gris'], ['hoene', 'Høne'],
+    ['faar', 'Får'], ['bi', 'Bi'], ['aeble', 'Æble'], ['tomat', 'Tomat'], ['citron', 'Citron'], ['svamp', 'Svamp'], ['ost', 'Ost'], ['honning', 'Honning'],
+    ['kokkehue', 'Kokkehue'], ['kagerulle', 'Kagerulle'], ['solsikke', 'Solsikke'], ['kande', 'Mælkekande'], ['vindmoelle', 'Vindmølle']];
+  const profilNavn = id => (PROFIL.find(p => p[0] === id) || [])[1] || (id === 'gryde' ? 'Gryde' : '');
+  return { svg, stjerner, rund, tilbage, navne: Object.keys(D), PROFIL, profilNavn };
 })();
 
 // Ikoner i den faste HTML (fx tandhjulet foroven): <a data-ikon="tandhjul">

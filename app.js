@@ -12,11 +12,37 @@ const maal = v => parseFloat(getComputedStyle(document.documentElement).getPrope
 // Små ting, der kun gemmes på denne enhed (hjælper til/fra, konti på enheden, kladder)
 // Kladder (tekst, man er i gang med) gemmes pr. konto, så en anden konto på enheden ikke kan se dem (valg 9). Uden login: som før.
 const KLADDER = new Set(['importTekst', 'linksFaerdig', 'hjcSvar', 'hjcNye', 'ivSvar', 'opdaterEgen', 'opdaterEgenSvar', 'opdatFoer', 'tipsEgen', 'tipsEgenSvar']);
+// Indstillinger følger kontoen (valg 9): med login ligger de samlet i `kogebog_ind@<konto>` og sendes til databasen (Profil.indAendret). Uden login som før.
+const INDSTILLINGER = new Set(['tema', 'lyd', 'glas', 'soegtype', 'egneStandard', 'toRuder', 'hjaelper_skjult', 'intro_set']);
 const lager = {
   noegle(k) { const id = KLADDER.has(k) && Konto.aktivId(); return 'kogebog_' + k + (id ? '@' + id : ''); },
-  hent(k, standard) { try { const v = localStorage.getItem(this.noegle(k)); return v == null ? standard : JSON.parse(v); } catch (e) { return standard; } },
-  gem(k, v) { try { localStorage.setItem(this.noegle(k), JSON.stringify(v)); } catch (e) { /* privat tilstand */ } },
-  fjern(k) { try { localStorage.removeItem(this.noegle(k)); } catch (e) { /* privat tilstand */ } }
+  // Kontoens indstillinger på enheden (null uden login). Første gang overtager kontoen enhedens egne indstillinger, så udseendet ikke skifter ved login.
+  ind() {
+    const id = Konto.aktivId(); if (!id) return null;
+    const n = 'kogebog_ind@' + id;
+    try {
+      const g = localStorage.getItem(n);
+      if (g != null) return JSON.parse(g) || {};
+      const o = {};
+      INDSTILLINGER.forEach(k => { const v = localStorage.getItem('kogebog_' + k); if (v != null) o[k] = JSON.parse(v); });
+      localStorage.setItem(n, JSON.stringify(o)); return o;
+    } catch (e) { return {}; }
+  },
+  hent(k, standard) {
+    const o = INDSTILLINGER.has(k) && this.ind();
+    if (o) return k in o ? o[k] : standard;
+    try { const v = localStorage.getItem(this.noegle(k)); return v == null ? standard : JSON.parse(v); } catch (e) { return standard; }
+  },
+  gem(k, v) {
+    const o = INDSTILLINGER.has(k) && this.ind();
+    if (o) { o[k] = v; try { localStorage.setItem('kogebog_ind@' + Konto.aktivId(), JSON.stringify(o)); } catch (e) { /* privat tilstand */ } if (typeof Profil !== 'undefined') Profil.indAendret(); return; }
+    try { localStorage.setItem(this.noegle(k), JSON.stringify(v)); } catch (e) { /* privat tilstand */ }
+  },
+  fjern(k) {
+    const o = INDSTILLINGER.has(k) && this.ind();
+    if (o) { delete o[k]; try { localStorage.setItem('kogebog_ind@' + Konto.aktivId(), JSON.stringify(o)); } catch (e) { /* privat tilstand */ } if (typeof Profil !== 'undefined') Profil.indAendret(); return; }
+    try { localStorage.removeItem(this.noegle(k)); } catch (e) { /* privat tilstand */ }
+  }
 };
 // Udseende: «auto» følger telefonen, «lys» og «moerk» er dit eget valg
 const Tema = (() => {
@@ -217,7 +243,7 @@ function chips(r) {
   return [
     r.kategori && { kl: katKl(r.kategori), t: esc(r.kategori) },
     r.koekken && esc(r.koekken),
-    r.kilde && { kl: 'kilde-maerke', t: `${ik(kildeAf(r) === 'egen' ? 'blyant' : 'hent')} ${KILDER[kildeAf(r)]}` },
+    r.kilde && { kl: 'kilde-maerke', t: `${ik(kildeAf(r) === 'egen' ? 'blyant' : 'hent')} ${esc(Profil.maerkeTekst(r))}` },
     r.svaerhed && `<span aria-label="Sværhed ${r.svaerhed} af 5">Sværhed ${stjernetekst(r.svaerhed)}</span>`,
     r.tid_minutter && `${ik('ur')} ${r.tid_minutter} min`
   ].filter(Boolean);
@@ -478,7 +504,7 @@ function foelgKnap() {
   if (knap && knap.hash === h) sporRetning = sporRetning || knap.retning; else fremStak.length = 0;
   knap = null;
 }
-const FREM_NAVN = { '#/opskrifter': 'Opskrifter', '#/tips': 'Tips', '#/forslag/madplan': 'Madplan', '#/mere': 'Indstillinger', '#/': 'forsiden' };
+const FREM_NAVN = { '#/opskrifter': 'Opskrifter', '#/tips': 'Tips', '#/forslag/madplan': 'Madplan', '#/profil': 'Profil', '#/': 'forsiden' };
 const fremNavn = h => FREM_NAVN[h] || (/^#\/opskrifter\/[^/]+$/.test(h) ? 'opskriften' : 'siden');
 // Tilbage og Frem er én pille (Ikoner.tilbage), som altid vises. Siderne giver den deres Tilbage; her får Frem sit link, når der er en side at gå frem til (ellers er den grå).
 // Sider uden egen pille (forsiden og formularer) får en med grå Tilbage. Ikke i trin for trin, i to ruder uden pille, og mens siden hentes.
@@ -498,10 +524,11 @@ function opdaterTf() {
   }
 }
 new MutationObserver(opdaterTf).observe(app, { childList: true, subtree: true });
-const FANER = new Set(['#/opskrifter', '#/tips', '#/forslag/madplan', '#/mere']); // menuens faner: skift mellem dem er hyppige og står på samme niveau, så kun en kort fade, ingen sidebevægelse
+const FANER = new Set(['#/opskrifter', '#/tips', '#/forslag/madplan', '#/profil']); // menuens faner: skift mellem dem er hyppige og står på samme niveau, så kun en kort fade, ingen sidebevægelse
 const UD_MS = { samme: 70, andet: 90 }; // det gamle toner ud (samme tal som --ud-tid i style.css)
 async function route() {
   if (/^#\/(forslag|hjemme)\/?$/.test(location.hash)) { location.replace('#/forslag/madplan'); return; } // «Hvad kan jeg lave?» er fjernet: ingredienserne står nu i madplanen
+  if (/^#\/mere\/?$/.test(location.hash)) { location.replace('#/profil/indstillinger'); return; } // Indstillinger ligger nu under Profil
   const id = ++visning;
   const forrige = sidsteHash;
   if (aktivVT) { try { aktivVT.skipTransition(); } catch (e) { /* intet at springe over */ } }
@@ -524,9 +551,9 @@ async function route() {
   const vis = async (medVT) => {
   foerste = false; indKlar = !bliv && !medVT;
   window.scrollTo(0, 0);
-  document.body.dataset.side = c === 'lav' ? 'lav' : (a || 'forside');
+  document.body.dataset.side = c === 'lav' ? 'lav' : a === 'profil' && b === 'indstillinger' ? 'mere' : (a || 'forside'); // Indstillinger beholder sit gamle sidenavn, så Designers ids og Hjælperens mål passer
   // Navigationen viser, hvor man er
-  const sted = a === 'forslag' && b === 'madplan' ? 'madplan' : ({ opskrifter: 'opskrifter', opdater: 'opskrifter', import: 'opskrifter', tips: 'tips', tipsimport: 'tips', mere: 'mere', vaerksted: 'mere', profil: 'mere', 'log-ind': 'mere', 'opret-konto': 'mere' })[a] || 'forside';
+  const sted = a === 'forslag' && b === 'madplan' ? 'madplan' : ({ opskrifter: 'opskrifter', opdater: 'opskrifter', import: 'opskrifter', tips: 'tips', tipsimport: 'tips', mere: 'profil', vaerksted: 'profil', profil: 'profil', invitation: 'profil', 'log-ind': 'profil', 'opret-konto': 'profil' })[a] || 'forside';
   document.querySelectorAll('#nav a').forEach(l => { if (l.dataset.nav === sted) l.setAttribute('aria-current', 'page'); else l.removeAttribute('aria-current'); });
   Glid.nav();
   try {
@@ -538,7 +565,14 @@ async function route() {
     if (a === 'mere') return mereSide();
     if (a === 'log-ind') return Konti.logInd(b);
     if (a === 'opret-konto') return Konti.opret(b);
-    if (a === 'profil') { if (b !== 'konti') { location.replace('#/profil/konti'); return; } return Konti.enhed(); } // Profil kommer i fase 5
+    if (a === 'profil') {
+      if (!b) return await Profil.side();
+      if (b === 'indstillinger') return mereSide();
+      if (b === 'konti') return Konti.enhed();
+      if (b === 'husstande') return await (c ? Profil.husstand(c) : Profil.husstande());
+      location.replace('#/profil'); return;
+    }
+    if (a === 'invitation' && b) return await Profil.invitation(b);
     if (a === 'vaerksted') return await Vaerksted.side(b);
     if (!TYPER[a]) { document.body.dataset.side = 'forside'; return await forside(); }
     if (b === 'ny') return await formular(a);
@@ -574,11 +608,16 @@ async function forside() {
     { tekst: 'Her er Tips. Det er små råd til køkkenet.', maal: 'forside|tips', bev: 'skridt' },
     { tekst: 'Dine favoritter står her. Tryk på stjernen i en opskrift.', maal: 'forside|favoritter', bev: 'rul' }]);;
   tilfoejTilHjem();
-  const [fav, ops, bil] = await Promise.all([api('favoritter?select=opskrift_id'), api('opskrifter?select=id,titel,kategori,koekken,svaerhed,tid_minutter&order=titel'), Billeder.hentForsider()]);
+  const [fav, ops, bil] = await Promise.all([Profil.favoritter('opskrift_id,profil_id'), api('opskrifter?select=id,titel,kategori,koekken,svaerhed,tid_minutter&order=titel'), Billeder.hentForsider()]);
   if (id !== visning) return;
-  const ids = new Set(fav.map(f => f.opskrift_id)), liste = ops.filter(o => ids.has(o.id));
-  $('#favoritter').innerHTML = liste.length ? liste.map(r => opskriftKort(r, { fav: true, bil: bil[r.id] })).join('')
-    : '';
+  // Med login to grupper: «Mine favoritter» og husstandens. Uden login én liste som før.
+  const af = rader => { const s = new Set(rader.map(f => f.opskrift_id)); return ops.filter(o => s.has(o.id)); };
+  const mine = new Set(fav.filter(Profil.erMin).map(f => f.opskrift_id)), kort = liste => liste.map(r => opskriftKort(r, { fav: mine.has(r.id), bil: bil[r.id] })).join('');
+  if (!Konto.aktivId()) $('#favoritter').innerHTML = kort(af(fav));
+  else {
+    const m = af(fav.filter(Profil.erMin)), h = af(fav.filter(f => !Profil.erMin(f)));
+    $('#favoritter').innerHTML = (m.length ? `<h3>Mine favoritter</h3>${kort(m)}` : '') + (h.length ? `<h3>Husstandens favoritter</h3>${kort(h)}` : '');
+  }
 }
 // iPhone/iPad i en browser (ikke som app på hjemmeskærmen): Hjælperen viser, hvordan man lægger Kogebog på hjemmeskærmen. Én gang pr. gang siden åbnes.
 let hjemVist = false;
@@ -637,14 +676,14 @@ async function liste(type, maal = app) {
   if (maal === app) henter(); else maal.innerHTML = HENTER;
   const [rader, ekstra, bil] = await Promise.all([
     api(`${type}?select=*&order=${type === 'opskrifter' ? 'titel' : 'oprettet.desc'}`),
-    type === 'tips' ? api('opskrifter?select=id,titel,fremgangsmaade&order=titel') : type === 'opskrifter' ? api('favoritter?select=opskrift_id') : [],
+    type === 'tips' ? api('opskrifter?select=id,titel,fremgangsmaade&order=titel') : type === 'opskrifter' ? Profil.favoritter('opskrift_id,profil_id') : [],
     type === 'opskrifter' ? Billeder.hentForsider() : {}, type === 'opskrifter' && Katalog.sikr() // søgningen bruger kataloget
   ]);
   if (id !== visning) return;
   const fil = type === 'opskrifter' && FIL ? FIL : {}, rude = maal !== app;
-  L = { type, rader, q: fil.q || '', kat: fil.kat || '', koekken: fil.koekken || '', kunFav: !!fil.kunFav, kunEgne: fil.kunEgne ?? egneStandard(), valgt: '', soeg: SOEG[lager.hent('soegtype', 'begge')] ? lager.hent('soegtype', 'begge') : 'begge', navne: {}, fav: new Set(), bil };
+  L = { type, rader, q: fil.q || '', kat: fil.kat || '', koekken: fil.koekken || '', kunFav: !!fil.kunFav, kunEgne: fil.kunEgne ?? egneStandard(), valgt: '', soeg: SOEG[lager.hent('soegtype', 'begge')] ? lager.hent('soegtype', 'begge') : 'begge', navne: {}, fav: new Set(), min: new Set(), bil };
   if (type === 'tips') L.iOpskrifter = tipsOpskrifter(rader, ekstra);
-  if (type === 'opskrifter') L.fav = new Set(ekstra.map(f => f.opskrift_id));
+  if (type === 'opskrifter') { L.fav = new Set(ekstra.map(f => f.opskrift_id)); L.min = new Set(ekstra.filter(Profil.erMin).map(f => f.opskrift_id)); } // fav: filtret «Favoritter» (mine og husstandens). min: stjernen på kortet (mine)
   const unik = n => [...new Set(rader.map(r => r[n]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'da')), kat = unik('kategori'), koek = unik('koekken');
   if (L.kat && !kat.includes(L.kat)) L.kat = '';
   if (L.koekken && !koek.includes(L.koekken)) L.koekken = '';
@@ -700,7 +739,7 @@ function tegnListe() {
   $('#liste').innerHTML = vis.length ? vis.map(r => {
     if (type === 'opskrifter') {
       const b = (r.titel || '').trim().charAt(0).toLocaleUpperCase('da'), ny = !q && b !== bogstav; bogstav = b;
-      return (ny ? `<h3 class="oplist-bogstav">${esc(b)}</h3>` : '') + opskriftKort(r, { fav: L.fav.has(r.id), bil: L.bil[r.id], valgt: r.id === L.valgt });
+      return (ny ? `<h3 class="oplist-bogstav">${esc(b)}</h3>` : '') + opskriftKort(r, { fav: L.min.has(r.id), bil: L.bil[r.id], valgt: r.id === L.valgt });
     }
     const til = L.iOpskrifter[r.id] || [];
     return `<article class="kort" data-tpid="tip-kort" id="tip-${r.id}">${r.titel ? `<strong>${esc(r.titel)}</strong>` : ''}<p class="tekst">${esc(r.tekst)}</p>
@@ -732,13 +771,14 @@ async function opskriftSide(rid, maal = app) {
   const q = `opskrift_id=eq.${enc(rid)}`;
   const [rr, tips, fav, stj, bil] = await Promise.all([
     api(`opskrifter?id=eq.${enc(rid)}&select=*`), api('tips?select=*&order=oprettet.desc'),
-    api(`favoritter?${q}&select=id`), api(`stjerner?${q}&select=antal,bruger_id`), Billeder.hentFor(rid), Katalog.sikr() // navnene kommer fra kataloget
+    Profil.favoritter('id,profil_id', q), api(`stjerner?${q}&select=antal,bruger_id`), Billeder.hentFor(rid), Katalog.sikr() // navnene kommer fra kataloget
   ]);
   if (id !== visning) return;
   const r = rr[0];
+  if (r) await Profil.indlaesNavne([r.ophav]); // navnet i mærket «[navn]s opskrift»
   if (!r) { if (maal !== app) maal.innerHTML = '<p class="tomt">Opskriften findes ikke længere. Vælg en anden i listen.</p>'; else info('Opskriften findes ikke længere.<br><a href="#/opskrifter">Tilbage til Opskrifter</a>'); return; }
   const venter = await ordnVedAabning(r); // regler bruges stille; resten spørges der om i et felt øverst
-  S = { r, tips, fav: fav.length > 0, stj, bil, port: portValg[rid] || r.portioner || 4 };
+  S = { r, tips, fav: fav.some(Profil.erMin), stj, bil, port: portValg[rid] || r.portioner || 4 };
   kendteBegreber = begreberAf(tips);
   const c = chips(r);
   maal.innerHTML = `${iRude ? rudeLuk() : Ikoner.tilbage(opskriftFra || '#/opskrifter', 'skaerm')}
@@ -1140,7 +1180,7 @@ async function formular(type, rid) {
       if (type === 'opskrifter') data.ingredienser = await Katalog.knyt(data.ingredienser, svar); // hver linje får ingrediensens id fra kataloget
       const res = ret
         ? await api(`${type}?id=eq.${enc(ret)}`, { method: 'PATCH', body: data })
-        : await api(type, { method: 'POST', body: data });
+        : await api(type, { method: 'POST', body: type === 'opskrifter' ? { ...data, ...Profil.husstandFelt() } : data }); // en ny opskrift deles med ens husstand, som før (fase 6 lader en vælge)
       if (!ret) ret = res[0].id; // gik billederne galt, rettes opskriften ved næste «Gem» i stedet for at blive lavet igen
       if (bil && bil.aendret()) {
         kt.textContent = 'Gemmer billeder…';
@@ -1341,7 +1381,7 @@ const versionstekst = () => {
   return `Version ${esc(k.version)}${isNaN(d) ? '' : ' · ' + d.toLocaleDateString('da-DK', { day: 'numeric', month: 'long', year: 'numeric' })}`;
 };
 function mereSide() {
-  app.innerHTML = `${Ikoner.tilbage('#/')}
+  app.innerHTML = `${Ikoner.tilbage('#/profil')}
     <h2>Indstillinger</h2>
     <p class="lille">Udseende</p>
     <div class="tema-valg felt" role="radiogroup" data-tpid="udseende" data-glid="label:has(input:checked)" aria-label="Udseende">
@@ -1355,12 +1395,6 @@ function mereSide() {
     <div class="kun-bred"><label class="skift"><input type="checkbox" id="toruder" ${toRuder() ? 'checked' : ''}> <span>Vis to ruder</span></label>
     <p class="lille">Når du åbner en opskrift: listen til venstre og opskriften til højre.</p></div>
     ${Glas.html()}
-    <h2>Konto</h2>
-    <p class="lille" data-tpdata>${Konto.aktiv() ? `Du er logget ind som ${esc(Konto.aktiv().navn || 'en ny konto')}.` : 'Du er ikke logget ind. Appen virker uden login lidt endnu.'}</p>
-    <a class="knap" data-tpid="konti-link" href="#/profil/konti">${ik('laas')} Konti på denne enhed</a>
-    <h2>Værkstedet</h2>
-    <p class="lille">Værktøjerne, fx Designer. De er låst med en kode.</p>
-    <a class="knap" data-tpid="vaerksted-link" href="#/vaerksted">${ik('laas')} Åbn Værkstedet</a>
     <h2>Genindlæs</h2>
     <p class="lille">Henter appen forfra, så du får den nyeste version.</p>
     <button type="button" class="knap" id="genstart">${ik('genindlaes')} Genindlæs appen</button>
@@ -1441,20 +1475,16 @@ const H = {
   },
   async kortFav(el) { // favoritknappen på et opskriftskort
     const id = el.dataset.v, til = el.getAttribute('aria-pressed') !== 'true';
-    try {
-      if (til) await api('favoritter?on_conflict=opskrift_id,bruger_id', { method: 'POST', flet: true, body: { opskrift_id: id, bruger_id: FAELLES } });
-      else await api(`favoritter?opskrift_id=eq.${enc(id)}`, { method: 'DELETE' });
-    } catch (e) { console.error(e); return fejlbesked('Favoritten blev ikke gemt. Tjek internettet, og prøv igen.'); }
-    if (L && L.fav) { if (til) L.fav.add(id); else L.fav.delete(id); if (L.kunFav && $('#liste')) return tegnListe(); } // opskriftslisten
+    try { await Profil.saetFavorit(id, til); }
+    catch (e) { console.error(e); return fejlbesked('Favoritten blev ikke gemt. Tjek internettet, og prøv igen.'); }
+    if (L && L.fav) { if (til) { L.fav.add(id); L.min.add(id); } else { L.min.delete(id); L.fav.delete(id); } if (L.kunFav && $('#liste')) return tegnListe(); } // opskriftslisten
     el.setAttribute('aria-pressed', til); el.innerHTML = ik(til ? 'stjerne' : 'stjerne0');
     toast(til ? 'Den er nu en favorit' : 'Ikke længere favorit');
   },
   async favorit() {
-    const q = `favoritter?opskrift_id=eq.${enc(S.r.id)}`;
-    if (S.fav) await api(q, { method: 'DELETE' });
-    else await api('favoritter?on_conflict=opskrift_id,bruger_id', { method: 'POST', flet: true, body: { opskrift_id: S.r.id, bruger_id: FAELLES } });
+    try { await Profil.saetFavorit(S.r.id, !S.fav); } catch (e) { console.error(e); return fejlbesked('Favoritten blev ikke gemt. Tjek internettet, og prøv igen.'); }
     S.fav = !S.fav;
-    if (L.fav && $('#rude-liste')) { if (S.fav) L.fav.add(S.r.id); else L.fav.delete(S.r.id); tegnListe(); }
+    if (L.fav && $('#rude-liste')) { if (S.fav) { L.fav.add(S.r.id); L.min.add(S.r.id); } else { L.fav.delete(S.r.id); L.min.delete(S.r.id); } tegnListe(); }
     const k = $('#favknap'); k.innerHTML = ik(S.fav ? 'stjerne' : 'stjerne0'); k.setAttribute('aria-pressed', S.fav);
     if (S.fav) { k.classList.add('hop'); setTimeout(() => k.classList.remove('hop'), 500); Hjaelper.glad('Den er nu en favorit. Du finder den på forsiden.'); }
     else toast('Ikke længere favorit');
@@ -1465,7 +1495,7 @@ const H = {
   },
   async stjerne(el) {
     const antal = Number(el.dataset.v);
-    await api('stjerner?on_conflict=opskrift_id,bruger_id', { method: 'POST', flet: true, body: { opskrift_id: S.r.id, bruger_id: ENHED, antal } });
+    await api('stjerner?on_conflict=opskrift_id,bruger_id', { method: 'POST', flet: true, body: { opskrift_id: S.r.id, bruger_id: ENHED, antal, ...Profil.husstandFelt() } }); // svaret hører også til husstanden (fase 6 gør det pr. husstand og person)
     const foer = S.stj.find(s => s.bruger_id === ENHED);
     if (foer) foer.antal = antal; else { S.stj.push({ bruger_id: ENHED, antal }); }
     tegnStjerner(); toast('Tak! Dine stjerner er gemt.'); Hjaelper.glad();
@@ -1603,7 +1633,7 @@ document.addEventListener('change', e => {
 // Escape lukker det øverste: menu, vindue, forklaring, Grydelil. / eller ⌘K søger. ⌘1–5 (eller ⌥1–5 i browseren) går til de fem steder.
 // Trin for trin: → eller mellemrum er Næste, ← er Tilbage.
 const skriverNu = el => !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
-const STEDER = ['#/opskrifter', '#/tips', '#/forslag/madplan', '#/mere'];
+const STEDER = ['#/opskrifter', '#/tips', '#/forslag/madplan', '#/profil'];
 function fokusSoeg(forsoeg = 0) {
   const s = $('#soeg');
   if (s) { s.focus(); s.select(); return; }
@@ -1720,6 +1750,7 @@ document.addEventListener('click', e => {
 document.addEventListener('DOMContentLoaded', () => {
   (window.CssKlar || Promise.resolve()) // style.css er ikke blokerende (index.html): appen starter, når den er hentet, så målene kan læses
     .then(() => Konti.start()) // login med Google kommer tilbage hertil (?code=), og en besked fra før genindlæsningen vises
+    .then(() => Profil.start()) // navn, ikon, rolle, husstande og indstillinger for den aktive konto (højst 3 sekunders ventetid)
     .then(() => { Hjaelper.start(); return route(); })
     .then(() => Promise.race([Promise.all([lager.hent('objekter', null) ? 0 : Tilpas.klar(), document.fonts && document.fonts.ready]), new Promise(r => setTimeout(r, 3000))]))
     .then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
