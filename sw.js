@@ -1,4 +1,5 @@
-// Gør, at Kogebog kan åbnes uden internet: nettet først, ellers den gemte kopi.
+// Gemmer kun appens egne filer og skrifter (nettet først, ellers den gemte kopi), så appen kan vise «Ingen forbindelse» uden net.
+// Svar fra Supabase (data, login, billeder) gemmes aldrig på enheden (profiler og husstande, valg 10): de kan være private og høre til en anden konto.
 // Versionen kommer fra adressen (sw.js?v=…), som index.html sætter. Den står kun i index.html.
 const VERSION = new URL(self.location.href).searchParams.get('v') || 'ukendt';
 const LAGER = 'kogebog-' + VERSION;
@@ -14,8 +15,7 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   const r = e.request;
-  if (r.method !== 'GET' || !r.url.startsWith('http') || r.url.includes('/storage/v1/')) return; // billeder: browserens egen cache (filnavnene ændres aldrig)
-  if (r.url.includes('/auth/v1/')) return; // login gemmes aldrig på enheden
+  if (r.method !== 'GET' || new URL(r.url).origin !== self.location.origin) return; // kun appens egne filer
   e.respondWith(
     fetch(r, { cache: 'no-cache' }).then(svar => {
       if (svar.ok || svar.type === 'opaque') { const kopi = svar.clone(); caches.open(LAGER).then(c => c.put(r, kopi)).catch(() => {}); }

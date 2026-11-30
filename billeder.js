@@ -9,7 +9,7 @@ const Billeder = (() => {
   const kb = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1000)) + ' kB';
 
   async function stApi(metode, sti, { body, type } = {}) {
-    const h = { apikey: SUPABASE_ANON_KEY };
+    const h = await Konto.hoved(); // med den aktive kontos token, ellers uden login
     if (type) h['Content-Type'] = type;
     if (metode === 'POST' && sti.startsWith('object/') && !sti.startsWith('object/list/')) h['x-upsert'] = 'true'; // et nyt forsøg må overskrive en halv upload
     const res = await fetch(`${SUPABASE_URL}/storage/v1/${sti}`, { method: metode, headers: h, body, cache: 'no-store' });

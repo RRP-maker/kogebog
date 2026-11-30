@@ -9,10 +9,14 @@ const enc = encodeURIComponent;
 // Gitterets mål står ét sted: --kol og --raekke i style.css. Her og i tilpas.js læses de derfra.
 const maal = v => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(v)) || 0, KOL = () => maal('--kol') || 16, RAEKKE = () => maal('--raekke') || 32;
 
-// Små ting, der kun gemmes på denne enhed (hjælper til/fra, dine egne stjerner)
+// Små ting, der kun gemmes på denne enhed (hjælper til/fra, konti på enheden, kladder)
+// Kladder (tekst, man er i gang med) gemmes pr. konto, så en anden konto på enheden ikke kan se dem (valg 9). Uden login: som før.
+const KLADDER = new Set(['importTekst', 'linksFaerdig', 'hjcSvar', 'hjcNye', 'ivSvar', 'opdaterEgen', 'opdaterEgenSvar', 'opdatFoer', 'tipsEgen', 'tipsEgenSvar']);
 const lager = {
-  hent(k, standard) { try { const v = localStorage.getItem('kogebog_' + k); return v == null ? standard : JSON.parse(v); } catch (e) { return standard; } },
-  gem(k, v) { try { localStorage.setItem('kogebog_' + k, JSON.stringify(v)); } catch (e) { /* privat tilstand */ } }
+  noegle(k) { const id = KLADDER.has(k) && Konto.aktivId(); return 'kogebog_' + k + (id ? '@' + id : ''); },
+  hent(k, standard) { try { const v = localStorage.getItem(this.noegle(k)); return v == null ? standard : JSON.parse(v); } catch (e) { return standard; } },
+  gem(k, v) { try { localStorage.setItem(this.noegle(k), JSON.stringify(v)); } catch (e) { /* privat tilstand */ } },
+  fjern(k) { try { localStorage.removeItem(this.noegle(k)); } catch (e) { /* privat tilstand */ } }
 };
 // Udseende: «auto» følger telefonen, «lys» og «moerk» er dit eget valg
 const Tema = (() => {
@@ -39,11 +43,13 @@ const ENHED = (() => {
 const FAELLES = 'alle'; // favoritter er fælles for alle
 
 // ---------- Supabase (REST, ingen pakker) ----------
-async function api(sti, { method = 'GET', body, flet } = {}) {
-  const headers = { apikey: SUPABASE_ANON_KEY };
+// Med login sendes den aktive kontos token (Konto.hoved). Et udløbet token fornyes, og kaldet prøves én gang til.
+async function api(sti, { method = 'GET', body, flet } = {}, igen = false) {
+  const headers = await Konto.hoved();
   if (body) headers['Content-Type'] = 'application/json';
   if (method === 'POST' || method === 'PATCH') headers.Prefer = 'return=representation' + (flet === 'ignorer' ? ',resolution=ignore-duplicates' : flet ? ',resolution=merge-duplicates' : '');
   const res = await fetch(API + sti, { method, headers, cache: 'no-store', body: body && JSON.stringify(body) });
+  if (res.status === 401 && headers.Authorization && !igen) { await Konto.token({ tving: true }); return api(sti, { method, body, flet }, true); }
   if (!res.ok) throw new Error(res.status + ' ' + await res.text());
   return method === 'DELETE' ? null : res.json();
 }
@@ -196,10 +202,12 @@ async function skiftMedVT(id, forrige, vis) {
   document.querySelectorAll('[data-vtn]').forEach(el => { el.style.viewTransitionName = ''; delete el.dataset.vtn; });
   if (aktivVT === vt) { aktivVT = null; rod.removeAttribute('data-vt'); }
 }
+// Uden net virker appen ikke (punkt 56): svar fra Supabase gemmes ikke på enheden (sw.js), så siden siger det i stedet
+const ingenNet = e => !navigator.onLine || e instanceof TypeError || (e && e.kode === 'net');
 function fejl(e) {
   console.error(e);
-  app.innerHTML = `<div class="fejlboks">Siden kunne ikke hentes. Tjek internettet, og prøv igen.</div>
-    <button class="knap" data-h="igen">Prøv igen</button>`;
+  app.innerHTML = `<div class="fejlboks">${ingenNet(e) ? 'Ingen forbindelse. Appen virker, når du er på nettet igen.' : 'Siden kunne ikke hentes. Tjek internettet, og prøv igen.'}</div>
+    <button class="knap" data-h="igen">${ik('genindlaes')} Prøv igen</button>`;
 }
 const ik = Ikoner.svg;
 const KILDER = { egen: 'Min egen opskrift', importeret: 'Importeret opskrift' }; // mærket på en opskrift (kolonnen `kilde`)
@@ -501,6 +509,9 @@ async function route() {
   lukArk(); slipSkaerm(); sidsteValg = ''; navTilpas(null);
   Hjaelper.side(null);
   const dele = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent), [a, b, c] = dele;
+  // En konto uden profil (navn) skal have et navn, før den kan bruge appen (profil_opret)
+  const k = Konto.aktiv();
+  if (k && !k.navn && !['opret-konto', 'log-ind', 'profil'].includes(a)) { location.replace('#/opret-konto/navn'); return; }
   app.dataset.retning = FANER.has(location.hash) && FANER.has(forrige) ? 'samme' : sporRetning || (dele.length > dybde ? 'frem' : dele.length < dybde ? 'tilbage' : 'samme');
   dybde = dele.length;
   if (a === 'forslag' && b === 'madplan') opskriftFra = '#/forslag/madplan'; else if (a !== 'opskrifter' || !b) opskriftFra = null;
@@ -515,7 +526,7 @@ async function route() {
   window.scrollTo(0, 0);
   document.body.dataset.side = c === 'lav' ? 'lav' : (a || 'forside');
   // Navigationen viser, hvor man er
-  const sted = a === 'forslag' && b === 'madplan' ? 'madplan' : ({ opskrifter: 'opskrifter', opdater: 'opskrifter', import: 'opskrifter', tips: 'tips', tipsimport: 'tips', mere: 'mere', vaerksted: 'mere' })[a] || 'forside';
+  const sted = a === 'forslag' && b === 'madplan' ? 'madplan' : ({ opskrifter: 'opskrifter', opdater: 'opskrifter', import: 'opskrifter', tips: 'tips', tipsimport: 'tips', mere: 'mere', vaerksted: 'mere', profil: 'mere', 'log-ind': 'mere', 'opret-konto': 'mere' })[a] || 'forside';
   document.querySelectorAll('#nav a').forEach(l => { if (l.dataset.nav === sted) l.setAttribute('aria-current', 'page'); else l.removeAttribute('aria-current'); });
   Glid.nav();
   try {
@@ -525,6 +536,9 @@ async function route() {
     if (a === 'opdater' && b) return await ClaudeEkstra.opdaterSide(b);
     if (a === 'tipsimport') return await ClaudeEkstra.tipsSide();
     if (a === 'mere') return mereSide();
+    if (a === 'log-ind') return Konti.logInd(b);
+    if (a === 'opret-konto') return Konti.opret(b);
+    if (a === 'profil') { if (b !== 'konti') { location.replace('#/profil/konti'); return; } return Konti.enhed(); } // Profil kommer i fase 5
     if (a === 'vaerksted') return await Vaerksted.side(b);
     if (!TYPER[a]) { document.body.dataset.side = 'forside'; return await forside(); }
     if (b === 'ny') return await formular(a);
@@ -1341,6 +1355,9 @@ function mereSide() {
     <div class="kun-bred"><label class="skift"><input type="checkbox" id="toruder" ${toRuder() ? 'checked' : ''}> <span>Vis to ruder</span></label>
     <p class="lille">Når du åbner en opskrift: listen til venstre og opskriften til højre.</p></div>
     ${Glas.html()}
+    <h2>Konto</h2>
+    <p class="lille" data-tpdata>${Konto.aktiv() ? `Du er logget ind som ${esc(Konto.aktiv().navn || 'en ny konto')}.` : 'Du er ikke logget ind. Appen virker uden login lidt endnu.'}</p>
+    <a class="knap" data-tpid="konti-link" href="#/profil/konti">${ik('laas')} Konti på denne enhed</a>
     <h2>Værkstedet</h2>
     <p class="lille">Værktøjerne, fx Designer. De er låst med en kode.</p>
     <a class="knap" data-tpid="vaerksted-link" href="#/vaerksted">${ik('laas')} Åbn Værkstedet</a>
@@ -1702,6 +1719,7 @@ document.addEventListener('click', e => {
 // så felterne ikke hopper på plads. Højst 3 sekunders ekstra ventetid.
 document.addEventListener('DOMContentLoaded', () => {
   (window.CssKlar || Promise.resolve()) // style.css er ikke blokerende (index.html): appen starter, når den er hentet, så målene kan læses
+    .then(() => Konti.start()) // login med Google kommer tilbage hertil (?code=), og en besked fra før genindlæsningen vises
     .then(() => { Hjaelper.start(); return route(); })
     .then(() => Promise.race([Promise.all([lager.hent('objekter', null) ? 0 : Tilpas.klar(), document.fonts && document.fonts.ready]), new Promise(r => setTimeout(r, 3000))]))
     .then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))

@@ -1567,3 +1567,16 @@ input[type=range]:disabled { opacity: .5; cursor: default; }
 .tf-del:not([aria-disabled=true]):active .ikon { transform: scale(.86); transition-duration: .07s; transition-timing-function: ease-out; }
 @media (hover: hover) { .tf-del:not([aria-disabled=true]):hover { background: rgba(var(--blaek-rgb), .05); } }
 .tf-del:focus-visible { outline-offset: -3px; }
+
+/* Profiler, fase 4: konti på enheden og kort privatlivstekst ved tilmeldingen */
+.ko-liste { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; }
+.ko-konto { display: flex; flex-direction: column; }
+.kort > .ko-top, .ko-top { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.ko-top strong { top: 0; }
+.ko-ikon { display: inline-flex; width: 32px; height: 32px; flex: none; }
+.ko-ikon svg { width: 32px; height: 32px; }
+.ko-privat { display: flex; flex-direction: column; margin: var(--m) 0 var(--pt); }
+.ko-privat summary { min-height: 64px; line-height: 32px; padding: 16px 0; box-sizing: border-box; cursor: pointer; }
+.ko-privat summary:focus-visible { outline: 3px solid var(--gryde); outline-offset: 2px; }
+.ko-privat ul { margin: 0; padding-left: 20px; line-height: 32px; }
+.knap[aria-busy="true"] { opacity: .6; cursor: progress; }

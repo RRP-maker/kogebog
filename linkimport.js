@@ -4,7 +4,7 @@
 const LinkImport = (() => {
   const SAMTIDIG = 4, BATCH = 10, FUNKTION = SUPABASE_URL + '/functions/v1/hent-opskrift';
   let koerer = false, stop = false;
-  const HOVED = { apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + SUPABASE_ANON_KEY, 'Content-Type': 'application/json' };
+  const hoved = async () => { const h = await Konto.hoved(); return { Authorization: 'Bearer ' + SUPABASE_ANON_KEY, ...h, 'Content-Type': 'application/json' }; }; // kontoens token, ellers den offentlige nøgle
   const SOCIALT = /(^|\.)(tiktok\.com|instagram\.com|facebook\.com|fb\.watch|threads\.net)$/i;
   const socialt = url => { try { return SOCIALT.test(new URL(url).hostname); } catch (e) { return false; } };
   const LINK = /https?:\/\/[^\s<>"']+/g;
@@ -34,7 +34,7 @@ const LinkImport = (() => {
     let svar;
     for (let forsoeg = 0; ; forsoeg++) {
       try {
-        svar = await fetch(FUNKTION, { method: 'POST', headers: HOVED, body: JSON.stringify({ url }) });
+        svar = await fetch(FUNKTION, { method: 'POST', headers: await hoved(), body: JSON.stringify({ url }) });
         break;
       } catch (e) { if (forsoeg >= 1) throw new Error('Der er ingen forbindelse.'); await new Promise(r => setTimeout(r, 800)); }
     }
@@ -59,7 +59,7 @@ const LinkImport = (() => {
   }
   // Billedet hentes gennem funktionen (siderne tillader ikke, at browseren henter det direkte) og gemmes som forside
   async function hentBillede(url, opskriftId) {
-    const svar = await fetch(FUNKTION, { method: 'POST', headers: HOVED, body: JSON.stringify({ billede: url }) });
+    const svar = await fetch(FUNKTION, { method: 'POST', headers: await hoved(), body: JSON.stringify({ billede: url }) });
     if (!svar.ok || !/^image\//.test(svar.headers.get('content-type') || '')) throw new Error('Billedet kunne ikke hentes.');
     await Billeder.fraFil(opskriftId, await svar.blob());
   }

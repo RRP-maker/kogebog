@@ -2,6 +2,19 @@
 
 Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
 
+## 2.41.0 · Profiler, fase 4: login og flere konti
+- **Log ind** (`#/log-ind`): kode på mail, adgangskode eller Google. En mail uden konto får samme svar som en med (siger ikke, hvem der har en konto). Konti på enheden kan vælges direkte.
+- **Opret konto** (`#/opret-konto`): «Er du under 15 år?» først (intet valgt). Ja: «Børnekonti kommer snart», og intet gemmes. Nej: mail, kode eller adgangskode, navn. Kort privatlivstekst (udkast, lovgivning §12.1). Kun inviterede mails kan oprette sig.
+- **Konti på denne enhed** (`#/profil/konti`, nås fra Indstillinger, til Profil kommer i fase 5): skift uden login, «Beskyt kontoen», «Log ud», «Tilføj konto». Skift genindlæser siden.
+- **Beskyt kontoen:** når man skifter væk, slettes kontoens token og kladder på enheden, og sessionen lukkes hos Supabase.
+- **`konto.js`** bruger nu `lager` (ingen egen kopi). Mailen gemmes ikke på enheden. Fornyelse af token er låst på tværs af faner (Web Locks), og skifter en anden fane konto, genindlæses fanen.
+- **`konti.js`** (ny): skærmene. **`api()`**, billeder og import sender den aktive kontos token. Et udløbet token fornyes, og kaldet prøves igen.
+- **Kladder** (import, beskeder til og svar fra Claude) gemmes pr. konto (`navn@kontoid` i `lager`) og slettes ved «Log ud».
+- **`sw.js`** gemmer kun appens egne filer, aldrig svar fra Supabase. Uden net: «Ingen forbindelse. Appen virker, når du er på nettet igen.»
+- **Database:** `supabase/profiler/4-tilmelding.sql` (migration `profiler_5_tilmelding`): tabellen `adgang.invitationer_mail` og funktionen `adgang.tilmelding_tjek` til Supabase' «Before User Created»-hook. En invitation slettes, når kontoen findes.
+- `proeve-login.html` er fjernet.
+- Beslutninger: appen virker også uden login, til databasen låses (fase 7), så den anden i husstanden ikke lukkes ude. Alderen spørges før mailen (ikke efter koden som i valg 14), så et barn ikke får en konto uden en forælder. Indtil profilikonerne (fase 5) får alle ikonet «gryde».
+
 ## Database · Profiler, fase 3: den nye database ved siden af den gamle (30. nov. 2026)
 - Appen er uændret (stadig 2.40.0). Kun databasen og `supabase/profiler/` er nye.
 - **`1-skema.sql`**: nye tabeller (profiler, konti, roller, husstande, medlemmer, forældre, samtykker med tekstversion, børns tilladelser, venner, links, modtagere, overdragelser, log over Rasmus' adgang, Værkstedet, foreløbige ingrediensers husstande), tomme kolonner på de gamle tabeller (ejer, husstand, låst mærke, `noter`, `kilde_url`, `fra_kilde`, tips' `ejer` og `status`), hjælpefunktioner i skemaet `adgang`, vagter og de nye politikker. De gamle `true`-politikker står.

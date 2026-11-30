@@ -1,111 +1,173 @@
-// Konto: login mod Supabase Auth over REST, uden pakker (plan for profiler og husstande, valg 1-3).
-// Fase 1 (loginforsøg): rå udgave, som kun bruges af proeve-login.html. Fase 4 bygger appens login på den.
-// Gemmes på enheden (localStorage): listen over konti med fornyelsestoken og hvilken konto der er aktiv.
-// Adgangstokenet ligger kun i hukommelsen og hentes igen med fornyelsestokenet, når siden åbnes.
+// Konto: login mod Supabase Auth over REST, uden pakker (plan for profiler og husstande, valg 1-4).
+// Gemmes på enheden (lager): listen over konti (id, navn, ikon, måde, fornyelsestoken, beskyttet) og hvilken konto der er aktiv.
+// Mailen gemmes ikke på enheden (andre på enheden må ikke se den). Adgangstokenet ligger kun i hukommelsen.
+// Skærmene (log ind, opret konto, konti på enheden) ligger i konti.js.
 const Konto = (() => {
   const AUTH = SUPABASE_URL + '/auth/v1';
-  const K_KONTI = 'kogebog_konti', K_AKTIV = 'kogebog_konto_aktiv', K_PKCE = 'kogebog_pkce';
-  const laes = (k, std) => { try { const v = localStorage.getItem(k); return v == null ? std : JSON.parse(v); } catch (e) { return std; } };
-  const skriv = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* privat tilstand */ } };
+  const K_KONTI = 'konti', K_AKTIV = 'konto_aktiv', K_PKCE = 'pkce'; // i lager: kogebog_konti osv.
 
   let adgang = null;   // { token, udloeber (ms), id }
-  let fornyer = null;  // løfte, så to kald ikke fornyer samtidig (et fornyelsestoken kan kun bruges én gang)
+  let fornyer = null;  // løfte, så to kald i samme fane ikke fornyer samtidig
 
   // Supabase' fejlkoder til korte danske tekster. Et forkert login siger ikke, om mailen findes (valg 15).
   const FEJL = {
     invalid_credentials: 'Mail eller adgangskode passer ikke.',
-    otp_expired: 'Koden er for gammel eller forkert. Bed om en ny kode.',
-    over_email_send_rate_limit: 'Der er sendt for mange mails lige nu. Vent lidt, og prøv igen.',
-    over_request_rate_limit: 'For mange forsøg. Vent lidt, og prøv igen.',
-    email_address_invalid: 'Mailadressen ser forkert ud.',
-    email_address_not_authorized: 'Mails kan endnu ikke sendes til den adresse (mailudbyderen mangler).',
+    otp_expired: 'Koden passer ikke, eller den er for gammel. Prøv igen, eller bed om en ny kode.',
+    over_email_send_rate_limit: 'Der er sendt for mange mails lige nu. Vent et par minutter, og prøv igen.',
+    over_request_rate_limit: 'For mange forsøg. Vent et par minutter, og prøv igen.',
+    email_address_invalid: 'Skriv mailen som navn@eksempel.dk.',
+    email_address_not_authorized: 'Mails kan ikke sendes til den adresse lige nu.',
     weak_password: 'Adgangskoden skal have mindst 8 tegn.',
     user_already_exists: 'Der findes allerede en konto med den mail. Log ind i stedet.',
-    email_not_confirmed: 'Mailen er ikke bekræftet endnu. Skriv koden fra mailen.',
-    signup_disabled: 'Man kan ikke oprette sig lige nu.',
-    provider_disabled: 'Den måde at logge ind på er ikke slået til endnu.',
-    validation_failed: 'Noget mangler eller er forkert udfyldt.',
+    email_exists: 'Der findes allerede en konto med den mail. Log ind i stedet.',
+    email_not_confirmed: 'Mailen er ikke bekræftet endnu. Log ind med en kode på mail i stedet.',
+    signup_disabled: 'Man kan ikke oprette en konto lige nu.',
+    provider_disabled: 'Den måde at logge ind på er ikke slået til.',
+    validation_failed: 'Noget mangler eller er skrevet forkert.',
     flow_state_not_found: 'Login med Google blev ikke færdigt. Prøv igen.',
-    bad_code_verifier: 'Login med Google kom tilbage et andet sted, end det startede.',
+    flow_state_expired: 'Login med Google tog for lang tid. Prøv igen.',
+    bad_code_verifier: 'Login med Google kom tilbage et andet sted, end det startede. Prøv igen.',
     refresh_token_not_found: 'Du er logget ud. Log ind igen.',
     refresh_token_already_used: 'Du er logget ud. Log ind igen.',
-    session_not_found: 'Du er logget ud. Log ind igen.'
+    session_not_found: 'Du er logget ud. Log ind igen.',
+    invitation: 'Du skal have en invitation for at oprette en konto. Spørg den, der bad dig bruge Kogebogen.'
   };
   class KontoFejl extends Error { constructor(kode, tekst, status) { super(tekst); this.kode = kode; this.status = status; } }
 
-  async function kald(sti, { method = 'POST', body, token } = {}) {
+  async function kald(sti, { method = 'POST', body, token, keepalive = false } = {}) {
     const headers = { apikey: SUPABASE_ANON_KEY };
     if (body) headers['Content-Type'] = 'application/json';
     if (token) headers.Authorization = 'Bearer ' + token;
     let res;
-    try { res = await fetch(AUTH + sti, { method, headers, cache: 'no-store', body: body && JSON.stringify(body) }); }
+    try { res = await fetch(AUTH + sti, { method, headers, cache: 'no-store', keepalive, body: body && JSON.stringify(body) }); }
     catch (e) { throw new KontoFejl('net', 'Ingen forbindelse. Tjek nettet, og prøv igen.', 0); }
     const tekst = await res.text();
     let svar = null; try { svar = tekst ? JSON.parse(tekst) : null; } catch (e) { /* ikke JSON */ }
     if (!res.ok) {
-      const kode = (svar && (svar.error_code || svar.code || svar.error)) || String(res.status);
-      throw new KontoFejl(kode, FEJL[kode] || 'Noget gik galt (' + kode + '). Prøv igen.', res.status);
+      let kode = (svar && (svar.error_code || svar.code || svar.error)) || String(res.status);
+      if (/invitation/i.test((svar && (svar.msg || svar.message || svar.error_description)) || '')) kode = 'invitation'; // tilmeldingsvagten i databasen
+      throw new KontoFejl(kode, FEJL[kode] || 'Det virkede ikke (' + kode + '). Prøv igen om lidt.', res.status);
     }
     return svar;
   }
 
   // ---------- Konti på enheden ----------
-  const konti = () => laes(K_KONTI, []);
-  const aktivId = () => laes(K_AKTIV, null);
+  const konti = () => lager.hent(K_KONTI, []);
+  const aktivId = () => lager.hent(K_AKTIV, null);
   const aktiv = () => konti().find(k => k.id === aktivId()) || null;
+  const ret = (id, aendr) => lager.gem(K_KONTI, konti().map(k => k.id === id ? { ...k, ...aendr } : k));
+  const saetAktiv = id => id ? lager.gem(K_AKTIV, id) : lager.fjern(K_AKTIV);
+
+  // Siden hentes forfra, så intet fra den forrige konto bliver i siden eller i hukommelsen (valg 3).
+  // Først venter den (højst 3 sekunder) på, at en beskyttet konto er logget ud hos Supabase.
+  const afventer = new Set();
+  async function genstart(hash = '#/') {
+    await Promise.race([Promise.allSettled([...afventer]), new Promise(r => setTimeout(r, 3000))]);
+    history.replaceState(null, '', location.pathname + hash); location.reload();
+  }
+
+  // Sessionen lukkes hos Supabase, så fornyelsestokenet ikke kan bruges igen. Uden adgangstoken i hukommelsen fornyes først.
+  async function logudHos(k) {
+    const t = adgang && adgang.id === k.id && adgang.udloeber > Date.now() + 10000 ? adgang.token
+      : (await kald('/token?grant_type=refresh_token', { body: { refresh_token: k.fornyelse } })).access_token;
+    await kald('/logout?scope=local', { token: t, keepalive: true });
+  }
+
+  // Kontoens kladder (lager-nøgler, der ender på @id) slettes, når kontoen logges ud eller forlades som beskyttet
+  function sletKladder(id) {
+    try { Object.keys(localStorage).filter(n => n.endsWith('@' + id)).forEach(n => localStorage.removeItem(n)); } catch (e) { /* privat tilstand */ }
+  }
+
+  // Man går fra en konto. En beskyttet konto mister sit token og sine kladder på enheden og logges ud hos Supabase (valg 4)
+  function forlad(k) {
+    if (!k || !k.beskyttet || !k.fornyelse) return;
+    sletKladder(k.id);
+    const ud = logudHos(k).catch(() => { /* tokenet er slettet på enheden alligevel */ });
+    afventer.add(ud); ud.finally(() => afventer.delete(ud));
+    ret(k.id, { fornyelse: null });
+    if (aktivId() === k.id) { saetAktiv(null); adgang = null; }
+  }
 
   // En ny session: gem kontoen (eller opdatér den), gør den aktiv, og læg adgangstokenet i hukommelsen
   function modtagSession(s) {
-    if (!s || !s.access_token || !s.user) throw new KontoFejl('ingen_session', 'Login gav ingen session.', 0);
-    const u = s.user, liste = konti().filter(k => k.id !== u.id);
+    if (!s || !s.access_token || !s.user) throw new KontoFejl('ingen_session', 'Login gav ingen session. Prøv igen.', 0);
+    const u = s.user, foer = aktiv();
+    if (foer && foer.id !== u.id) forlad(foer);
     const gammel = konti().find(k => k.id === u.id) || {};
-    liste.push({ ...gammel, id: u.id, mail: u.email, maade: (u.app_metadata && u.app_metadata.provider) || 'email',
-      fornyelse: s.refresh_token, fornyet: Date.now(), oprettet: gammel.oprettet || Date.now() });
-    skriv(K_KONTI, liste); skriv(K_AKTIV, u.id);
+    lager.gem(K_KONTI, [...konti().filter(k => k.id !== u.id), { ...gammel, id: u.id, maade: (u.app_metadata && u.app_metadata.provider) || 'email',
+      fornyelse: s.refresh_token, fornyet: Date.now(), oprettet: gammel.oprettet || Date.now() }]);
+    saetAktiv(u.id);
     adgang = { token: s.access_token, udloeber: Date.now() + (s.expires_in || 3600) * 1000, id: u.id };
     return u;
   }
 
+  // Tokenet duer ikke mere (logget ud et andet sted, eller for gammelt): kontoen bliver i listen, men skal logge ind igen
+  function udlogget(k) {
+    ret(k.id, { fornyelse: null }); if (aktivId() === k.id) saetAktiv(null); adgang = null;
+    lager.gem('besked', `${k.navn || 'Kontoen'} er logget ud. Log ind igen.`);
+    genstart('#/log-ind/' + k.id);
+  }
+
   // Adgangstoken til den aktive konto. Fornyes, når der er under et minut tilbage.
+  // Et fornyelsestoken kan kun bruges én gang, så fornyelsen låses på tværs af faner (Web Locks), og tokenet læses først inde i låsen.
   async function token({ tving = false } = {}) {
     const k = aktiv();
     if (!k) return null;
     if (!tving && adgang && adgang.id === k.id && adgang.udloeber - Date.now() > 60000) return adgang.token;
-    if (!fornyer) fornyer = (async () => {
-      try { modtagSession(await kald('/token?grant_type=refresh_token', { body: { refresh_token: k.fornyelse } })); return adgang.token; }
-      catch (e) {
-        if (e.status === 400 || e.status === 401 || e.status === 403) glem(k.id); // tokenet duer ikke mere: kontoen er logget ud på enheden
-        throw e;
-      } finally { fornyer = null; }
-    })();
+    if (!fornyer) {
+      const forny = async () => {
+        const nu = aktiv();
+        if (!nu || nu.id !== k.id || !nu.fornyelse) throw new KontoFejl('session_not_found', FEJL.session_not_found, 401);
+        modtagSession(await kald('/token?grant_type=refresh_token', { body: { refresh_token: nu.fornyelse } }));
+        return adgang.token;
+      };
+      fornyer = (navigator.locks ? navigator.locks.request('kogebog-fornyelse', forny) : forny())
+        .catch(e => { if (e.status === 400 || e.status === 401 || e.status === 403) udlogget(k); throw e; })
+        .finally(() => { fornyer = null; });
+    }
     return fornyer;
   }
 
-  function glem(id) {
-    skriv(K_KONTI, konti().filter(k => k.id !== id));
-    if (aktivId() === id) skriv(K_AKTIV, null);
-    if (adgang && adgang.id === id) adgang = null;
+  // Overskrifter til kald til Supabase (REST, lager og funktioner): med den aktive kontos token, ellers uden login
+  async function hoved() {
+    const h = { apikey: SUPABASE_ANON_KEY }, t = await token();
+    if (t) h.Authorization = 'Bearer ' + t;
+    return h;
   }
 
-  // Skift genindlæser siden, så intet fra den forrige konto bliver i siden eller i hukommelsen (valg 3)
-  function skift(id) { skriv(K_AKTIV, id); adgang = null; location.reload(); }
+  // Skift: en konto uden token (beskyttet eller logget ud) skal logge ind først
+  function skift(id) {
+    const til = konti().find(k => k.id === id), foer = aktiv();
+    if (!til) return;
+    if (foer && foer.id !== id) forlad(foer);
+    if (!til.fornyelse) return genstart('#/log-ind/' + id);
+    saetAktiv(id); adgang = null; genstart('#/');
+  }
 
   async function logUd(id = aktivId()) {
     const k = konti().find(x => x.id === id);
     if (!k) return;
-    try { if (id === aktivId()) await kald('/logout?scope=local', { token: await token() }); } catch (e) { /* logges ud på enheden alligevel */ }
-    glem(id);
+    try { if (k.fornyelse) await logudHos(k); } catch (e) { /* logges ud på enheden alligevel */ }
+    lager.gem(K_KONTI, konti().filter(x => x.id !== id)); sletKladder(id);
+    if (aktivId() === id) { saetAktiv(null); adgang = null; }
   }
 
+  const beskyt = (id, til) => ret(id, { beskyttet: !!til });
+  const gemProfil = ({ navn, ikon }) => ret(aktivId(), { navn, ikon });
+
   // ---------- Engangskode på mail ----------
-  const kodeSend = mail => kald('/otp', { body: { email: mail, create_user: true } });
+  // Log ind (ny = false): en mail uden konto får samme svar som en med konto, så appen ikke afslører, hvem der har en konto (valg 15)
+  async function kodeSend(mail, ny = false) {
+    try { await kald('/otp', { body: { email: mail, create_user: !!ny } }); }
+    catch (e) { if (ny || !['otp_disabled', 'signup_disabled', 'user_not_found'].includes(e.kode)) throw e; }
+  }
   async function kodeTjek(mail, kode, type = 'email') {
     const ren = String(kode).replace(/\D/g, ''); // mellemrum og bindestreger fra en indsat kode ignoreres
     return modtagSession(await kald('/verify', { body: { type, email: mail, token: ren } }));
   }
 
   // ---------- Adgangskode ----------
-  // Opret: Supabase sender en bekræftelsesmail med en kode. Den tjekkes med kodeTjek(mail, kode, 'signup').
+  // Opret: Supabase sender en mail med en kode. Den tjekkes med kodeTjek(mail, kode, 'signup').
   async function opret(mail, kode) {
     const s = await kald('/signup', { body: { email: mail, password: kode } });
     if (s && s.access_token) return { bruger: modtagSession(s), bekraeft: false };
@@ -118,7 +180,7 @@ const Konto = (() => {
   async function google(tilbage = location.origin + location.pathname) {
     const verifier = b64url(crypto.getRandomValues(new Uint8Array(32)));
     const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
-    skriv(K_PKCE, { verifier, tid: Date.now() });
+    lager.gem(K_PKCE, { verifier, tid: Date.now() });
     const p = new URLSearchParams({ provider: 'google', redirect_to: tilbage, code_challenge: challenge, code_challenge_method: 's256' });
     location.assign(AUTH + '/authorize?' + p);
   }
@@ -127,16 +189,15 @@ const Konto = (() => {
     const p = new URLSearchParams(location.search);
     const kode = p.get('code'), fejl = p.get('error_description') || p.get('error');
     if (!kode && !fejl) return null;
-    history.replaceState(null, '', location.pathname); // koden må ikke blive i adressen
-    if (fejl) throw new KontoFejl(p.get('error_code') || 'oauth', 'Google: ' + fejl, 0);
-    const pkce = laes(K_PKCE, null); skriv(K_PKCE, null);
-    if (!pkce) throw new KontoFejl('bad_code_verifier', FEJL.bad_code_verifier + ' (ingen nøgle på denne side)', 0);
+    history.replaceState(null, '', location.pathname + location.hash); // koden må ikke blive i adressen
+    if (fejl) throw /invitation/i.test(fejl) ? new KontoFejl('invitation', FEJL.invitation, 403) : new KontoFejl(p.get('error_code') || 'oauth', 'Login med Google virkede ikke. Prøv igen.', 0);
+    const pkce = lager.hent(K_PKCE, null); lager.fjern(K_PKCE);
+    if (!pkce) throw new KontoFejl('bad_code_verifier', FEJL.bad_code_verifier, 0);
     return modtagSession(await kald('/token?grant_type=pkce', { body: { auth_code: kode, code_verifier: pkce.verifier } }));
   }
 
-  // ---------- Til prøvesiden ----------
-  const hvem = async () => kald('/user', { method: 'GET', token: await token() });
-  const udloeber = () => adgang ? adgang.udloeber : null;
+  // En anden fane har skiftet konto: denne fane hentes forfra, så den ikke blander to konti
+  addEventListener('storage', e => { if (e.key === 'kogebog_' + K_AKTIV && e.newValue !== e.oldValue) location.reload(); });
 
-  return { konti, aktiv, aktivId, token, skift, logUd, glem, kodeSend, kodeTjek, opret, logInd, google, modtagRetur, hvem, udloeber, KontoFejl };
+  return { konti, aktiv, aktivId, token, hoved, skift, logUd, beskyt, gemProfil, genstart, kodeSend, kodeTjek, opret, logInd, google, modtagRetur, KontoFejl };
 })();
