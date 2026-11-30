@@ -58,8 +58,10 @@ const Konti = (() => {
   function mailTrin() {
     const kendt = T.id && Konto.konti().find(k => k.id === T.id);
     const andre = Konto.konti().filter(k => k.fornyelse && k.id !== Konto.aktivId());
-    app.innerHTML = `${Ikoner.tilbage('#/profil/konti')}
+    const ude = !Konto.aktivId(); // ingen aktiv konto: kogebogen kan ikke ses uden login (profiler fase 7)
+    app.innerHTML = `${Ikoner.tilbage(ude && !Konto.konti().length ? null : '#/profil/konti')}
       <h2 data-tpdata>${kendt ? 'Log ind som ' + esc(kendt.navn || 'kontoen') : 'Log ind eller opret konto'}</h2>
+      ${ude && !kendt ? '<p class="tekst">Kogebogen kræver en konto. Lige nu kan kun dem, der har fået en invitation, lave en ny.</p>' : ''}
       ${kendt && kendt.beskyttet ? '<p class="lille">Kontoen er beskyttet, så du skal logge ind for at bruge den.</p>' : ''}
       ${fejlBoks}
       <button type="button" class="knap" id="ko-google" data-tpid="ko-google">Fortsæt med Google</button>

@@ -156,13 +156,13 @@ const Profil = (() => {
         </section>
         <p class="lille">Din mail ses kun af dig.</p>
         <a class="knap" data-tpid="pr-skift" href="#/profil/konti">${ik('person')} Skift konto</a>`
-      : `<p class="lille">Du er ikke logget ind. Appen virker uden login lidt endnu. Snart skal alle have en konto.</p>
+      : `<p class="lille">Du er ikke logget ind. Kogebogen kræver en konto.</p>
         <a class="knap hoved" data-tpid="pr-log-ind" href="#/log-ind">${ik('laasop')} Log ind</a>`}
       <div class="pr-liste">
         ${k ? link('#/profil/husstande', 'hus', 'Husstande', husnavne || 'Du er ikke med i en husstand endnu', 'pr-husstande') : ''}
         ${link('#/profil/konti', 'laas', 'Konti på denne enhed', '', 'pr-konti')}
         ${link('#/profil/indstillinger', 'tandhjul', 'Indstillinger', 'Udseende, lyde og hjælperen', 'pr-indstillinger')}
-        ${!k || erUdvikler() ? link('#/vaerksted', 'designer', 'Værkstedet', 'Designer og ingredienser', 'pr-vaerksted') : ''}
+        ${k && erUdvikler() ? link('#/vaerksted', 'designer', 'Værkstedet', 'Designer og ingredienser', 'pr-vaerksted') : ''}
       </div>`;
     if (k) Konto.bruger().then(u => { const e = $('#pr-mail'); if (e && u && u.email) e.textContent = u.email; }).catch(() => {});
   }

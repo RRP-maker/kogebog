@@ -5,7 +5,21 @@
 // Findes tabellen eller lageret ikke endnu, virker resten af appen som før (hentning giver bare ingen billeder).
 const Billeder = (() => {
   const BUCKET = 'opskrift-billeder', STOR = 1600, LILLE = 400, KVALITET = .8, MAX_BYTES = 1000000; // MAX_BYTES = lagerets grænse (1 MB)
-  const url = (sti, lille) => `${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${sti}${lille ? '-s' : ''}.jpg`;
+  // Lageret er privat (profiler fase 7): billeder vises med tidsbegrænsede adresser, som hentes samlet pr. side (signer) og huskes, til de næsten er udløbet.
+  // url() er derfor synkron: den giver den huskede adresse, ellers den gamle offentlige (virker kun, før databasen er låst).
+  const GYLDIG = 3600, FORNY = 300, SIGNERET = new Map(); // sekunder. Samme adresse genbruges, så browseren kan bruge sit eget lager.
+  const fil = (sti, lille) => `${sti}${lille ? '-s' : ''}.jpg`;
+  const url = (sti, lille) => { const s = SIGNERET.get(fil(sti, lille)); return s ? s.u : `${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${fil(sti, lille)}`; };
+  async function signer(stier, { lille = true, stor = false } = {}) {
+    const nu = Date.now() / 1000, mangler = [...new Set(stier.filter(Boolean).flatMap(s => [lille && fil(s, true), stor && fil(s, false)]).filter(Boolean))]
+      .filter(f => { const s = SIGNERET.get(f); return !s || s.til - nu < FORNY; });
+    for (let i = 0; i < mangler.length; i += 100) {
+      try {
+        const svar = await stApi('POST', `object/sign/${BUCKET}`, { type: 'application/json', body: JSON.stringify({ expiresIn: GYLDIG, paths: mangler.slice(i, i + 100) }) });
+        for (const x of svar || []) if (x.signedURL && !x.error) SIGNERET.set(x.path, { u: `${SUPABASE_URL}/storage/v1${x.signedURL}`, til: nu + GYLDIG });
+      } catch (e) { console.warn('Billeder:', e.message); } // uden adresse vises billedet bare ikke
+    }
+  }
   const kb = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1000)) + ' kB';
 
   async function stApi(metode, sti, { body, type } = {}) {
@@ -27,8 +41,8 @@ const Billeder = (() => {
   const sletFiler = async stier => { if (stier.length) await stApi('DELETE', `object/${BUCKET}`, { type: 'application/json', body: JSON.stringify({ prefixes: stier }) }); };
 
   // Hentning. Mangler tabellen, er der bare ingen billeder.
-  const hentFor = id => api(`opskrift_billeder?opskrift_id=eq.${enc(id)}&select=*&order=raekke`).catch(() => []);
-  const hentForsider = () => api('opskrift_billeder?forside=eq.true&select=opskrift_id,sti').then(r => Object.fromEntries(r.map(x => [x.opskrift_id, x.sti]))).catch(() => ({}));
+  const hentFor = id => api(`opskrift_billeder?opskrift_id=eq.${enc(id)}&select=*&order=raekke`).then(async r => { await signer(r.map(x => x.sti), { stor: true }); return r; }).catch(() => []);
+  const hentForsider = () => api('opskrift_billeder?forside=eq.true&select=opskrift_id,sti').then(async r => { await signer(r.map(x => x.sti)); return Object.fromEntries(r.map(x => [x.opskrift_id, x.sti])); }).catch(() => ({}));
 
   // ---------- Gør billedet mindre ----------
   async function laes(fil) {
@@ -197,7 +211,7 @@ const Billeder = (() => {
         await stApi('POST', `object/${BUCKET}/${sti}.jpg`, { body: b.blob, type: 'image/jpeg' });
         await stApi('POST', `object/${BUCKET}/${sti}-s.jpg`, { body: b.lille, type: 'image/jpeg' });
         const r = (await api('opskrift_billeder', { method: 'POST', body: { id, opskrift_id: opskriftId, sti, forside: b.forside, trin: b.trin, trin_tekst: b.trinTekst, raekke: i, bytes: b.bytes, bredde: b.w, hoejde: b.h } }))[0];
-        URL.revokeObjectURL(b.src); b.rad = r; b.k = r.id; b.sti = sti; b.src = url(sti, true); b.blob = b.lille = null;
+        await signer([sti], { stor: true }); URL.revokeObjectURL(b.src); b.rad = r; b.k = r.id; b.sti = sti; b.src = url(sti, true); b.blob = b.lille = null;
       } else if (b.forside !== b.rad.forside || b.trin !== b.rad.trin || b.trinTekst !== b.rad.trin_tekst || i !== b.rad.raekke) {
         const [r] = await api(`opskrift_billeder?id=eq.${enc(b.rad.id)}`, { method: 'PATCH', body: { forside: b.forside, trin: b.trin, trin_tekst: b.trinTekst, raekke: i } });
         b.rad = r;
@@ -239,5 +253,5 @@ const Billeder = (() => {
   }
   async function ryd(uden) { for (let i = 0; i < uden.length; i += 50) await sletStier(uden.slice(i, i + 50).map(f => f.sti)); }
 
-  return { url, kb, hentFor, hentForsider, toppen, trinHtml, formular, gem, fraFil, sletFor, gennemgang, ryd };
+  return { url, signer, kb, hentFor, hentForsider, toppen, trinHtml, formular, gem, fraFil, sletFor, gennemgang, ryd };
 })();

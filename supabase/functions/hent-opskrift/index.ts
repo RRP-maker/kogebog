@@ -1,7 +1,8 @@
 // Supabase Edge Function: henter en opskriftsside og læser opskriften ud af sidens JSON-LD (schema.org/Recipe), med billedets adresse.
 // Har siden ingen JSON-LD (fx et opslag på TikTok, Instagram eller Facebook), sendes sidens tekst tilbage, og appen finder selv ingredienser og trin.
 // { billede: adresse } henter et billede og sender det videre, så appen kan gøre det mindre og gemme det (browseren må ikke hente det direkte).
-// Ingen nøgler. Lægges ind i Supabase med «Verify JWT» slået fra (appen bruger kun den offentlige nøgle).
+// Kun med login (profiler fase 7): funktionen spørger selv Supabase Auth, om tokenet hører til en bruger. Lægges ind med «Verify JWT» slået fra,
+// fordi tjekket sker her. Ingen nøgler i koden: SUPABASE_URL og SUPABASE_ANON_KEY sætter Supabase selv.
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
@@ -138,9 +139,22 @@ function trinListe(v: unknown): string[] {
   return ud.map(t => t.replace(/^\d+[.)]\s+/, ''));
 }
 
+// Er afsenderen logget ind? Den offentlige nøgle alene er ikke nok.
+async function logget(req: Request): Promise<boolean> {
+  const auth = req.headers.get('authorization') || '';
+  if (!/^Bearer eyJ/.test(auth)) return false; // et brugertoken er en JWT. Den offentlige nøgle (sb_publishable_…) er det ikke.
+  try {
+    const r = await fetch(Deno.env.get('SUPABASE_URL') + '/auth/v1/user', { headers: { Authorization: auth, apikey: Deno.env.get('SUPABASE_ANON_KEY') ?? '' } });
+    if (!r.ok) { await r.body?.cancel(); return false; }
+    const u = await r.json();
+    return !!u?.id && u.role === 'authenticated';
+  } catch { return false; }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   if (req.method !== 'POST') return fejl('Brug POST.', 405);
+  if (!await logget(req)) return fejl('Du skal være logget ind.', 401);
   let krop: any;
   try { krop = await req.json(); } catch { return fejl('Beskeden kunne ikke læses.', 400); }
   const url = String(krop?.url ?? '').trim();

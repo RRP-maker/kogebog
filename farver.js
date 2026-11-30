@@ -1,7 +1,7 @@
 // Standardfarver (opdatering 6): Designer justerer appens faste farver med farvehjulet (GlassTint fra designsystemet).
 // Farverne er rollerne i style.css (--gem, --slet, --kat-… osv.). Kun fladen vælges; tekst (--paa-…) og kant (…-kant) regnes ud,
 // så teksten har mindst 4,5:1 og kanten mindst 3:1 mod papiret (CLAUDE.md). Hvert tema har sine egne værdier.
-// Gemmes i Supabase (tabellen madplan, rækken «standardfarver») og gælder alle, der bruger kogebogen. En kopi ligger på enheden.
+// Gemmes i Supabase (tabellen vaerksted, rækken «standardfarver». Alle kan læse den, kun Rasmus kan skrive) og gælder alle, der bruger kogebogen. En kopi ligger på enheden.
 const Farver = (() => {
   const C = (v, a, b) => Math.max(a, Math.min(b, v));
   const RAEKKE_ID = 'standardfarver';
@@ -69,11 +69,11 @@ const Farver = (() => {
   }
   async function hent() {
     try {
-      const r = await api(`madplan?id=eq.${RAEKKE_ID}&select=data`), d = r[0] && r[0].data;
+      const r = await api(`vaerksted?noegle=eq.${RAEKKE_ID}&select=data`), d = r[0] && r[0].data;
       D = { lys: { ...(d && d.lys) }, moerk: { ...(d && d.moerk) } }; lager.gem('standardfarver', D); anvend();
     } catch (e) { console.warn('Standardfarver:', e.message); } // uden net: kopien på enheden
   }
-  const gem = () => { lager.gem('standardfarver', D); anvend(); return api('madplan?on_conflict=id', { method: 'POST', flet: true, body: { id: RAEKKE_ID, data: D, opdateret: new Date().toISOString() } }); };
+  const gem = () => { lager.gem('standardfarver', D); anvend(); return api('vaerksted?on_conflict=noegle', { method: 'POST', flet: true, body: { noegle: RAEKKE_ID, data: D, opdateret: new Date().toISOString() } }); };
 
   // ---------- Designer: farvehjulet ----------
   const tal = (v, d = 2) => (Math.floor(v * 100) / 100).toFixed(d).replace('.', ','); // nedad, så 4,499 ikke består

@@ -2,6 +2,15 @@
 
 Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
 
+## 2.44.0 · Profiler, fase 7: databasen låses
+- **Login kræves:** uden en aktiv konto viser appen «Log ind eller opret konto» (med en linje om, at kun inviterede kan lave en konto). Profil uden login siger, at kogebogen kræver en konto.
+- **Private billeder:** lageret bliver privat. `Billeder.signer` henter tidsbegrænsede adresser (1 time) samlet pr. side og husker dem i 55 minutter. `Billeder.url` er stadig synkron.
+- **Værkstedet** åbnes kun af rollen «udvikler». Koden, låsen, «Lås ikke på denne enhed», «Behold Designer» og «Skift kode» er fjernet. Rækken `vaerksted-kode` i `madplan` kan ikke længere læses og slettes i fase 13.
+- **Standardfarverne** ligger i `vaerksted` (rækken `standardfarver`), som alle kan læse og kun Rasmus skrive.
+- **«Opdater appen»:** står appen åben med en gammel version, kommer en besked med knappen «Opdater appen» (tjekkes, når appen kommer frem, højst hvert 5. minut).
+- **`hent-opskrift`** svarer kun, når man er logget ind (funktionen tjekker selv tokenet hos Supabase Auth).
+- Database (migration `profiler_fase7_laas`, `supabase/profiler/6-laas.sql`): `adgang.laas()` køres. De gamle åbne politikker fjernes, `anon` kan kun læse layout, farver og katalog, og kataloget skrives kun af Rasmus og gennem `ingrediens_opret`.
+
 ## 2.43.1 · Husstande: tjek mod forskellige skærmstørrelser
 - Testet ved 320, 390, 744 og 1024 px, ved 1280 px og på en telefon på tværs, med lange navne. Ingen elementer stikker ud over skærmen.
 - «Husstandens favorit» står uden husstandens navn, fordi navnet står i linjen «Delt med husstanden …». Et langt navn gav to linjer i knappen ved 320 px.

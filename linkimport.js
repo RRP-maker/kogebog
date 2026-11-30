@@ -39,7 +39,7 @@ const LinkImport = (() => {
       } catch (e) { if (forsoeg >= 1) throw new Error('Der er ingen forbindelse.'); await new Promise(r => setTimeout(r, 800)); }
     }
     if (svar.status === 404) { const e = new Error('Funktionen «hent-opskrift» findes ikke i Supabase endnu.'); e.fatal = true; throw e; }
-    if (svar.status === 401 || svar.status === 403) { const e = new Error('Supabase afviste kaldet. Funktionen skal lægges ind uden «Verify JWT».'); e.fatal = true; throw e; }
+    if (svar.status === 401 || svar.status === 403) { const e = new Error('Du skal være logget ind for at hente opskrifter fra links. Log ind, og prøv igen.'); e.fatal = true; throw e; }
     let j; try { j = await svar.json(); } catch (e) { throw new Error('Svaret kunne ikke læses.'); }
     if (!j.ok) throw new Error(j.fejl || 'Siden kunne ikke hentes.');
     let r;

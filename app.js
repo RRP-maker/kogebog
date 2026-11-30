@@ -126,11 +126,12 @@ function toast(tekst, valg = {}) {
   el.replaceChildren(t);
   const knap = (navn, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'toast-knap'; b.textContent = navn; b.addEventListener('click', fn); el.append(b); };
   if (valg.fortryd) knap('Fortryd', () => { luk(); valg.fortryd(); });
-  if (valg.bliv) knap('Luk', luk);
+  if (valg.handling) knap(valg.handling[0], () => { luk(); valg.handling[1](); });
+  if (valg.bliv || valg.staa) knap('Luk', luk); // staa: står som bliv, men er ikke en fejl
   el.setAttribute('role', valg.bliv ? 'alert' : 'status');
   el.classList.toggle('fejl', !!valg.bliv);
   el.classList.add('vis');
-  if (!valg.bliv) tt = setTimeout(luk, valg.fortryd ? 8000 : 4000);
+  if (!valg.bliv && !valg.staa) tt = setTimeout(luk, valg.fortryd ? 8000 : 4000);
 }
 const fejlbesked = tekst => toast(tekst, { bliv: true });
 // Kategorien «Andet» i databasen og en ingrediens uden kategori vises begge som «Ikke sorteret»
@@ -539,6 +540,7 @@ async function route() {
   // En konto uden profil (navn) skal have et navn, før den kan bruge appen (profil_opret)
   const k = Konto.aktiv();
   if (k && !k.navn && !['opret-konto', 'log-ind', 'profil'].includes(a)) { location.replace('#/opret-konto'); return; }
+  if (!k && !['log-ind', 'opret-konto', 'invitation'].includes(a) && !(a === 'profil' && b === 'konti')) { location.replace('#/log-ind'); return; } // databasen er låst: uden login er der intet at vise (profiler fase 7)
   app.dataset.retning = FANER.has(location.hash) && FANER.has(forrige) ? 'samme' : sporRetning || (dele.length > dybde ? 'frem' : dele.length < dybde ? 'tilbage' : 'samme');
   dybde = dele.length;
   if (a === 'forslag' && b === 'madplan') opskriftFra = location.hash; else if (a !== 'opskrifter' || !b) opskriftFra = null;
@@ -1882,9 +1884,22 @@ document.addEventListener('DOMContentLoaded', () => {
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js?v=' + (window.KOGEBOG ? KOGEBOG.version : '')).catch(() => {});
 
 // Genindlæs-knappen foroven: tømmer den gemte kopi og henter siden forfra, så et nyt push ses uden at lukke appen
-document.addEventListener('click', async e => {
-  if (!e.target.closest('#genstart')) return;
+async function genindlaes() {
   try { if (window.caches) for (const k of await caches.keys()) await caches.delete(k); } catch (err) { /* ingen gemt kopi */ }
   try { if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); } catch (err) { /* ingen service worker */ }
   location.reload();
-});
+}
+document.addEventListener('click', e => { if (e.target.closest('#genstart')) genindlaes(); });
+// «Opdater appen» (profiler fase 7): står appen åben med en gammel version (fx fra hjemmeskærmen), får man besked, når der er en ny.
+// Versionen læses i index.html, som er det eneste sted, den står. Tjekkes, når appen kommer frem igen, højst hvert 5. minut.
+let versionTjekket = 0;
+async function tjekVersion() {
+  if (document.hidden || !window.KOGEBOG || Date.now() - versionTjekket < 300000) return;
+  versionTjekket = Date.now();
+  try {
+    const m = (await (await fetch('index.html', { cache: 'no-store' })).text()).match(/version: '([^']+)'/);
+    if (m && m[1] !== KOGEBOG.version) toast('Der er en ny version af appen.', { staa: true, handling: ['Opdater appen', genindlaes] });
+  } catch (err) { /* uden net: prøv næste gang */ }
+}
+document.addEventListener('visibilitychange', tjekVersion);
+setTimeout(tjekVersion, 5000);
