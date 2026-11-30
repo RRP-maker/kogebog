@@ -1614,7 +1614,7 @@ input[type=range]:disabled { opacity: .5; cursor: default; }
 .smag-st { margin-left: auto; display: inline-flex; gap: 2px; }
 .smag-st svg { width: 20px; height: 20px; }
 .pr-medlemmer .ko-top .knap.mini { margin-left: auto; flex: none; }
-.pr-medlem-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-medlem-t { min-width: 0; overflow-wrap: anywhere; } /* lange navne brydes i stedet for at skjule «voksen» eller «barn» (320 px) */
 .tip-af { display: flex; align-items: center; gap: 8px; }
 .mp-hus { display: flex; flex-direction: column; }
 .hvem-valg small { margin-top: 0; }

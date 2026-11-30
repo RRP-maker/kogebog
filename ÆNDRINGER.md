@@ -2,6 +2,11 @@
 
 Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
 
+## 2.43.1 · Husstande: tjek mod forskellige skærmstørrelser
+- Testet ved 320, 390, 744 og 1024 px, ved 1280 px og på en telefon på tværs, med lange navne. Ingen elementer stikker ud over skærmen.
+- «Husstandens favorit» står uden husstandens navn, fordi navnet står i linjen «Delt med husstanden …». Et langt navn gav to linjer i knappen ved 320 px.
+- Lange navne i medlemslisten brydes nu over flere linjer, så «voksen» eller «barn» ikke skjules.
+
 ## 2.43.0 · Profiler, fase 6: husstande
 - **Vælg husstand** kun under Profil › Husstande: én husstand eller «Alle husstande» (vises kun med flere husstande). Valget ligger i profilen (`husstand` i indstillingerne) og gælder Madplan, varerne, favoritterne, «Hvordan smagte det?», tips og opskriftslisten.
 - **Husstande:** «Opret husstand», én husstand med medlemmer (voksen eller barn), «Tilpas navn», «Invitér» og «Fjern» (kun voksne, eller alle i en husstand uden voksne) og **Forlad husstanden** (`#/profil/husstande/<id>/forlad`): kopien til en ny husstand eller en af ens andre, den sidste voksne vælger «Behold den til børnene» eller «Slet husstanden» (intet valgt), og er man alene, kan man slette det hele.

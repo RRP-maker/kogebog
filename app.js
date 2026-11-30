@@ -640,7 +640,7 @@ function favKnapper(rid, rader, hus) {
   const hs = Profil.viste().filter(h => h === hus);
   const knap = (hus, tekst, paa, tpid) => `<button type="button" class="knap favvalg${paa ? ' valgt' : ''}" data-tpid="${tpid}" data-h="favorit" data-r="${rid}"${hus ? ` data-hus="${hus}"` : ''} aria-pressed="${paa}">${ik(paa ? 'stjerne' : 'stjerne0')} ${tekst}</button>`;
   return `<div class="rakke favrakke" id="favrakke-${rid}" data-hus="${hus || ''}">${knap('', 'Min favorit', rader.some(Profil.erMin), 'favorit')}${hs.map(h =>
-    knap(h, `Husstandens favorit${Profil.flere() ? ` <span data-tpdata>(${esc(Profil.husNavn(h))})</span>` : ''}`, rader.some(f => f.husstand_id === h), 'favorit-hus')).join('')}</div>`;
+    knap(h, 'Husstandens favorit', rader.some(f => f.husstand_id === h), 'favorit-hus')).join('')}</div>`;
 }
 // Opskriftskort (opdatering 6): billede, kategori og køkken, navnet, tid og sværhed, favorit og «Lav retten». Hele kortet åbner opskriften.
 // mangler: varer, der mangler (Hvad kan jeg lave?). fav: true/false viser favoritknappen. bil: forsidebilledets sti. valgt: opskriften, der står åben i ruden ved siden af.
