@@ -177,6 +177,13 @@ begin
   res := res || pg_temp.k('F læser roller', F, 'select 1 from roller', -1);
   res := res || pg_temp.k('F læser samtykker', F, 'select 1 from samtykker', -1);
   res := res || pg_temp.k('R læser loggen over egen adgang', R, 'select 1 from rasmus_adgang', -1);
+  -- Fase 7: standardfarver i vaerksted, Værkstedets kode
+  res := res || pg_temp.k('anon læser standardfarver', null, 'select 1 from vaerksted where noegle = ''standardfarver''', 1);
+  res := res || pg_temp.k('anon læser resten af Værkstedet', null, 'select 1 from vaerksted where noegle <> ''standardfarver''', -1);
+  res := res || pg_temp.k('A retter standardfarver', A, 'update vaerksted set opdateret = now() where noegle = ''standardfarver''', -1);
+  res := res || pg_temp.k('anon retter standardfarver', null, 'update vaerksted set opdateret = now() where noegle = ''standardfarver''', -1);
+  res := res || pg_temp.k('R retter standardfarver', R, 'update vaerksted set opdateret = opdateret where noegle = ''standardfarver''', 1);
+  res := res || pg_temp.k('A læser Værkstedets kode', A, 'select 1 from madplan where id = ''vaerksted-kode''', -1);
 
   -- ---------- Skriv ----------
   res := res || pg_temp.k('F retter A''s opskrift', F, format('update opskrifter set titel = ''x'' where id = %L', O1), -1);

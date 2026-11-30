@@ -9,6 +9,7 @@ Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrive
 - **Standardfarverne** ligger i `vaerksted` (rækken `standardfarver`), som alle kan læse og kun Rasmus skrive.
 - **«Opdater appen»:** står appen åben med en gammel version, kommer en besked med knappen «Opdater appen» (tjekkes, når appen kommer frem, højst hvert 5. minut).
 - **`hent-opskrift`** svarer kun, når man er logget ind (funktionen tjekker selv tokenet hos Supabase Auth).
+- Målt (390 px, kold start, median af 5): første billede i listen 2,1 s før og 3,4 s efter, de første fem 2,3 s før og 3,6 s efter. Signeringen og billeder uden CDN-cache koster ca. 1,3 s første gang.
 - Database (migration `profiler_fase7_laas`, `supabase/profiler/6-laas.sql`): `adgang.laas()` køres. De gamle åbne politikker fjernes, `anon` kan kun læse layout, farver og katalog, og kataloget skrives kun af Rasmus og gennem `ingrediens_opret`.
 
 ## 2.43.1 · Husstande: tjek mod forskellige skærmstørrelser
