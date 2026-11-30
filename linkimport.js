@@ -75,7 +75,7 @@ const LinkImport = (() => {
           <p class="lille">Har du opskriften i en fil? Word, PDF, tekst, mail eller en gemt hjemmeside. Tryk på «Vælg fil».</p>
           <div class="rakke venstre"><button type="button" class="knap" data-tpid="importer-fil" data-h="vaelgFil">Vælg fil</button></div>
           <input type="file" id="imp-fil" hidden accept=".txt,.md,.html,.htm,.eml,.json,.csv,.tsv,.rtf,.docx,.pdf,text/plain,text/html,application/pdf,message/rfc822,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></li>
-        <li>Tryk på Importér. Links henter jeg fra nettet, også fra TikTok, Instagram og Facebook, når opskriften står i teksten under opslaget. Hold siden åben imens.
+        <li>${Profil.husVaelger('imp-hus', 'Gem opskrifterne i husstanden')}Tryk på Importér. Links henter jeg fra nettet, også fra TikTok, Instagram og Facebook, når opskriften står i teksten under opslaget. Hold siden åben imens.
           <div class="rakke venstre">
             <button class="knap hoved stor" data-tpid="importer-start" data-h="startLinks">${ik('gryde')} Importér</button>
             <button class="knap stor" data-tpid="importer-stop" data-h="stopLinks" hidden>Stop</button>
@@ -130,7 +130,7 @@ const LinkImport = (() => {
       const svar = await spoerg(r, { tilbage: 'Tilbage' });
       if (!svar) return; // tilbage: intet er gemt, og teksten står i feltet
       r.data.ingredienser = await Katalog.knyt(r.data.ingredienser, svar, { claude: r.kat });
-      const [ny] = await api('opskrifter', { method: 'POST', body: { ...r.data, kilde: 'importeret', ...Profil.husstandFelt() } });
+      const [ny] = await api('opskrifter', { method: 'POST', body: { ...r.data, kilde: 'importeret', ...Profil.husstandFelt($('#imp-hus')) } });
       if (fraFelt) lager.gem('importTekst', '');
       toast('Opskriften er gemt. Tjek, at alt står rigtigt'); Hjaelper.glad('Opskriften er gemt!');
       location.hash = '#/opskrifter/' + ny.id;
@@ -181,7 +181,7 @@ const LinkImport = (() => {
       if (!b.length) return vis();
       const gem = async dele => {
         for (const x of dele) x.r.data.ingredienser = await Katalog.knyt(x.r.data.ingredienser, x.svar, { claude: x.r.kat }); // hver linje får ingrediensens id
-        const rader = await api('opskrifter', { method: 'POST', body: dele.map(x => ({ ...x.r.data, kilde: 'importeret', ...Profil.husstandFelt() })) });
+        const rader = await api('opskrifter', { method: 'POST', body: dele.map(x => ({ ...x.r.data, kilde: 'importeret', ...Profil.husstandFelt($('#imp-hus')) })) });
         dele.forEach((x, n) => { klar.add(x.url); tael.gemt++; x.id = rader[n] && rader[n].id; sidsteId = x.id || sidsteId; });
         for (const x of dele) if (x.r.billede && x.id) { try { await hentBillede(x.r.billede, x.id); } catch (e) { console.error(e); tael.udenBillede++; } } // opskriften er gemt, også hvis billedet fejler
       };

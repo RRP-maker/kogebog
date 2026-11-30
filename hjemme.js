@@ -3,6 +3,10 @@
 const Hjemme = (() => {
   const ENH = ['stk', 'g', 'kg', 'ml', 'dl', 'l', 'pk', 'dåse', 'bundt', 'fed'];
   let D = { kat: [], ing: [], hj: [] }, laaser = false, ved = null;
+  // Husstanden, varerne hører til (valg 12). Sættes af Madplan. Uden login: null (som før).
+  let HUS = null;
+  const hq = () => HUS ? `&husstand_id=eq.${HUS}` : '';
+  const hb = o => HUS ? { ...o, husstand_id: HUS } : o;
   const norm = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
   const ingAf = id => D.ing.find(i => i.id === id);
   const katAf = id => D.kat.find(k => k.id === id);
@@ -87,14 +91,14 @@ const Hjemme = (() => {
       if (!ing) { toast(`«${navn}» er ikke tilføjet.`); return; }
       const d2 = D.hj.find(h => h.ingrediens_id === ing.id);
       if (d2) { felt.value = ''; return nej(ing.navn, d2.id); }
-      const [ny] = await api('hjemme', { method: 'POST', body: { ingrediens_id: ing.id, maengde: m, enhed: enh.value } });
+      const [ny] = await api('hjemme', { method: 'POST', body: hb({ ingrediens_id: ing.id, maengde: m, enhed: enh.value }) });
       D.hj.push(ny);
       const ok = $('#hj-ny .hj-ok'); if (ok) ok.textContent = `✓ ${m != null ? visTal(m) + ' ' + enh.value + ' ' : ''}${ing.navn} tilføjet`;
       felt.value = ''; mgd.value = ''; enh.value = 'stk';
       tegn();
     } catch (e) {
       console.error(e);
-      if (/duplicate|23505|409/.test(String(e.message))) { D.hj = await api('hjemme?select=*&order=oprettet'); tegn(); toast(`«${n}» står allerede på listen.`); felt.value = ''; }
+      if (/duplicate|23505|409/.test(String(e.message))) { D.hj = await api(`hjemme?select=*&order=oprettet${hq()}`); tegn(); toast(`«${n}» står allerede på listen.`); felt.value = ''; }
       else fejlbesked(`«${n}» blev ikke gemt på listen. Tjek internettet, og tryk retur igen.`);
     } finally { laaser = false; }
     felt.focus();
@@ -124,7 +128,7 @@ const Hjemme = (() => {
   async function vis(boks, aendret, listeBoks) {
     const id = visning;
     await Katalog.hent().catch(() => {}); // sørger for, at kategorien «Andet» findes
-    const [kat, ing, hj] = await Promise.all([api('ingrediens_kategorier?select=*'), api('ingredienser?select=*'), api('hjemme?select=*&order=oprettet')]);
+    const [kat, ing, hj] = await Promise.all([api('ingrediens_kategorier?select=*'), api('ingredienser?select=*'), api(`hjemme?select=*&order=oprettet${hq()}`)]);
     if (id !== visning) return;
     D = { kat, ing, hj }; ved = aendret;
     // Tilføj ingrediens (opdatering 6): et kort med navnet, mængden som stepper, enheden og «Tilføj». Retur virker som før.
@@ -162,7 +166,7 @@ const Hjemme = (() => {
       tegn();
       const navn = h ? (ingAf(h.ingrediens_id) || {}).navn : 'Ingrediensen';
       toast(`${navn} er fjernet`, h && { fortryd: async () => { // lægges ind igen med samme mængde og enhed
-        try { const [ny] = await api('hjemme', { method: 'POST', body: { ingrediens_id: h.ingrediens_id, maengde: h.maengde, enhed: h.enhed } }); D.hj.push(ny); tegn(); }
+        try { const [ny] = await api('hjemme', { method: 'POST', body: hb({ ingrediens_id: h.ingrediens_id, maengde: h.maengde, enhed: h.enhed }) }); D.hj.push(ny); tegn(); }
         catch (e) { console.error(e); fejlbesked(`${navn} kom ikke tilbage på listen. Tjek internettet, og skriv den ind igen.`); }
       } });
     }
@@ -213,8 +217,9 @@ const Hjemme = (() => {
   }
   // Varen findes på id med samme regel som madplanen (Katalog.opfyldt): først selve varen, så en variant af et fællesnavn.
   // Ved en «eller»-linje trækkes den første vare fra, der står derhjemme.
-  async function traek(liste, faktor = 1) {
-    const [hj] = await Promise.all([api('hjemme?select=*'), Katalog.sikr()]);
+  async function traek(liste, faktor = 1, hus) {
+    if (hus) HUS = hus; else if (Konto.aktivId()) HUS = Profil.arbejdsHus();
+    const [hj] = await Promise.all([api(`hjemme?select=*${hq()}`), Katalog.sikr()]);
     const brugt = new Map(), med = hj.filter(h => h.maengde != null);
     for (const x of liste) {
       if (!(x.m > 0)) continue;
@@ -318,7 +323,7 @@ Hvis jeg glemmer billederne, så bed mig om at tage dem.`;
         if (!ing) { ikke++; continue; }
         if (D.hj.some(h => h.ingrediens_id === ing.id)) continue; // samme ingrediens under et andet navn
         try {
-          const [h] = await api('hjemme', { method: 'POST', body: { ingrediens_id: ing.id, maengde: x.maengde, enhed: x.enhed } });
+          const [h] = await api('hjemme', { method: 'POST', body: hb({ ingrediens_id: ing.id, maengde: x.maengde, enhed: x.enhed }) });
           D.hj.push(h); ny++;
         } catch (e) { console.error(x.navn, e); if (!/duplicate|23505|409/.test(String(e.message))) fejl++; }
       }
@@ -362,9 +367,10 @@ Hvis jeg glemmer billederne, så bed mig om at tage dem.`;
   async function gennemgang() {
     const id = visning;
     G = lager.hent('hjcNye', []).map(x => ({ ...x }));
+    if (Konto.aktivId()) { await Profil.klar; HUS = Profil.arbejdsHus(); if (!HUS) { location.hash = '#/forslag/madplan'; return; } } // i «Alle husstande» uden en åben madplan: vælg først husstand
     if (!G.length) { location.hash = '#/forslag/madplan'; return; }
     await Katalog.hent().catch(() => {});
-    const [kat, ing, hj] = await Promise.all([api('ingrediens_kategorier?select=*'), api('ingredienser?select=*'), api('hjemme?select=*&order=oprettet')]);
+    const [kat, ing, hj] = await Promise.all([api('ingrediens_kategorier?select=*'), api('ingredienser?select=*'), api(`hjemme?select=*&order=oprettet${hq()}`)]);
     if (id !== visning) return;
     D = { kat, ing, hj }; ved = null;
     app.innerHTML = `${Ikoner.tilbage('#/forslag/madplan')}<h1>Tjek ingredienserne</h1>
@@ -399,9 +405,9 @@ Hvis jeg glemmer billederne, så bed mig om at tage dem.`;
     catch (e) { console.error(e); return fejlbesked('Listen blev ikke ryddet. Tjek internettet, og prøv igen.'); }
     D.hj = []; tegn(); if (ved) ved();
     toast(`${gl.length} ${gl.length === 1 ? 'ingrediens' : 'ingredienser'} fjernet`, { fortryd: async () => {
-      try { D.hj = await api('hjemme', { method: 'POST', body: gl.map(h => ({ ingrediens_id: h.ingrediens_id, maengde: h.maengde, enhed: h.enhed })) }); tegn(); if (ved) ved(); }
+      try { D.hj = await api('hjemme', { method: 'POST', body: gl.map(h => hb({ ingrediens_id: h.ingrediens_id, maengde: h.maengde, enhed: h.enhed })) }); tegn(); if (ved) ved(); }
       catch (e) { console.error(e); fejlbesked('Ingredienserne kom ikke tilbage. Tjek internettet, og skriv dem ind igen.'); }
     } });
   }
-  return { vis, ids, traek, gennemgang, ryd };
+  return { vis, ids, traek, gennemgang, ryd, saetHus(h) { HUS = h; } };
 })();

@@ -1605,3 +1605,16 @@ input[type=range]:disabled { opacity: .5; cursor: default; }
 .ikonvalg label:has(input:checked) { background: var(--valgt); border-color: var(--blaek); }
 .ikonvalg label:has(input:checked) :is(.ikonvalg-i, .ikonvalg-t) { color: var(--paa-valgt); }
 .ikonvalg label:has(input:focus-visible) { outline: 3px solid var(--gryde); outline-offset: 2px; }
+
+/* Husstande (profiler og husstande, fase 6): favoritknapper, «Hvordan smagte det?» pr. husstand, medlemmer og madplanens oversigt */
+.favrakke { justify-content: flex-start; }
+.favvalg .ikon-stjerne { --i1: var(--guld); }
+.smag-hus { display: flex; flex-direction: column; }
+.smag-liste .ko-top { gap: 8px; }
+.smag-st { margin-left: auto; display: inline-flex; gap: 2px; }
+.smag-st svg { width: 20px; height: 20px; }
+.pr-medlemmer .ko-top .knap.mini { margin-left: auto; flex: none; }
+.pr-medlem-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tip-af { display: flex; align-items: center; gap: 8px; }
+.mp-hus { display: flex; flex-direction: column; }
+.hvem-valg small { margin-top: 0; }

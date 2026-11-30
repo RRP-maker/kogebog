@@ -2,6 +2,17 @@
 
 Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
 
+## 2.43.0 · Profiler, fase 6: husstande
+- **Vælg husstand** kun under Profil › Husstande: én husstand eller «Alle husstande» (vises kun med flere husstande). Valget ligger i profilen (`husstand` i indstillingerne) og gælder Madplan, varerne, favoritterne, «Hvordan smagte det?», tips og opskriftslisten.
+- **Husstande:** «Opret husstand», én husstand med medlemmer (voksen eller barn), «Tilpas navn», «Invitér» og «Fjern» (kun voksne, eller alle i en husstand uden voksne) og **Forlad husstanden** (`#/profil/husstande/<id>/forlad`): kopien til en ny husstand eller en af ens andre, den sidste voksne vælger «Behold den til børnene» eller «Slet husstanden» (intet valgt), og er man alene, kan man slette det hele.
+- **Madplan og varer** hører til den viste husstand. Med flere husstande står «Husstand: navn» øverst (link til Husstande). I «Alle husstande» er Madplan en oversigt med en madplan pr. husstand (`#/forslag/madplan/<id>`).
+- **Favoritter:** «Min favorit» og «Husstandens favorit» på opskriften. Stjernen på kortet åbner et ark med de to (to knapper med tekst er for brede på kortet ved 390 px, planens alternativ). Forsiden har en gruppe pr. husstand.
+- **Hvordan smagte det?** pr. husstand og person: ens egne stjerner kan ændres, de andres svar står med navn og ikon. Træk fra spørger, hvilken husstand, i «Alle husstande».
+- **Opskrifter:** «Hvem kan se den?» (husstand eller «Privat, kun dig») ved ny opskrift og for ejeren under Tilpas. I «Alle husstande» skal man vælge. Ejeren ser «Delt med husstanden …» eller «Privat». Tilpas kun for ejeren og husstanden, Slet kun for ejeren. Listen viser de viste husstandes opskrifter og ens egne. Import har en husstandsvælger i «Alle husstande».
+- **Tips:** «Dine tips» (med status) og «Fra husstanden» (navn og ikon). Appens tips står kun i opskrifterne. Rasmus ser også «Appens tips», så han kan rette dem.
+- **Tjek mod skills** (UX-writing, informationsarkitektur, usabilitet): husstandens navn øverst på Opskrifter og Tips med flere husstande og på kortet i «Alle husstande». «Husstandens favorit» kun for den husstand, opskriften er delt med (punkt 72). «Hvem kan se den?» har hjælpeteksten før valgene og fejlen ved feltet. Fejlen ved «Forlad» siger, at man stadig er med. «Åbn madplanen» har husstandens navn i det tilgængelige navn.
+- Database (migration `profiler_fase6_husstande`, `supabase/profiler/5-husstande.sql`): `mine_husstande()`, `husstand_slet()`, `adgang.styrer_husstand()`, navnet på en husstand ændres kun af dem, der styrer den. Testmatrixen har nye rækker.
+
 ## 2.42.0 · Profiler, fase 5: Profil og overgang af data
 - **Profil** afløser Indstillinger i bjælken og viser personens ikon (`#/profil`): personkort med navn, ikon og din mail (kun du ser den), «Skift konto», Husstande, Konti på denne enhed, Indstillinger og Værkstedet (kun rollen «udvikler»; uden login stadig med koden til databasen låses). Gammel `#/mere` sendes til `#/profil/indstillinger`.
 - **Ikoner:** 21 profilikoner (farm, køkken, bageri) i `ikoner.js` med navne. Vælges ved tilmeldingen og under «Tilpas navn og ikon». «gryde» bruges ikke mere (den er Opskrifter i bjælken), men vises stadig for dem, der har den.

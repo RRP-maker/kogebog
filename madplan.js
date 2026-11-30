@@ -1,4 +1,5 @@
-// Madplan: én side med planen som gitter og alle valg øverst. Planen og valgene gemmes i Supabase (tabellen madplan, rækken «faelles») og er ens på alle enheder.
+// Madplan: én side med planen som gitter og alle valg øverst. Planen og valgene gemmes i Supabase (tabellen madplan, én række pr. husstand) og er ens på alle enheder.
+// Med login hører planen og varerne til den viste husstand (valg 12). I «Alle husstande» viser siden en oversigt med en madplan pr. husstand (#/forslag/madplan/<id>).
 // Hver dag har tre felter: hovedret, salat og tilbehør, som kan slås til og fra pr. dag eller på alle dage. Retterne vælges, så de mangler nogenlunde de samme varer.
 // Fortryd og Gentag husker ændringerne, mens siden er åben. Ren logik, ingen AI.
 const Madplan = (() => {
@@ -6,13 +7,13 @@ const Madplan = (() => {
     dage: ['Antal dage', 5, 1, 14],
     i_alt: ['Højst varer at købe i alt', 4, 0, 20]
   };
-  const RAEKKE = 'faelles', SLOTS = ['hoved', 'salat', 'tilbehoer'], NAVN = { hoved: 'Hovedret', salat: 'Salat', tilbehoer: 'Tilbehør' };
+  let RAEKKE = 'faelles', HUS = null; const SLOTS = ['hoved', 'salat', 'tilbehoer'], NAVN = { hoved: 'Hovedret', salat: 'Salat', tilbehoer: 'Tilbehør' };
   const STD = { dage: 5, i_alt: 4, plan: null }; // plan: [{ paa: { hoved, salat, tilbehoer }, hoved: id, salat: id, tilbehoer: id }]
   let ST = { ...STD }, har = new Set(), P = new Map(), gemTimer, fortrydes = [], gentages = [], aaben = null, BILL = {}; // BILL: forsidebillederne
   const vaerdi = k => { const [, std, min, max] = VALG[k]; return Math.max(min, Math.min(max, Math.round(Number(ST[k])))) || (min > 0 ? std : 0); };
   const gem = straks => {
     clearTimeout(gemTimer);
-    const send = () => api('madplan?on_conflict=id', { method: 'POST', flet: true, body: { id: RAEKKE, data: ST, opdateret: new Date().toISOString() } })
+    const send = () => api('madplan?on_conflict=id', { method: 'POST', flet: true, body: { id: RAEKKE, data: ST, opdateret: new Date().toISOString(), ...(HUS && { husstand_id: HUS }) } })
       .catch(e => { console.error(e); fejlbesked('Madplanen blev ikke gemt. Tjek internettet, og ændr noget for at prøve igen.'); });
     if (straks) return send(); gemTimer = setTimeout(send, 400);
   };
@@ -135,11 +136,39 @@ const Madplan = (() => {
       <button type="button" class="rund felt felt-s" data-tpid="mp-minus" data-h="mpTrin" data-v="${k}:-1" aria-label="Færre">${ik('fjern')}</button>
       <input class="felt felt-s mp-inp" data-tpid="mp-tal" data-k="${k}" type="text" inputmode="numeric" autocomplete="off" value="${vaerdi(k)}" aria-label="${VALG[k][0]}">
       <button type="button" class="rund felt felt-s" data-tpid="mp-plus" data-h="mpTrin" data-v="${k}:1" aria-label="Flere">${ik('plus')}</button></div></div>`;
-  async function side() {
+  // Oversigten i «Alle husstande»: hver husstand med navn, dagene og antal varer derhjemme
+  async function oversigt() {
+    const id = visning, hs = Profil.viste();
+    const [rk, hj, opsk] = await Promise.all([api(`madplan?husstand_id=in.(${hs.join(',')})&select=husstand_id,data`), api(`hjemme?husstand_id=in.(${hs.join(',')})&select=husstand_id`), api('opskrifter?select=id,titel')]);
+    if (id !== visning) return;
+    const titel = new Map(opsk.map(o => [o.id, o.titel]));
+    app.innerHTML = `${Ikoner.tilbage('#/')}<h1>Madplan</h1>
+      <p class="lille">Du ser alle husstande. Vælg én husstand under <a href="#/profil/husstande">Profil › Husstande</a>, eller åbn madplanen her.</p>
+      ${hs.map(h => { const d = (rk.find(r => r.husstand_id === h) || {}).data || {}, plan = normPlan(d.plan) || [], n = hj.filter(x => x.husstand_id === h).length;
+        const dage = plan.map((x, i) => [i, SLOTS.map(sl => x[sl] && titel.get(x[sl])).filter(Boolean)]).filter(([, t]) => t.length);
+        return `<section class="kort mp-hus" data-tpid="mp-hus" data-tpinst="${h}"><h3 class="tekst-l" data-tpdata>${esc(Profil.husNavn(h))}</h3>
+          ${dage.length ? `<ul class="ing">${dage.map(([i, t]) => `<li><span>Dag ${i + 1}: <span data-tpdata>${esc(t.join(', '))}</span></span></li>`).join('')}</ul>` : '<p class="lille">Ingen retter i madplanen endnu.</p>'}
+          <p class="lille">${n === 1 ? '1 ingrediens' : n + ' ingredienser'} derhjemme.</p>
+          <a class="knap hoved" data-tpid="mp-aabn" href="#/forslag/madplan/${enc(h)}" aria-label="Åbn madplanen for ${esc(Profil.husNavn(h))}">Åbn madplanen</a></section>`; }).join('')}`;
+  }
+  async function side(hid) {
     const id = visning;
     henter();
-    const [opsk, hj, rk, bil] = await Promise.all([api('opskrifter?select=id,titel,kategori,svaerhed,tid_minutter,ingredienser,skjul_forslag&order=titel'), api('hjemme?select=ingrediens_id'), api(`madplan?id=eq.${RAEKKE}&select=data`).catch(e => { console.error(e); return []; }), Katalog.sikr(), Billeder.hentForsider()]);
+    await Profil.klar;
+    HUS = null; RAEKKE = 'faelles';
+    if (Konto.aktivId()) {
+      const hs = Profil.viste();
+      if (!hs.length) { app.innerHTML = `${Ikoner.tilbage('#/')}<h1>Madplan</h1><p class="tomt">Madplan, varer og indkøb hører til en husstand. Du er ikke med i en husstand endnu.</p><a class="knap hoved" href="#/profil/husstande">${ik('hus')} Husstande</a>`; return; }
+      if (hid && !hs.includes(hid)) { location.replace('#/forslag/madplan'); return; }
+      if (!hid && Profil.alle()) return oversigt();
+      HUS = hid || hs[0];
+    }
+    Profil.saetArbejdsHus(HUS); Hjemme.saetHus(HUS);
+    const mig = Konto.aktivId(), opQ = HUS ? `&or=(husstand_id.eq.${HUS},ejer.eq.${mig})` : '';
+    const [opsk, hj, rk, bil] = await Promise.all([api(`opskrifter?select=id,titel,kategori,svaerhed,tid_minutter,ingredienser,skjul_forslag${opQ}&order=titel`), api(`hjemme?select=ingrediens_id${HUS ? `&husstand_id=eq.${HUS}` : ''}`),
+      api(HUS ? `madplan?husstand_id=eq.${HUS}&select=id,data` : `madplan?id=eq.${RAEKKE}&select=data`).catch(e => { console.error(e); return []; }), Katalog.sikr(), Billeder.hentForsider()]);
     if (id !== visning) return;
+    if (HUS) RAEKKE = (rk[0] && rk[0].id) || 'h:' + HUS; // Hjemme har den gamle række «faelles», nye husstande «h:<id>»
     BILL = bil || {};
     F = opsk.filter(r => !r.skjul_forslag); har = new Set(hj.map(h => h.ingrediens_id));
     ST = { ...STD, ...(rk[0] && rk[0].data) };
@@ -148,7 +177,8 @@ const Madplan = (() => {
     ST.dage = ST.plan.length;
     P = new Map(pool(() => true).map(x => [x.r.id, x]));
     fortrydes = []; gentages = [];
-    app.innerHTML = `${Ikoner.tilbage('#/')}<h1>Madplan</h1>
+    app.innerHTML = `${Ikoner.tilbage(hid && Profil.alle() ? '#/forslag/madplan' : '#/')}<h1>Madplan</h1>
+      ${HUS && Profil.flere() ? `<p class="lille mp-husnavn" data-tpid="mp-husnavn"><a href="#/profil/husstande">Husstand: <span data-tpdata>${esc(Profil.husNavn(HUS))}</span></a></p>` : ''}
       <section class="kort mp-indst" data-tpid="${'kort:↶ Fortryd\n      Gentag ↷\n      Ryd madpl'}" aria-label="Valg til madplanen">
         <div class="mp-a"><div id="mp-knapper"></div>
           <button type="button" class="knap hoved felt felt-m" data-tpid="mp-generer" data-h="mpGenerer">${ik('gryde')} Generer ny madplan</button>

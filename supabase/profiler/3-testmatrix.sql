@@ -324,6 +324,16 @@ begin
   res := res || pg_temp.k('… kopien er V''s med A''s mærke', V, format('select 1 from opskrifter where ejer = %L and ophav = %L', V, A::text), 1);
   res := res || pg_temp.k('V ændrer mærket på kopien', V, format('update opskrifter set ophav = %L where ejer = %L and ophav = %L', V::text, V, A::text), -1);
   res := res || pg_temp.k('V kopierer importeret (ikke tilladt)', V, format('select opskrift_kopier(%L, %L)', O3, H2), -1);
+  -- Fase 6: navn, mine husstande, sletning (A og R er voksne i H1, B er barn)
+  res := res || pg_temp.k('B omdøber H1 (der er voksne)', B, format('update husstande set navn = ''x'' where id = %L', H1), -1);
+  res := res || pg_temp.k('F omdøber H1', F, format('update husstande set navn = ''x'' where id = %L', H1), -1);
+  res := res || pg_temp.k('A omdøber H1', A, format('update husstande set navn = ''TestHjem'' where id = %L', H1), 1);
+  res := res || pg_temp.k('A ser H1 med medlemmer', A, format('select 1 from jsonb_array_elements(mine_husstande()) e where e->>''id'' = %L and jsonb_array_length(e->''medlemmer'') >= 3 and (e->>''styrer'')::boolean', H1), 1);
+  res := res || pg_temp.k('B ser H1, men styrer den ikke', B, format('select 1 from jsonb_array_elements(mine_husstande()) e where e->>''id'' = %L and not (e->>''styrer'')::boolean', H1), 1);
+  res := res || pg_temp.k('F ser ikke H1', F, format('select 1 from jsonb_array_elements(mine_husstande()) e where e->>''id'' = %L', H1), -1);
+  res := res || pg_temp.k('anon kalder mine_husstande', null, 'select 1 from jsonb_array_elements(mine_husstande())', -1);
+  res := res || pg_temp.k('F sletter H1', F, format('select husstand_slet(%L)', H1), -1);
+  res := res || pg_temp.k('A sletter H1 (andre er med)', A, format('select husstand_slet(%L)', H1), -1);
   res := res || pg_temp.k('A forlader H1', A, format('select husstand_forlad(%L)', H1), 1);
   res := res || pg_temp.k('… R ser ikke A''s opskrift mere', R, format('select 1 from opskrifter where id = %L', O1), -1);
   res := res || pg_temp.k('… A har den stadig', A, format('select 1 from opskrifter where id = %L', O1), 1);
@@ -346,6 +356,11 @@ begin
   if exists (select 1 from public.tips where id = TF) or exists (select 1 from public.medlemmer where profil_id = F) then
     res := res || 'FEJL F''s tip eller medlemskab findes stadig'::text;
   else res := res || 'ok F''s data er væk'::text; end if;
+
+  res := res || pg_temp.k('V sletter H2 (alene)', V, format('select husstand_slet(%L)', H2), 1);
+  if exists (select 1 from public.husstande where id = H2) or (select husstand_id from public.opskrifter where id = O7) is not null then
+    res := res || 'FEJL H2 findes stadig, eller V''s opskrift er ikke privat'::text;
+  else res := res || 'ok H2 er væk, og V''s opskrift er privat'::text; end if;
 
   -- ---------- Resultat ----------
   raise exception 'RESULTAT % ok, % fejl%', (select count(*) from unnest(res) s where s like 'ok%'),
