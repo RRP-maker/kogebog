@@ -2,7 +2,7 @@
 // favoritter, rollen (Værkstedet), husstandene (valg, medlemmer, invitation, forlad) og invitationslinket.
 // Kontoens login ligger i konto.js, skærmene til log ind i konti.js. Alt mod Supabase går gennem api().
 const Profil = (() => {
-  let P = { navn: null, ikon: null, rolle: null, husstande: [] }; // det, der er hentet om den aktive konto. husstande: [{ id, navn, styrer, medlemmer: [{ id, navn, ikon, voksen, godkendt }] }]
+  let P = { navn: null, ikon: null, rolle: null, husstande: [], konto: null }; // det, der er hentet om den aktive konto. husstande: [{ id, navn, styrer, medlemmer: [{ id, navn, ikon, voksen, godkendt }] }]
   let klarOK;
   const klar = new Promise(r => { klarOK = r; }); // opfyldt, når profilen er hentet (eller hentningen fejlede)
   const navne = {}; // id -> visningsnavn, til mærket på opskrifter
@@ -91,9 +91,10 @@ const Profil = (() => {
     if (!id) { klarOK(); return; }
     const hent = (async () => {
       const [pr, ko, ro] = await Promise.all([
-        api(`profiler?id=eq.${enc(id)}&select=navn,ikon`), api(`konti?id=eq.${enc(id)}&select=indstillinger`),
+        api(`profiler?id=eq.${enc(id)}&select=navn,ikon,oprettet`), api(`konti?id=eq.${enc(id)}&select=indstillinger,status,voksen_fra,pause_fra`),
         api('roller?select=rolle'), hentHusstande()]);
       P.rolle = ro.some(r => r.rolle === 'udvikler') ? 'udvikler' : null;
+      if (ko[0]) P.konto = { status: ko[0].status, voksen_fra: ko[0].voksen_fra, pause_fra: ko[0].pause_fra, oprettet: pr[0] && pr[0].oprettet };
       if (pr[0]) {
         P.navn = pr[0].navn; P.ikon = pr[0].ikon; navne[id] = pr[0].navn;
         const k = Konto.aktiv();
@@ -148,9 +149,9 @@ const Profil = (() => {
     const k = Konto.aktiv();
     if (k) await Promise.race([klar, new Promise(r => setTimeout(r, 1500))]);
     const navn = (k && (P.navn || k.navn)) || '', ikon = (k && (P.ikon || k.ikon)) || 'person';
-    let tilbud = [], anm = null, ven = null, svar = [];
+    let tilbud = [], anm = null, ven = null, svar = [], boern = [];
     if (k) await Promise.all([Privatliv.tilbud().then(t => { tilbud = t; }), Anmeld.hent().then(m => { anm = m; }), Deling.hentVenner().then(v => { ven = v; }),
-      TipForslag.svar().then(s => { svar = s; })].map(p => p.catch(e => console.error(e))));
+      TipForslag.svar().then(s => { svar = s; }), erVoksen() ? Boern.hent().then(b => { boern = b; }) : Promise.resolve()].map(p => p.catch(e => console.error(e))));
     const n = tilbud.length + (ven ? ven.til_mig.length : 0);
     const venter = n ? (n === 1 ? 'Noget venter på dit svar' : `${n} ting venter på dit svar`) : Anmeld.antal(anm) || svar.length ? 'Svar og afgørelser' : '';
     const venTekst = !ven ? '' : !ven.maa_venner ? 'Kræver lov fra en forælder' : ven.venner.length ? `${ven.venner.length} ${ven.venner.length === 1 ? 'ven' : 'venner'}` : 'Find venner, og del opskrifter';
@@ -162,7 +163,7 @@ const Profil = (() => {
             <div class="pr-navn"><strong data-tpdata>${esc(navn || 'Ny konto')}</strong><span class="lille" id="pr-mail" data-tpdata>&nbsp;</span></div></div>
           <button type="button" class="knap tilpas" data-tpid="pr-tilpas" data-h="profilTilpas">${ik('blyant')} Tilpas navn og ikon</button>
         </section>
-        <p class="lille">Din mail ses kun af dig.</p>
+        <p class="lille">Din mail ses kun af dig.${erVoksen() ? '' : ' Du er under 15 år, så din forælder kan se dine opskrifter. <a href="#/om/boern">Læs mere</a>.'}</p>
         <a class="knap" data-tpid="pr-skift" href="#/profil/konti">${ik('person')} Skift konto</a>`
       : `<p class="lille">Du er ikke logget ind. Kogebogen kræver en konto.</p>
         <a class="knap hoved" data-tpid="pr-log-ind" href="#/log-ind">${ik('laasop')} Log ind</a>`}
@@ -170,6 +171,7 @@ const Profil = (() => {
         ${venter ? link('#/profil/beskeder', 'gryde', 'Beskeder', venter, 'pr-beskeder') : ''}
         ${k ? link('#/profil/husstande', 'hus', 'Husstande', husnavne || 'Du er ikke med i en husstand endnu', 'pr-husstande') : ''}
         ${k ? link('#/profil/venner', 'person', 'Venner', venTekst, 'pr-venner') : ''}
+        ${boern.length ? link('#/profil/boern', 'hoene', 'Børn', Boern.underTekst(boern), 'pr-boern') : ''}
         ${link('#/profil/konti', 'laas', 'Konti på denne enhed', '', 'pr-konti')}
         ${link('#/profil/indstillinger', 'tandhjul', 'Indstillinger', 'Udseende, lyde og hjælperen', 'pr-indstillinger')}
         ${k ? link('#/profil/privatliv', 'hent', 'Privatliv og data', 'Hent dine data, slet konto', 'pr-privatliv') : ''}
@@ -426,7 +428,10 @@ const Profil = (() => {
     }
   });
 
-  return { start, klar, side, husstande, husstand, forlad, invitation, indAendret, navIkon, erUdvikler, husstandId, husstandFelt, favoritter, saetFavorit, erMin, ikonValg, tilfaeldigtIkon, indlaesNavne, maerkeTekst,
+  // Kontoens status (fase 11): et barn, der venter på en forælder, er på pause eller lige er fyldt 15, kan kun se sin egen statusside
+  const spaerret = () => !!Konto.aktivId() && !!P.konto && P.konto.status !== 'aktiv';
+  const erVoksen = () => !P.konto || !P.konto.voksen_fra;
+  return { start, klar, side, link, konto: () => P.konto, spaerret, erVoksen, husstande, husstand, forlad, invitation, indAendret, navIkon, erUdvikler, husstandId, husstandFelt, favoritter, saetFavorit, erMin, ikonValg, tilfaeldigtIkon, indlaesNavne, maerkeTekst,
     flere, alle, viste, valgt, husNavn, erMedlem, alleHus: () => P.husstande, medlemmer, medlem, arbejdsHus, saetArbejdsHus, opskriftVises, kanRette, kanSlette, tipVises, husVaelger, mig,
     navn: () => P.navn || (Konto.aktiv() || {}).navn || '', navnPaa: id => navne[id] || '' };
 })();

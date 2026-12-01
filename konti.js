@@ -2,9 +2,9 @@
 // Selve login ligger i konto.js. Ét spørgsmål ad gangen (valg 14). Fejl står øverst og ved feltet, og fokus flyttes til feltet (som i vaerksted.js).
 // Indtil databasen låses (fase 7), virker appen også uden login. Kun inviterede kan oprette en konto (tilmeldingsvagten i databasen, valg 8).
 const Konti = (() => {
-  const ALDER = 'tilmeldingAlder'; // tidspunktet for svaret «Nej» til «Er du under 15 år?», så det ikke skal gives igen efter Google. Gælder en time.
+  const ALDER = 'tilmeldingAlder'; // svaret på «Er du under 15 år?» ({ t, barn }), så det ikke skal gives igen efter Google. Gælder en time.
   const IKON = 'person'; // reserve, hvis en konto ingen ikon har
-  const over15 = () => Date.now() - lager.hent(ALDER, 0) < 3600000;
+  const svaret = () => { const s = lager.hent(ALDER, null), t = s && (s.t || s); return t && Date.now() - t < 3600000 ? { barn: !!s.barn } : null; };
   let T = {}; // forløbet: { id, mail }
 
   // ---------- Fejl ----------
@@ -181,12 +181,12 @@ const Konti = (() => {
     if (!k) return location.replace('#/log-ind');
     if (k.navn) return location.replace('#/');
     if (!trin) return alderTrin(k);
-    if (!over15()) return location.replace('#/opret-konto');
+    if (!svaret()) return location.replace('#/opret-konto');
     if (trin === 'adgangskode') return nyAdgangskodeTrin(k);
     navnTrin(k);
   }
 
-  // Spørgsmålet kommer lige efter koden. Et barn under 15 får ikke en konto: den nye konto slettes med det samme (valg 8 og 14)
+  // Spørgsmålet kommer lige efter koden. Et barn under 15 får en låst konto, til en forælder siger ja (fase 11). Er børnekonti ikke åbne, slettes den igen (valg 8 og 14)
   function alderTrin(k) {
     app.innerHTML = `${Ikoner.tilbage(null)}
       <h2>Ny konto</h2>
@@ -204,8 +204,7 @@ const Konti = (() => {
       e.preventDefault(); nulstilFejl();
       const v = ($('#ko-form input[name=alder]:checked') || {}).value;
       if (!v) return visFejl($('#ko-form input[name=alder]'), 'Vælg Ja eller Nej.');
-      if (v === 'ja') return travl(e.submitter || $('#ko-form [type=submit]'), async () => { lager.fjern(ALDER); await fortryd(k); Konto.genstart('#/opret-konto/boern'); });
-      lager.gem(ALDER, Date.now());
+      lager.gem(ALDER, { t: Date.now(), barn: v === 'ja' });
       location.hash = k.maade === 'email' ? '#/opret-konto/adgangskode' : '#/opret-konto/navn';
     });
   }
@@ -250,15 +249,18 @@ const Konti = (() => {
   }
 
   function navnTrin(k) {
+    const barn = (svaret() || {}).barn;
     app.innerHTML = `${Ikoner.tilbage(null)}
       <h2>Navn og ikon</h2>
       ${fejlBoks}
       <form id="ko-form" novalidate>
         <label for="ko-navn" class="lille">Navn</label>
-        <p class="lille" id="ko-navn-hint">Din husstand og dine venner ser navnet og ikonet. Du kan ændre dem senere.</p>
+        <p class="lille" id="ko-navn-hint">${barn ? 'Brug gerne kun dit fornavn. ' : ''}Din husstand og dine venner ser navnet og ikonet. Du kan ændre dem senere.</p>
         <input id="ko-navn" class="felt felt-m" type="text" autocomplete="nickname" autocapitalize="words" maxlength="40" enterkeyhint="done" data-hint="ko-navn-hint" aria-describedby="ko-navn-hint">
         ${Profil.ikonValg(Profil.tilfaeldigtIkon())}
-        <p class="lille">Når du opretter profilen, accepterer du <button type="button" class="link" data-h="omArk" data-v="vilkaar">vilkårene</button>. Læs også <button type="button" class="link" data-h="omArk" data-v="privatliv">privatlivsteksten</button>.</p>
+        ${barn ? `<details class="ko-privat" data-tpid="ko-boern-privat" open><summary>Sådan bruger Kogebogen dine data</summary>${Om.BOERN}</details>
+          <p class="lille">Bagefter skal en forælder sige ja, før du kan bruge Kogebogen.</p>`
+        : '<p class="lille">Når du opretter profilen, accepterer du <button type="button" class="link" data-h="omArk" data-v="vilkaar">vilkårene</button>. Læs også <button type="button" class="link" data-h="omArk" data-v="privatliv">privatlivsteksten</button>.</p>'}
         <button type="submit" class="knap gem" data-tpid="ko-opret-profil">${ik('tjek')} Opret profil</button>
       </form>
       <button type="button" class="knap annuller" id="ko-fortryd" data-tpid="ko-fortryd">Fortryd, og slet den nye konto</button>`;
@@ -272,11 +274,12 @@ const Konti = (() => {
       if (navn.length > 40) return visFejl(felt, 'Navnet må højst have 40 tegn.');
       travl(form.querySelector('[type=submit]'), async () => {
         try {
-          await api('rpc/profil_opret', { method: 'POST', body: { navn, ikon, under_15: false, vilkaar: Om.VERSION } });
+          await api('rpc/profil_opret', { method: 'POST', body: { navn, ikon, under_15: !!barn, vilkaar: barn ? null : Om.VERSION } });
           Konto.gemProfil({ navn, ikon }); lager.fjern(ALDER);
-          lager.gem('besked', `Velkommen, ${navn}. Din konto er klar.`); Konto.genstart('#/');
+          lager.gem('besked', barn ? `Hej ${navn}. Nu skal en forælder sige ja.` : `Velkommen, ${navn}. Din konto er klar.`); Konto.genstart('#/');
         } catch (err) {
           if (/allerede en profil/.test(err.message)) return efterLogin();
+          if (/Børnekonti kommer snart/.test(err.message)) { lager.fjern(ALDER); await fortryd(k); return Konto.genstart('#/opret-konto/boern'); } // børnekonti er ikke åbne endnu
           console.error(err); visFejl(felt, ingenNet(err) ? 'Ingen forbindelse. Tjek nettet, og prøv igen.' : 'Profilen blev ikke oprettet. Prøv igen om lidt.');
         }
       });

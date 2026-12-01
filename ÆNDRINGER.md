@@ -2,6 +2,14 @@
 
 Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
 
+## 2.48.0 · Profiler, fase 11: børn
+- **Tilmelding under 15:** svarer man «Ja» til «Er du under 15 år?», laves en låst konto. Navnetrinnet viser teksten til børn og beder om fornavnet. Er børnekontiene ikke åbnet (flaget `boern`), slettes kontoen igen som før, og «Børnekonti kommer snart» vises.
+- **Barnets statusside (`#/konto`):** «Nu skal en forælder sige ja» med «Lav et link til din forælder» (link og QR, én gang i 14 dage) og datoen for sletning, «Din konto er på pause» med datoen, og «Du er 15 nu» med vilkår, privatlivstekst og «Jeg accepterer». Kun Om og kontiene kan ses ved siden af.
+- **Samtykkelinket (`#/samtykke/<token>`):** før login står barnets navn. Den voksne ser teksten «Det siger du ja til», sætter hak ved forældremyndighed, vælger fødselsmåned og -år (kun 15-årsdatoen gemmes) og kan lægge barnet i en af sine husstande med det samme.
+- **Profil › Børn:** de fire tilladelser (alle fra), nye husstande med «Ja tak» og «Nej tak», barnets opskrifter (også private), forældre og «Gør til forælder», «Træk dit ja tilbage», «Giv lov igen» og «Slet [navn]s konto». Voksne i barnets husstande, der ikke er forældre, ser kun tilladelserne.
+- **Om › Til børn og unge:** teksten fra lovgivning §12.3. Privatlivsteksten nævner sletning efter 30 dage uden ja og mailen før sletning efter pause (kun børn berørt, `Om.VERSION` uændret).
+- **Database** (`supabase/profiler/11-boern.sql`, migration `profiler_11_boern`): `barn_godkend` med husstand, `barn_husstand_afvis`, `mine_boern`, `femten_accepter`, `adgang.boern_daglig` (15-årsdagen, pause over 30 dage, låst over 30 dage) i det daglige job, `konti.pause_advaret`, mails 7 dage før i `rydning`. Samtykkelinket kan kun laves af et låst barn (i en pause giver en forælder lov igen). Testmatrix `11-testmatrix.sql`: 73 ok.
+
 ## 2.47.3 · Fase 10: rettelser efter gennemgangen af navigation og brugbarhed
 - **Beskeder på forsiden:** et kort, når en venneanmodning eller et tilbud venter på dit svar (sidekort S6). Intet tal på fanen.
 - **«Hvem kan se den?»:** «Send til en person» og «Giv opskriften videre» gemmer først dine valg, så intet går tabt. Linjen om delingen og knappen «Skift» står på én række.

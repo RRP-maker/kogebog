@@ -32,7 +32,7 @@ const Om = (() => {
       <li>Hvornår du sidst brugte appen: så konti, ingen bruger, kan slettes. Hvilke måneder du har brugt appen, tælles til rapporten om aktive brugere. Kun antallet gemmes, når måneden er slut.</li>
       <li>Anmeldelser og klager: dit navn, din mail og det, du skriver, for at behandle dem og svare dig.</li>
       <li>Forslag til appens tips: Rasmus' svar til dig. Svaret slettes efter 90 dage.</li>
-      <li>Under 15 år: datoen for din 15-årsdag og hvem der gav samtykket. Datoen slettes på dagen.</li>
+      <li>Under 15 år: datoen for din 15-årsdag og hvem der gav samtykket og hvornår. Datoen slettes på dagen.</li>
     </ul>
     <h3>Grundlag</h3>
     <p class="tekst">Fra 15 år: aftalen om at bruge appen (GDPR art. 6, stk. 1, litra b). Under 15 år: samtykke fra en forælder (art. 6, stk. 1, litra a, og art. 8). Anmeldelser, klager og rapporten: pligterne i forordningen om digitale tjenester (art. 6, stk. 1, litra c).</p>
@@ -55,7 +55,7 @@ const Om = (() => {
     </ul>
     <p class="tekst">Nogle af dem har support eller underleverandører i USA. Overførslen sker efter EU-US Data Privacy Framework og EU's standardkontrakter.</p>
     <h3>Hvor længe?</h3>
-    <p class="tekst">Så længe du har din konto. En konto uden login i 24 måneder slettes. Du får en mail 30 dage før. En børnekonto på pause slettes efter 30 dage. Navne, mails og tekst i anmeldelser og klager slettes 6 måneder efter afgørelsen. Tallene til rapporten gemmes uden navne. Sikkerhedskopier slettes efter 30 dage, så noget, du har slettet, kan findes i en kopi i op til 30 dage.</p>
+    <p class="tekst">Så længe du har din konto. En konto uden login i 24 måneder slettes. Du får en mail 30 dage før. En børnekonto på pause slettes efter 30 dage, og barnet og forældrene får en mail 7 dage før. En børnekonto, som ingen forælder har sagt ja til inden 30 dage, slettes. Navne, mails og tekst i anmeldelser og klager slettes 6 måneder efter afgørelsen. Tallene til rapporten gemmes uden navne. Sikkerhedskopier slettes efter 30 dage, så noget, du har slettet, kan findes i en kopi i op til 30 dage.</p>
     <h3>Dine rettigheder</h3>
     <p class="tekst">Du kan se, rette, hente og slette dine data i appen. Du kan gøre indsigelse og klage over behandlingen ved at skrive til ${mailLink}. Du kan også klage til ${ud('https://www.datatilsynet.dk', 'Datatilsynet')}.</p>
     <h3>Cookies</h3>
@@ -84,6 +84,46 @@ const Om = (() => {
     <p class="tekst">Del kun dine egne opskrifter og billeder. Skriv ikke om andre uden at spørge. Ser du noget, der er ubehageligt, så tryk «Anmeld», eller fortæl det til en voksen. Rasmus læser det selv.</p>
     <p class="lille">Version ${versionDato}.</p>`;
 
+  // Til børn og unge (lovgivning §12.3, GDPR art. 12(1)): vises ved tilmeldingen under 15 og under Om
+  const BOERN = `
+    <h3>Det her gemmer Kogebogen om dig</h3>
+    <ul class="sl-liste">
+      <li>Din mail, dit navn og dit ikon. Din mail ser ingen andre.</li>
+      <li>Dine opskrifter, billeder, tips og det, du skriver.</li>
+      <li>Hvornår du fylder 15. Så ved appen, hvornår du selv bestemmer. Din forælder skriver det.</li>
+      <li>Hvem der sagde ja for dig, og hvornår.</li>
+    </ul>
+    <h3>Hvem kan se det?</h3>
+    <ul class="sl-liste">
+      <li>Din husstand ser det, du deler med husstanden.</li>
+      <li>Din forælder kan se alle dine opskrifter, også de private, indtil du fylder 15.</li>
+      <li>Rasmus, som laver appen, kigger kun i dine private opskrifter, hvis du beder om hjælp, eller hvis noget er gået i stykker.</li>
+    </ul>
+    <h3>Det bestemmer du og din forælder</h3>
+    <ul class="sl-liste">
+      <li>Du kan ikke dele uden for husstanden, få venner eller få opskrifter fra andre, før en voksen siger ja.</li>
+      <li>Vil du med i en ny husstand, skal din forælder sige ja.</li>
+      <li>Siger ingen forælder ja inden 30 dage, bliver din nye konto slettet igen.</li>
+      <li>Din forælder kan sætte din konto på pause. Så bliver den slettet efter 30 dage. Du får en mail 7 dage før.</li>
+    </ul>
+    <h3>Når du fylder 15</h3>
+    <p class="tekst">Så bestemmer du selv. Din forælder kan ikke se dine private opskrifter mere, og du siger selv ja til vilkårene.</p>
+    <h3>Er du i tvivl?</h3>
+    <p class="tekst">Spørg din forælder, eller skriv til Rasmus: ${mailLink}.</p>`;
+  // Det, forælderen siger ja til (valg 16). Skiftes teksten, så skift SAMTYKKE_VERSION: den gemmes med hvert samtykke (art. 7(1)).
+  const SAMTYKKE_VERSION = '2026-12-01';
+  const genitiv = n => /[sxz]$/i.test(n) ? n + "'" : n + 's';
+  const SAMTYKKE = navn => { const n = esc(navn), g = esc(genitiv(navn)); return `
+    <ul class="sl-liste" data-tpdata>
+      <li>${n} får sin egen konto. Kogebogen gemmer ${g} mail, navn og ikon og det, ${n} laver.</li>
+      <li>Du kan se alle ${g} opskrifter, også de private, indtil ${n} fylder 15.</li>
+      <li>${n} kan ikke dele uden for husstanden, have venner, få opskrifter fra andre eller findes ved søgning, før en voksen giver lov. Det gør du og de andre voksne i ${g} husstande under Profil › Børn.</li>
+      <li>Vil ${n} med i en ny husstand, skal en forælder sige ja.</li>
+      <li>Du kan trække dit ja tilbage når som helst. Så sættes kontoen på pause og slettes efter 30 dage.</li>
+      <li>Når ${n} fylder 15, bestemmer ${n} selv, og du kan ikke se de private opskrifter mere.</li>
+    </ul>
+    <p class="lille">Læs også <button type="button" class="link" data-h="omArk" data-v="privatliv">privatlivsteksten</button> og <button type="button" class="link" data-h="omArk" data-v="vilkaar">vilkårene</button>.</p>`; };
+
   const KONTAKT = `
     <p class="tekst">Skriv til ${mailLink}. Et menneske svarer, normalt inden for 7 dage.</p>
     <p class="tekst">Myndigheder og brugere bruger samme adresse. Sprog: dansk og engelsk.</p>
@@ -100,6 +140,7 @@ const Om = (() => {
     privatliv: { titel: 'Privatlivstekst', html: () => PRIVATLIV },
     gennemsigtighed: { titel: 'Gennemsigtighed' },
     kontakt: { titel: 'Kontakt', html: () => KONTAKT },
+    boern: { titel: 'Til børn og unge', html: () => BOERN },
     kilder: { titel: 'Kilder', html: () => KILDER }
   };
   const link = (href, ikon, tekst, under, tpid) => `<a class="knap pr-link" data-tpid="${tpid}" href="${href}"><span class="pr-link-i">${ik(ikon)}</span><span class="pr-link-t">${esc(tekst)}${under ? `<small>${esc(under)}</small>` : ''}</span></a>`;
@@ -114,6 +155,7 @@ const Om = (() => {
         <div class="pr-liste">
           ${link('#/om/vilkaar', 'kokkehue', 'Vilkår', 'Reglerne for appen', 'om-vilkaar')}
           ${link('#/om/privatliv', 'laas', 'Privatlivstekst', 'Dine data', 'om-privatliv')}
+          ${link('#/om/boern', 'hoene', 'Til børn og unge', 'Under 15 år', 'om-boern')}
           ${link('#/om/gennemsigtighed', 'kurv', 'Gennemsigtighed', 'Anmeldelser i tal', 'om-gennemsigtighed')}
           ${link('#/om/kontakt', 'hjaelp', 'Kontakt', 'Skriv til Rasmus', 'om-kontakt')}
           ${link('#/om/kilder', 'gulerod', 'Kilder', 'Ingrediensnavne', 'om-kilder')}
@@ -296,7 +338,7 @@ const Om = (() => {
   // ---------- Nye vilkår: voksne accepterer, når VERSION skifter ----------
   let tjekket = false;
   async function tjekVilkaar() {
-    if (tjekket || !Konto.aktivId() || /^#\/(om|log-ind|opret-konto|invitation|profil\/privatliv)/.test(location.hash)) return;
+    if (tjekket || !Konto.aktivId() || Profil.spaerret() || /^#\/(om|log-ind|opret-konto|invitation|profil\/privatliv)/.test(location.hash)) return;
     tjekket = true;
     let k;
     try { [k] = await api(`konti?id=eq.${enc(Konto.aktivId())}&select=vilkaar_version,voksen_fra`); } catch (e) { console.error(e); return; }
@@ -319,5 +361,5 @@ const Om = (() => {
 
   Object.assign(H, { omArk(el) { visArk(el.dataset.v); } });
 
-  return { VERSION, MAIL, ODS, DIGST, KORT, side, visArk, tjekVilkaar };
+  return { VERSION, MAIL, ODS, DIGST, KORT, BOERN, SAMTYKKE, SAMTYKKE_VERSION, genitiv, side, visArk, tjekVilkaar };
 })();

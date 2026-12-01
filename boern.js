@@ -1,0 +1,287 @@
+// Børn (profiler og husstande, fase 11): statussiderne for et barn (venter på en forælder, pause, 15 år), samtykkelinket
+// (#/samtykke/<token>), siden for forældre (#/profil/boern og #/profil/boern/<id>) og de fire tilladelser (valg 16-18 og 33).
+// Hvem der må hvad, afgøres i databasen (supabase/profiler/11-boern.sql). Databasens egne fejlbeskeder vises med Deling.svarTekst.
+const Boern = (() => {
+  const dato = d => new Date(String(d).length === 10 ? d + 'T12:00:00' : d).toLocaleDateString('da-DK', { day: 'numeric', month: 'long', year: 'numeric' });
+  const om30 = d => new Date(new Date(d).getTime() + 30 * 864e5);
+  const gen = Om.genitiv;
+  const MAANEDER = ['januar', 'februar', 'marts', 'april', 'maj', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'december'];
+  const TILLADELSER = [
+    ['dele_ude', 'Dele uden for husstanden', 'Dele opskrifter med venner og bestemte personer og foreslå tips til alle.'],
+    ['venner', 'Have venner', 'Sende og sige ja til venneanmodninger.'],
+    ['modtage_ude', 'Få opskrifter fra andre', 'Få opskrifter fra venner og andre uden for husstanden.'],
+    ['findes', 'Kunne findes ved søgning', 'Andre kan finde navnet ved at søge. Det skal også slås til under Venner.']];
+  const fejlTekst = (e, std) => Deling.svarTekst(e, std);
+  // Efter «Slet konto»: filerne i lageret ryddes, og kontoen logges ud på enheden (som i privatliv.js)
+  async function efterSletning(m, besked) {
+    fetch(`${SUPABASE_URL}/functions/v1/rydning`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', keepalive: true }).catch(() => {});
+    if (m) { await Konto.logUd(m, false); lager.gem('besked', besked); Konto.genstart('#/log-ind'); }
+  }
+
+  // ---------- Barnets egne sider, når kontoen ikke er aktiv ----------
+  const fod = () => { const k = Konto.aktiv(); return `<div class="rakke">
+      ${k ? `<button type="button" class="knap" data-h="kontoUd" data-v="${esc(k.id)}" data-tpid="bn-log-ud">Log ud</button>` : ''}
+      <a class="knap" data-tpid="bn-om" href="#/om/boern">${ik('hjaelp')} Til børn og unge</a></div>`; };
+  const tjekIgen = `<button type="button" class="knap" data-tpid="bn-tjek" data-h="boernTjek">${ik('genindlaes')} Tjek igen</button>`;
+  function spaerret() {
+    const k = Profil.konto() || {};
+    if (k.status === 'laast') return venter(k);
+    if (k.status === 'pause') {
+      app.innerHTML = `<h2>Din konto er på pause</h2>
+        <p class="tekst">Din forælder har trukket sit ja tilbage. Derfor kan du ikke bruge Kogebogen lige nu.</p>
+        <p class="tekst">Kontoen bliver slettet den <span data-tpdata>${dato(om30(k.pause_fra))}</span>. Vil du beholde den, så bed din forælder om at give lov igen. Det gør din forælder i appen under Profil › Børn.</p>
+        <p class="lille">Du får en mail 7 dage før.</p>
+        ${tjekIgen}${fod()}`;
+      return;
+    }
+    if (k.status === 'accept') return femten();
+    app.innerHTML = `<h2>Kontoen bliver slettet</h2><p class="tekst">Du kan ikke bruge kontoen mere.</p>${fod()}`;
+  }
+
+  function venter(k) {
+    app.innerHTML = `<h2>Nu skal en forælder sige ja</h2>
+      <p class="tekst">Du er under 15 år. Derfor skal en forælder sige ja, før du kan bruge Kogebogen.</p>
+      <ol class="sl-liste">
+        <li>Tryk «Lav et link til din forælder».</li>
+        <li>Send linket til din forælder, eller lad din forælder skanne QR-koden.</li>
+        <li>Din forælder logger ind og siger ja. Så kan du gå i gang.</li>
+      </ol>
+      <button type="button" class="knap hoved" data-tpid="bn-lav-link" data-h="boernLink">${ik('plus')} Lav et link til din forælder</button>
+      ${tjekIgen}
+      <p class="lille">Siger ingen ja inden den <span data-tpdata>${dato(om30(k.oprettet || Date.now()))}</span>, bliver kontoen slettet igen.</p>
+      <details class="ko-privat" data-tpid="bn-privat"><summary>Sådan bruger Kogebogen dine data</summary>${Om.BOERN}</details>
+      ${fod()}
+      <button type="button" class="knap annuller" data-tpid="bn-slet" data-h="boernSletMig">Slet kontoen</button>`;
+  }
+
+  function femten() {
+    app.innerHTML = `<h2>Du er 15 nu</h2>
+      <p class="tekst">Nu bestemmer du selv over din konto. Din forælder kan ikke se dine private opskrifter mere, og du må selv dele og få venner. «Kan findes ved søgning» er stadig slået fra, til du selv slår det til.</p>
+      <p class="tekst">Fra nu af gælder de samme vilkår som for voksne. Læs dem, og tryk «Jeg accepterer» for at bruge Kogebogen videre.</p>
+      <div class="rakke"><button type="button" class="knap" data-tpid="vk-vilkaar" data-h="omArk" data-v="vilkaar">Læs vilkårene</button>
+        <button type="button" class="knap" data-tpid="vk-privatliv" data-h="omArk" data-v="privatliv">Læs privatlivsteksten</button></div>
+      <button type="button" class="knap hoved" data-tpid="vk-accepter" data-h="boernAccepter">${ik('tjek')} Jeg accepterer</button>
+      <p class="lille">Vil du ikke? Så kan du slette kontoen. Alt, du har lavet, bliver slettet.</p>
+      <div class="rakke"><button type="button" class="knap annuller" data-tpid="bn-slet" data-h="boernSletMig">Slet kontoen</button>
+        ${Konto.aktiv() ? `<button type="button" class="knap" data-h="kontoUd" data-v="${esc(Konto.aktivId())}" data-tpid="bn-log-ud">Log ud</button>` : ''}</div>`;
+  }
+
+  // ---------- Samtykkelinket (#/samtykke/<token>) ----------
+  async function samtykke(token) {
+    const titel = 'Sig ja til et barns konto';
+    if (!Konto.aktiv()) {
+      lager.gem('ventendeLink', `#/samtykke/${token}`);
+      const kv = await api('rpc/link_kort', { method: 'POST', body: { token } }).catch(() => null);
+      const navn = kv && kv.slags === 'samtykke' && kv.fra ? `<span data-tpdata>${esc(kv.fra)}</span>` : 'Et barn';
+      app.innerHTML = `${Ikoner.tilbage('#/')}<h2>${titel}</h2>
+        <p class="tekst">${navn} er under 15 år, vil bruge Kogebogen og beder dig om lov. Kun en forælder med forældremyndighed kan sige ja.</p>
+        <p class="tekst">Log ind, eller opret en konto som voksen. Så kommer du tilbage hertil.</p>
+        <a class="knap hoved" data-tpid="sk-log-ind" href="#/log-ind">${ik('laasop')} Log ind eller opret konto</a>`;
+      return;
+    }
+    henter();
+    await Profil.klar;
+    const id = visning;
+    let v;
+    try { v = await api('rpc/link_vis', { method: 'POST', body: { token } }); }
+    catch (e) { console.error(e); if (id === visning) app.innerHTML = `${Ikoner.tilbage('#/profil')}<h2>${titel}</h2><p class="tekst">${ingenNet(e) ? 'Ingen forbindelse. Tjek nettet, og prøv igen.' : 'Linket virker ikke mere. Det kan være for gammelt eller allerede brugt. Bed barnet om et nyt.'}</p>`; return; }
+    if (id !== visning) return;
+    if (v.slags !== 'samtykke' || !v.fra) { app.innerHTML = `${Ikoner.tilbage('#/profil')}<h2>${titel}</h2><p class="tekst">Linket er til noget andet. Bed om et nyt.</p>`; return; }
+    if (!Profil.erVoksen()) { app.innerHTML = `${Ikoner.tilbage('#/profil')}<h2>${titel}</h2><p class="tekst">Kun en voksen kan sige ja. Giv linket til din forælder.</p>`; return; }
+    const navn = v.fra.navn, n = esc(navn);
+    const mine = Profil.alleHus().filter(h => h.medlemmer.some(m => m.id === Profil.mig() && m.voksen));
+    const aar = new Date().getFullYear();
+    app.innerHTML = `${Ikoner.tilbage('#/profil')}
+      <h2>${titel}</h2>
+      <div class="ko-top" data-tpid="sk-barn"><span class="ko-ikon" aria-hidden="true">${ik(v.fra.ikon || 'person')}</span><strong data-tpdata>${n}</strong></div>
+      <p class="tekst"><span data-tpdata>${n}</span> er under 15 år og vil bruge Kogebogen. Efter loven skal en forælder sige ja.</p>
+      <h3>Det siger du ja til</h3>
+      ${Om.SAMTYKKE(navn)}
+      <form id="sk-form" novalidate>
+        <p class="fejlboks" id="sk-fejl" role="alert" tabindex="-1" hidden></p>
+        <label class="skift" data-tpid="sk-myndighed"><input type="checkbox" id="sk-myndighed"> <span>Jeg har forældremyndigheden over <span data-tpdata>${n}</span></span></label>
+        <fieldset class="kilde-valg" data-tpid="sk-foedt"><legend>Hvornår er <span data-tpdata>${n}</span> født?</legend>
+          <p class="lille" id="sk-foedt-hint">Kogebogen gemmer kun datoen for 15-årsdagen. Så ved appen, hvornår <span data-tpdata>${n}</span> selv bestemmer.</p>
+          <label for="sk-maaned">Måned</label>
+          <select id="sk-maaned" data-tpid="sk-maaned" autocomplete="off" data-hint="sk-foedt-hint" aria-describedby="sk-foedt-hint"><option value="">Vælg</option>${MAANEDER.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('')}</select>
+          <label for="sk-aar">År</label>
+          <select id="sk-aar" data-tpid="sk-aar" autocomplete="off" data-hint="sk-foedt-hint" aria-describedby="sk-foedt-hint"><option value="">Vælg</option>${Array.from({ length: 16 }, (_, i) => aar - i).map(a => `<option value="${a}">${a}</option>`).join('')}</select></fieldset>
+        ${mine.length ? `<fieldset class="kilde-valg" data-tpid="sk-husstand" id="sk-husstand"><legend>Skal <span data-tpdata>${n}</span> med i en husstand?</legend>
+          ${mine.map(h => `<label class="skift"><input type="radio" name="sk-hus" value="${esc(h.id)}"> <span>Ja, i <span data-tpdata>${esc(h.navn)}</span></span></label>`).join('')}
+          <label class="skift"><input type="radio" name="sk-hus" value=""> <span>Ikke nu</span></label>
+          <p class="lille">I en husstand deler I varer, madplan og indkøb. Du kan også invitere <span data-tpdata>${n}</span> senere.</p></fieldset>` : ''}
+        <div class="rakke"><a class="knap annuller" data-tpid="sk-annuller" href="#/profil">Annuller</a>
+          <button type="submit" class="knap hoved" data-tpid="sk-ja">${ik('tjek')} Sig ja</button></div>
+      </form>`;
+    const form = $('#sk-form'), boks = $('#sk-fejl'), knap = $('[type=submit]', form);
+    const fejl = (felt, t) => {
+      form.querySelectorAll('[aria-invalid]').forEach(f => { f.removeAttribute('aria-invalid'); f.setAttribute('aria-describedby', f.dataset.hint || ''); });
+      boks.textContent = t; boks.hidden = false;
+      if (felt) { felt.setAttribute('aria-invalid', 'true'); felt.setAttribute('aria-describedby', ['sk-fejl', felt.dataset.hint].filter(Boolean).join(' ')); felt.focus(); } else boks.focus();
+    };
+    form.addEventListener('submit', async e => {
+      e.preventDefault(); boks.hidden = true;
+      const myn = $('#sk-myndighed'), md = $('#sk-maaned'), ar = $('#sk-aar'), hv = form.querySelector('input[name=sk-hus]:checked');
+      if (!myn.checked) return fejl(myn, `Sæt hak, hvis du har forældremyndigheden. Har du ikke det, så giv linket til en, der har.`);
+      if (!md.value) return fejl(md, 'Vælg måneden.');
+      if (!ar.value) return fejl(ar, 'Vælg året.');
+      if (mine.length && !hv) return fejl(form.querySelector('input[name=sk-hus]'), 'Vælg en husstand eller «Ikke nu».');
+      knap.disabled = true;
+      try {
+        const barn = await api('rpc/barn_godkend', { method: 'POST', body: { token, foraeldremyndighed: true, maaned: Number(md.value), aar: Number(ar.value),
+          tekstversion: Om.SAMTYKKE_VERSION, husstand: hv && hv.value ? hv.value : null } });
+        lager.gem('besked', `${navn} kan nu bruge Kogebogen.`);
+        Konto.genstart('#/profil/boern/' + enc(barn)); // husstandene hentes forfra
+      } catch (err) { console.error(err); knap.disabled = false; fejl(null, fejlTekst(err, 'Dit ja blev ikke gemt. Prøv igen om lidt.')); }
+    });
+  }
+
+  // ---------- Siden for forældre og voksne i barnets husstande ----------
+  let B = [];
+  const hent = async () => (B = await api('rpc/mine_boern', { method: 'POST', body: {} }) || []);
+  const venterAntal = b => (b.venter || []).length;
+  function underTekst(liste) {
+    const n = liste.reduce((s, b) => s + venterAntal(b), 0);
+    return n ? (n === 1 ? 'Et barn venter på dit ja' : `${n} ting venter på dit ja`) : liste.map(b => b.navn).join(', ');
+  }
+  function statusTekst(b) {
+    if (!b.foraelder) return 'Du kan give lov';
+    if (b.status === 'pause') return `På pause. Slettes den ${dato(b.slettes)}`;
+    if (venterAntal(b)) return 'Venter på dit ja';
+    return 'Du er forælder';
+  }
+  async function liste() {
+    henter();
+    const id = visning;
+    try { await hent(); } catch (e) { console.error(e); if (id === visning) app.innerHTML = `${Ikoner.tilbage('#/profil')}<h2>Børn</h2><p class="tekst">${fejlTekst(e, 'Børnene kunne ikke hentes. Prøv igen om lidt.')}</p>`; return; }
+    if (id !== visning) return;
+    app.innerHTML = `${Ikoner.tilbage('#/profil')}
+      <h2>Børn</h2>
+      <p class="lille">Børn under 15 år, du er forælder til, eller som er med i en af dine husstande.</p>
+      ${B.length ? `<div class="pr-liste">${B.map(b => Profil.link('#/profil/boern/' + enc(b.id), b.ikon || 'person', b.navn, statusTekst(b), 'pr-barn')).join('')}</div>`
+        : '<p class="tomt">Her er ingen børn. Har et barn sendt dig et link, så åbn det her på enheden.</p>'}
+      <p class="lille">Vil et barn have en konto, opretter barnet den selv og sender dig et link. Så siger du ja her i appen.</p>`;
+  }
+
+  async function barn(bid) {
+    henter();
+    const id = visning;
+    try { await hent(); } catch (e) { console.error(e); if (id === visning) app.innerHTML = `${Ikoner.tilbage('#/profil/boern')}<h2>Børn</h2><p class="tekst">${fejlTekst(e, 'Siden kunne ikke hentes. Prøv igen om lidt.')}</p>`; return; }
+    if (id !== visning) return;
+    const b = B.find(x => x.id === bid);
+    if (!b) { app.innerHTML = `${Ikoner.tilbage('#/profil/boern')}<p class="tomt">Barnet findes ikke her. Det kan være fyldt 15 eller slettet.</p>`; return; }
+    const n = esc(b.navn), g = esc(gen(b.navn)), t = b.tilladelser || {};
+    const pause = b.status === 'pause';
+    app.innerHTML = `${Ikoner.tilbage('#/profil/boern')}
+      <div class="ko-top" data-tpid="bn-top"><span class="ko-ikon" aria-hidden="true">${ik(b.ikon || 'person')}</span><h2 data-tpdata>${n}</h2></div>
+      ${b.foraelder ? (pause ? `<p class="fejlboks" data-tpid="bn-pause">Kontoen er på pause og bliver slettet den ${dato(b.slettes)}.</p>`
+        : b.femten ? `<p class="lille" data-tpdata>Bestemmer selv fra den ${dato(b.femten)}.</p>` : '') : ''}
+      ${b.foraelder && venterAntal(b) ? `<h3>Venter på dit ja</h3>
+        <ul class="ko-liste">${b.venter.map(h => `<li class="kort" data-tpid="bn-venter" data-tpinst="${esc(h.id)}">
+          <p class="tekst"><span data-tpdata>${n}</span> vil med i husstanden <span data-tpdata>${esc(h.navn)}</span>.</p>
+          <p class="lille" data-tpdata>${h.voksne.length ? 'Voksne i husstanden: ' + esc(h.voksne.join(', ')) + '.' : 'Der er ingen voksne i husstanden.'}</p>
+          <div class="rakke"><button type="button" class="knap annuller" data-tpid="bn-hus-nej" data-h="boernHus" data-v="${esc(b.id)}:${esc(h.id)}:nej">Nej tak</button>
+            <button type="button" class="knap hoved" data-tpid="bn-hus-ja" data-h="boernHus" data-v="${esc(b.id)}:${esc(h.id)}:ja">${ik('tjek')} Ja tak</button></div></li>`).join('')}</ul>` : ''}
+      <h3>Det må <span data-tpdata>${n}</span></h3>
+      <fieldset class="kilde-valg" data-tpid="bn-lov"><legend class="lille">Alt er slået fra, til en voksen slår det til. Det gælder med det samme.</legend>
+        ${TILLADELSER.map(([k, navn, hint]) => `<label class="skift"><input type="checkbox" data-lov="${k}" aria-describedby="bn-h-${k}"${t[k] ? ' checked' : ''}${pause ? ' disabled' : ''}> <span>${navn}</span></label>
+          <p class="lille" id="bn-h-${k}">${hint}</p>`).join('')}</fieldset>
+      ${!b.foraelder ? `<p class="lille">Du er voksen i en af <span data-tpdata>${g}</span> husstande, så du kan give lov. Kun en forælder kan se de private opskrifter og trække samtykket tilbage.</p>` : `
+      <h3><span data-tpdata>${g}</span> opskrifter</h3>
+      ${b.opskrifter.length ? `<div class="pr-liste">${b.opskrifter.map(o => Profil.link('#/opskrifter/' + enc(o.id), o.privat ? 'laas' : 'gryde', o.titel || 'Uden titel', o.privat ? 'Privat' : '', 'bn-opskrift')).join('')}</div>`
+        : `<p class="tomt"><span data-tpdata>${n}</span> har ingen opskrifter endnu.</p>`}
+      <p class="lille">Du kan se dem, også de private, indtil <span data-tpdata>${n}</span> fylder 15. Det står i teksten til børn.</p>
+      <h3>Forældre</h3>
+      <ul class="ko-liste">${b.foraeldre.map(p => `<li class="ko-top" data-tpid="bn-foraelder" data-tpinst="${esc(p.id)}"><span class="ko-ikon" aria-hidden="true">${ik(p.ikon || 'person')}</span><span class="pr-medlem-t"><strong data-tpdata>${esc(p.navn)}</strong>${p.id === Profil.mig() ? ' <span class="lille">dig</span>' : ''}</span></li>`).join('')}</ul>
+      ${b.kan_blive_foraelder.length ? `<p class="lille">Andre voksne i <span data-tpdata>${g}</span> husstande kan give lov. Gør du dem til forælder, kan de også se de private opskrifter, sige ja til nye husstande og trække samtykket tilbage.</p>
+        <ul class="ko-liste">${b.kan_blive_foraelder.map(p => `<li class="ko-top" data-tpid="bn-voksen" data-tpinst="${esc(p.id)}"><span class="ko-ikon" aria-hidden="true">${ik(p.ikon || 'person')}</span><span class="pr-medlem-t"><strong data-tpdata>${esc(p.navn)}</strong></span>
+          <button type="button" class="knap mini" data-tpid="bn-goer-foraelder" data-h="boernForaelder" data-v="${esc(b.id)}:${esc(p.id)}" aria-label="Gør ${esc(p.navn)} til forælder">Gør til forælder</button></li>`).join('')}</ul>` : ''}
+      <h3>Samtykke</h3>
+      ${pause ? `<p class="tekst">Giver du lov igen, kan <span data-tpdata>${n}</span> bruge Kogebogen igen med det samme.</p>
+          <button type="button" class="knap hoved" data-tpid="bn-igen" data-h="boernIgen" data-v="${esc(b.id)}">${ik('tjek')} Giv lov igen</button>`
+        : `<p class="tekst">Du kan trække dit ja tilbage når som helst. Så sættes kontoen på pause og bliver slettet efter 30 dage, medmindre en forælder giver lov igen.</p>
+          <button type="button" class="knap annuller" data-tpid="bn-traek" data-h="boernTraek" data-v="${esc(b.id)}">Træk dit ja tilbage</button>`}
+      <h3>Slet kontoen</h3>
+      <p class="lille">Alt, <span data-tpdata>${n}</span> har lavet, bliver slettet med det samme.</p>
+      <button type="button" class="knap slet" data-tpid="bn-slet-barn" data-h="boernSlet" data-v="${esc(b.id)}">${ik('slet')} Slet <span data-tpdata>${g}</span> konto</button>`}`;
+    app.querySelectorAll('input[data-lov]').forEach(f => f.addEventListener('change', async () => {
+      f.disabled = true;
+      try { await api('rpc/barn_tilladelse', { method: 'POST', body: { barn: b.id, hvad: f.dataset.lov, til: f.checked } }); toast(f.checked ? 'Slået til' : 'Slået fra'); }
+      catch (e) { console.error(e); f.checked = !f.checked; fejlbesked(fejlTekst(e, 'Det blev ikke gemt. Prøv igen om lidt.')); }
+      finally { f.disabled = false; }
+    }));
+  }
+
+  const find = id => B.find(x => x.id === id) || { navn: 'barnet' };
+  Object.assign(H, {
+    boernTjek() { Konto.genstart('#/'); },
+    async boernLink(el) {
+      el.disabled = true;
+      let t;
+      try { t = await api('rpc/link_opret', { method: 'POST', body: { art: 'samtykke' } }); }
+      catch (e) { console.error(e); el.disabled = false; return fejlbesked(fejlTekst(e, 'Linket blev ikke lavet. Prøv igen om lidt.')); }
+      el.disabled = false;
+      Deling.linkArk({ titel: 'Link til din forælder', url: location.origin + location.pathname + '#/samtykke/' + enc(t), qrNavn: 'QR-kode med linket til din forælder',
+        delTekst: 'Vil du sige ja til, at jeg bruger Kogebogen?',
+        tekst: '<p class="lille">Send linket til din forælder, eller lad din forælder skanne QR-koden. Din forælder skal logge ind som voksen og sige ja. Linket virker én gang i 14 dage.</p>' });
+    },
+    async boernAccepter(el) {
+      el.disabled = true;
+      try { await api('rpc/femten_accepter', { method: 'POST', body: { version: Om.VERSION } }); lager.gem('besked', 'Tak. Nu bestemmer du selv.'); Konto.genstart('#/'); }
+      catch (e) { console.error(e); el.disabled = false; fejlbesked(fejlTekst(e, 'Dit svar blev ikke gemt. Prøv igen om lidt.')); }
+    },
+    async boernSletMig(el) {
+      if (!(await bekraeft('Vil du slette din konto? Alt, du har lavet, bliver slettet. Det kan ikke fortrydes.', 'Slet'))) return;
+      el.disabled = true;
+      try { await api('rpc/konto_slet', { method: 'POST', body: {} }); }
+      catch (e) { console.error(e); el.disabled = false; return fejlbesked(fejlTekst(e, 'Kontoen er ikke slettet. Prøv igen om lidt.')); }
+      await efterSletning(Konto.aktivId(), 'Din konto er slettet.');
+    },
+    async boernHus(el) {
+      const [bid, hid, svar] = el.dataset.v.split(':');
+      el.disabled = true;
+      try {
+        await api(`rpc/barn_husstand_${svar === 'ja' ? 'godkend' : 'afvis'}`, { method: 'POST', body: { barn: bid, husstand: hid } });
+        toast(svar === 'ja' ? `${find(bid).navn} er med i husstanden` : 'Du har sagt nej'); barn(bid);
+      } catch (e) { console.error(e); el.disabled = false; fejlbesked(fejlTekst(e, 'Dit svar blev ikke gemt. Prøv igen om lidt.')); }
+    },
+    async boernForaelder(el) {
+      const [bid, pid] = el.dataset.v.split(':'), b = find(bid), p = (b.kan_blive_foraelder || []).find(x => x.id === pid) || { navn: 'den voksne' };
+      if (!(await bekraeft(`Vil du gøre ${p.navn} til forælder? ${p.navn} kan så se ${gen(b.navn)} private opskrifter, sige ja til nye husstande og trække samtykket tilbage.`, 'Gør til forælder'))) return;
+      el.disabled = true;
+      try { await api('rpc/foraelder_tilfoej', { method: 'POST', body: { barn: bid, voksen: pid } }); toast(`${p.navn} er nu forælder`); barn(bid); }
+      catch (e) { console.error(e); el.disabled = false; fejlbesked(fejlTekst(e, 'Det blev ikke gemt. Prøv igen om lidt.')); }
+    },
+    async boernTraek(el) {
+      const b = find(el.dataset.v);
+      const slettes = dato(om30(Date.now()));
+      if (!(await bekraeft(`Vil du trække dit ja tilbage? ${b.navn} kan ikke bruge Kogebogen, og kontoen bliver slettet den ${slettes}, medmindre en forælder giver lov igen.`, 'Træk tilbage'))) return;
+      el.disabled = true;
+      try { await api('rpc/samtykke_traek', { method: 'POST', body: { barn: b.id } }); toast('Kontoen er på pause'); barn(b.id); }
+      catch (e) { console.error(e); el.disabled = false; fejlbesked(fejlTekst(e, 'Det blev ikke gemt. Prøv igen om lidt.')); }
+    },
+    boernIgen(el) {
+      const b = find(el.dataset.v);
+      const d = ark(`<h2>Giv lov igen</h2>${Om.SAMTYKKE(b.navn)}
+        <div class="rakke"><button type="button" class="knap annuller" data-tpid="fortryd" data-h="lukArk">Annuller</button>
+          <button type="button" class="knap hoved" id="bn-igen-ja">${ik('tjek')} Giv lov igen</button></div>`);
+      $('.ark-bag', d).addEventListener('click', lukArk);
+      $('#bn-igen-ja', d).addEventListener('click', async e => {
+        const k = e.currentTarget; k.disabled = true;
+        try { await api('rpc/samtykke_igen', { method: 'POST', body: { barn: b.id, tekstversion: Om.SAMTYKKE_VERSION } }); lukArk(); toast(`${b.navn} kan bruge Kogebogen igen`); barn(b.id); }
+        catch (err) { console.error(err); k.disabled = false; fejlbesked(fejlTekst(err, 'Dit ja blev ikke gemt. Prøv igen om lidt.')); }
+      });
+    },
+    async boernSlet(el) {
+      const b = find(el.dataset.v);
+      if (!(await bekraeft(`Vil du slette ${gen(b.navn)} konto? Alt, ${b.navn} har lavet, bliver slettet. Det kan ikke fortrydes.`, 'Slet'))) return;
+      el.disabled = true;
+      try { await api('rpc/konto_slet', { method: 'POST', body: { barn: b.id } }); }
+      catch (e) { console.error(e); el.disabled = false; return fejlbesked(fejlTekst(e, 'Kontoen er ikke slettet. Prøv igen om lidt.')); }
+      await efterSletning(null);
+      toast(`${gen(b.navn)} konto er slettet`); location.hash = '#/profil/boern';
+    }
+  });
+
+  return { spaerret, samtykke, liste, barn, hent, underTekst };
+})();

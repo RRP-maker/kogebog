@@ -547,7 +547,11 @@ async function route() {
   // En konto uden profil (navn) skal have et navn, før den kan bruge appen (profil_opret)
   const k = Konto.aktiv();
   if (k && !k.navn && !['opret-konto', 'log-ind', 'profil', 'om'].includes(a)) { location.replace('#/opret-konto'); return; }
-  if (!k && !['log-ind', 'opret-konto', 'invitation', 'ven', 'del', 'om'].includes(a) && !(a === 'profil' && b === 'konti')) { location.replace('#/log-ind'); return; } // databasen er låst: uden login er der intet at vise (profiler fase 7)
+  if (!k && !['log-ind', 'opret-konto', 'invitation', 'ven', 'del', 'samtykke', 'om'].includes(a) && !(a === 'profil' && b === 'konti')) { location.replace('#/log-ind'); return; } // databasen er låst: uden login er der intet at vise (profiler fase 7)
+  // Et barn, der venter på en forælder, er på pause eller lige er fyldt 15 (fase 11), ser kun sin statusside (#/konto), Om og kontiene
+  const spaer = Profil.spaerret();
+  if (spaer && !['konto', 'om', 'log-ind', 'opret-konto'].includes(a) && !(a === 'profil' && b === 'konti')) { location.replace('#/konto'); return; }
+  if (!spaer && a === 'konto') { location.replace('#/'); return; }
   app.dataset.retning = FANER.has(location.hash) && FANER.has(forrige) ? 'samme' : sporRetning || (dele.length > dybde ? 'frem' : dele.length < dybde ? 'tilbage' : 'samme');
   dybde = dele.length;
   if (a === 'forslag' && b === 'madplan') opskriftFra = location.hash; else if (a !== 'opskrifter' || !b) opskriftFra = null;
@@ -562,10 +566,11 @@ async function route() {
   window.scrollTo(0, 0);
   document.body.dataset.side = c === 'lav' ? 'lav' : a === 'profil' && b === 'indstillinger' ? 'mere' : (a || 'forside'); // Indstillinger beholder sit gamle sidenavn, så Designers ids og Hjælperens mål passer
   // Navigationen viser, hvor man er
-  const sted = a === 'forslag' && b === 'madplan' ? 'madplan' : ({ opskrifter: 'opskrifter', opdater: 'opskrifter', import: 'opskrifter', tips: 'tips', tipsimport: 'tips', mere: 'profil', vaerksted: 'profil', profil: 'profil', invitation: 'profil', ven: 'profil', del: 'opskrifter', 'log-ind': 'profil', 'opret-konto': 'profil', om: 'profil' })[a] || 'forside';
+  const sted = a === 'forslag' && b === 'madplan' ? 'madplan' : ({ opskrifter: 'opskrifter', opdater: 'opskrifter', import: 'opskrifter', tips: 'tips', tipsimport: 'tips', mere: 'profil', vaerksted: 'profil', profil: 'profil', invitation: 'profil', ven: 'profil', samtykke: 'profil', konto: 'profil', del: 'opskrifter', 'log-ind': 'profil', 'opret-konto': 'profil', om: 'profil' })[a] || 'forside';
   document.querySelectorAll('#nav a').forEach(l => { if (l.dataset.nav === sted) l.setAttribute('aria-current', 'page'); else l.removeAttribute('aria-current'); });
   Glid.nav();
   try {
+    if (a === 'konto') return Boern.spaerret();
     if (a === 'forslag' && b === 'madplan') return await Madplan.side(c);
     if (a === 'forslag' && b === 'nye') return await Hjemme.gennemgang();
     if (a === 'import') return LinkImport.side();
@@ -582,11 +587,13 @@ async function route() {
       if (b === 'privatliv') return await (c === 'slet' ? Privatliv.slet() : Privatliv.side());
       if (b === 'beskeder') return await Privatliv.beskeder();
       if (b === 'venner') return await Deling.venner();
+      if (b === 'boern') return await (c ? Boern.barn(c) : Boern.liste());
       location.replace('#/profil'); return;
     }
     if (a === 'om') return await Om.side(b);
     if (a === 'invitation' && b) return await Profil.invitation(b);
     if ((a === 'ven' || a === 'del') && b) return await Deling.landing(a, b);
+    if (a === 'samtykke' && b) return await Boern.samtykke(b);
     if (a === 'vaerksted') return await Vaerksted.side(b);
     if (!TYPER[a]) { document.body.dataset.side = 'forside'; return await forside(); }
     if (b === 'ny') return await formular(a);
