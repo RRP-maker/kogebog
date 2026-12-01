@@ -1,6 +1,6 @@
 // Venner og deling uden for husstanden (profiler og husstande, fase 10, valg 19-22).
 // Venner (#/profil/venner), venne-link og QR, landingssiderne #/ven/<token> og #/del/<token>, arket «Hvem kan se den?»,
-// «Giv opskriften videre», «Kopiér til mine» og en delt importeret opskrift (kun navn, ingredienser, noter og kilde).
+// «Giv opskriften videre», «Kopiér til mine» og en delt importeret opskrift (uden billedet fra kilden).
 // Databasen afgør, hvem der må hvad (10-deling.sql). Alt går gennem api().
 const Deling = (() => {
   const mig = () => Konto.aktivId();
@@ -149,7 +149,7 @@ const Deling = (() => {
         <small>Et link, der virker én gang i 14 dage. Personen behøver ikke være din ven eller kunne findes.</small>
         <label class="skift" data-tpid="hv-kopier"><input type="checkbox" name="hv-kopier"${r.maa_kopieres ? ' checked' : ''}> <span>Må kopieres</span></label>
         <small>Dem, der kan se opskriften uden for husstanden, kan gemme en kopi, de selv ejer.</small>
-        ${importeret ? '<p class="lille">Opskriften er importeret. Trinene og billedet har den, der lavede opskriften, selv skrevet og taget, så de må kun ses i husstanden. Uden for husstanden ser de navnet, ingredienserne, dine noter og linket til kilden.</p>' : ''}`}
+        ${importeret ? '<p class="lille">Opskriften er importeret. Uden for husstanden ser de alt undtagen billedet fra kilden. Det vises kun i husstanden af hensyn til den, der tog det.</p>' : ''}`}
         <div class="rakke"><button class="knap annuller" type="button" data-tpid="fortryd" data-h="lukArk">Annuller</button><button class="knap gem" data-tpid="gem" type="submit">${ik('tjek')} Gem</button></div>
       </form>
       <h3>Giv opskriften videre</h3>
@@ -199,18 +199,21 @@ const Deling = (() => {
     const id = visning, bil = await Billeder.hentFor(r.id); // kun egne billeder kan hentes
     await Profil.indlaesNavne([r.ejer]);
     if (id !== visning) return;
-    const grp = ingGrupper(r);
+    const grp = ingGrupper(r), trin = trinAf(r);
     maal.innerHTML = `${maal === app ? Ikoner.tilbage(opskriftFra || '#/opskrifter', 'skaerm') : rudeLuk()}
       <div class="titelrakke opsk-felt" data-tpid="opsk-titel"><h1>${esc(r.titel)}</h1></div>
       <p class="chips opsk-felt" data-tpid="opsk-chips"><span class="kilde-maerke">${ik('hent')} Importeret opskrift</span></p>
       <p class="lille opsk-felt" data-tpid="opsk-deling">Delt med dig af <span data-tpdata>${esc(Profil.navnPaa(r.ejer) || 'en anden')}</span>.</p>
       ${Billeder.toppen(bil, r.titel)}
-      <section class="opsk-felt" data-tpid="opsk-ingredienser"><h2 class="opsk">Ingredienser</h2>
+      <section class="opsk-felt" data-tpid="opsk-ingredienser"><h2 class="opsk">Ingredienser</h2>${r.portioner ? `<p class="lille">${r.portioner} ${r.portioner === 1 ? 'portion' : 'portioner'}</p>` : ''}
         <ul class="ing">${grp.length ? grp.map(g => (g.navn ? `<li class="grp">${esc(g.navn)}</li>` : '') + g.ing.map(i => `<li><span>${esc(visIng(i))}</span></li>`).join('')).join('') : '<li class="lille">Ingen ingredienser.</li>'}</ul></section>
       ${r.noter ? `<section class="opsk-felt" data-tpid="opsk-noter"><h2 class="opsk">Noter</h2><p class="tekst" data-tpdata>${esc(r.noter)}</p></section>` : ''}
-      <section class="opsk-felt" data-tpid="opsk-kilde"><h2 class="opsk">Sådan gør du</h2>
-        <p class="tekst">Trinene og billedet har den, der lavede opskriften, selv skrevet og taget. Derfor må de kun ses i husstanden, der har gemt opskriften. Ingredienserne må gerne deles.</p>
-        ${r.kilde_url ? `<a class="knap hoved" data-tpid="opsk-kilde-link" href="${esc(r.kilde_url)}" target="_blank" rel="noopener noreferrer">${ik('hent')} Se opskriften hos kilden</a>` : `<p class="lille">Linket til kilden er ikke gemt. Spørg <span data-tpdata>${esc(Profil.navnPaa(r.ejer) || 'den, der delte den')}</span>, hvor opskriften kommer fra.</p>`}</section>
+      <section class="opsk-felt" data-tpid="opsk-trin"><h2 class="opsk">Sådan gør du</h2>
+        ${trin.length ? trinGrupper(trin).map(g => `${g.navn ? `<h3 class="trin-over">${esc(g.navn)}</h3>` : ''}<ol class="trin" style="counter-reset: trin ${g.trin[0].i}">${g.trin.map(t => `<li>${esc(t.t)}${
+          t.del.length ? `<ul class="deltrin">${t.del.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</li>`).join('')}</ol>`).join('') : '<p class="lille">Der er ingen trin.</p>'}</section>
+      <section class="opsk-felt" data-tpid="opsk-kilde">
+        <p class="lille">Billedet fra kilden vises kun i husstanden, der har gemt opskriften, af hensyn til den, der tog det.</p>
+        ${r.kilde_url ? `<a class="knap" data-tpid="opsk-kilde-link" href="${esc(r.kilde_url)}" target="_blank" rel="noopener noreferrer">${ik('hent')} Se opskriften hos kilden</a>` : `<p class="lille">Linket til kilden er ikke gemt. Spørg <span data-tpdata>${esc(Profil.navnPaa(r.ejer) || 'den, der delte den')}</span>, hvor opskriften kommer fra.</p>`}</section>
       <div class="rakke skaerm">${r.maa_kopieres ? `<button class="knap" data-tpid="kopier" data-h="kopierTilMine" data-v="${esc(r.id)}">${ik('plus')} Kopiér til mine</button>` : ''}
         <button class="knap" data-tpid="anmeld" data-h="anmeldDelt" data-v="${esc(r.id)}">${ik('flag')} Anmeld</button></div>`;
     maal._delt = r;

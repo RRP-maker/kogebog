@@ -54,10 +54,10 @@ st, b = kald(f'/rest/v1/opskrifter?id=eq.{oid}', S, 'PATCH', {'maa_kopieres': Tr
 
 # Succeskriterie 7 i rå svar
 st, b = kald(f'/rest/v1/opskrifter?id=eq.{oid}&select=*', V); t('V: opskrifter-tabellen giver intet', b == [], b)
-st, b = kald(f'/rest/v1/opskrifter?id=eq.{oid}&select=fremgangsmaade', V); t('V: trinene kan ikke hentes', b == [], b)
+st, b = kald(f'/rest/v1/opskrifter?id=eq.{oid}&select=fremgangsmaade', V); t('V: tabellen giver stadig intet', b == [], b)
 st, b = rpc(V, 'delt_med_mig'); d = next((x for x in b if x['id'] == oid), None)
 t('V: delt_med_mig har opskriften begrænset', d is not None and d['begraenset'], b)
-t('V: kun navn, ingredienser, noter, kilde (og id, ejer, mærke, flag)', d is not None and set(d) == {'id', 'titel', 'ingredienser', 'noter', 'kilde_url', 'ejer', 'ophav', 'begraenset', 'maa_kopieres'}, d and sorted(d))
+t('V: navn, ingredienser, trin, portioner, noter, kilde (ingen beskrivelse, ingen billeder)', d is not None and set(d) == {'id', 'titel', 'ingredienser', 'fremgangsmaade', 'portioner', 'noter', 'kilde_url', 'ejer', 'ophav', 'begraenset', 'maa_kopieres'}, d and sorted(d))
 st, b = kald(f'/rest/v1/opskrift_billeder?opskrift_id=eq.{oid}&select=sti,fra_kilde', V); t('V: kun det egne billede', st == 200 and [x['fra_kilde'] for x in b] == [False], b)
 for navn, ok in [('kilde', False), ('eget', True)]:
     st, b = kald('/storage/v1/object/sign/opskrift-billeder', V, 'POST', {'expiresIn': 60, 'paths': [f'{oid}/{navn}-s.jpg']})

@@ -668,7 +668,7 @@ const opskriftKort = (r, { fav, bil, mangler, valgt } = {}) => `<article class="
       <span class="opskort-meta">${mangler ? esc('Mangler: ' + mangler.join(', ')) : [r.tid_minutter && `<span>${ik('ur')} ${r.tid_minutter} min</span>`, r.svaerhed && `<span aria-label="Sværhed ${r.svaerhed} af 5">${stjernetekst(r.svaerhed)}</span>`].filter(Boolean).join('')}</span></div>
     ${fav === undefined ? '' : favArk() ? `<button type="button" class="rund rund-s opskort-fav" data-h="kortFav" data-v="${r.id}" aria-haspopup="dialog" aria-label="Favoritter: ${esc(r.titel)}${fav ? '. Er en favorit' : ''}">${ik(fav ? 'stjerne' : 'stjerne0')}</button>`
       : `<button type="button" class="rund rund-s opskort-fav" data-h="kortFav" data-v="${r.id}" aria-pressed="${!!fav}" aria-label="Favorit: ${esc(r.titel)}">${ik(fav ? 'stjerne' : 'stjerne0')}</button>`}</div>
-  ${r.begraenset ? '<p class="lille opskort-knapper">Trinene findes hos kilden</p>' : `<div class="rakke opskort-knapper"><a class="knap mini hoved" data-tpid="opskort-lav" href="#/opskrifter/${r.id}/lav">▶ Lav retten trin for trin</a></div>`}</article>`;
+  ${r.begraenset ? '' : `<div class="rakke opskort-knapper"><a class="knap mini hoved" data-tpid="opskort-lav" href="#/opskrifter/${r.id}/lav">▶ Lav retten trin for trin</a></div>`}</article>`;
 
 // ---------- Lister ----------
 let L = {}; // data til den liste, der vises

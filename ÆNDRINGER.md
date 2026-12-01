@@ -2,6 +2,10 @@
 
 Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
 
+## 2.47.2 · Fase 10: trinene deles
+- **Rasmus' valg (mulighed 2):** en importeret opskrift deles uden for husstanden med navn, ingredienser, portioner, trin, noter og kildelink. Kun billedet fra kilden (`fra_kilde`) vises stadig kun i husstanden. Lovgivning §4: ingrediensliste og fremgangsmåde er som udgangspunkt ikke beskyttet, fotos er (vurdering, ikke juridisk rådgivning).
+- `delt_med_mig()` giver også `fremgangsmaade` og `portioner`, og en kopi får trin og portioner med. Privatlivstekst og vilkår er rettet (ikke væsentligt for brugeren, `Om.VERSION` uændret).
+
 ## 2.47.1 · Fase 10: hvorfor trinene mangler
 - En importeret opskrift, delt uden for husstanden, siger nu hvorfor: trinene og billedet har den, der lavede opskriften, selv skrevet og taget, så de må kun ses i husstanden. Ingredienserne må gerne deles. Samme forklaring i arket «Hvem kan se den?». Mangler kildelinket, står der, hvem man kan spørge.
 

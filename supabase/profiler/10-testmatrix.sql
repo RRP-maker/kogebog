@@ -57,7 +57,7 @@ begin
   res := res || pg_temp.k('V (ven) læser egen ret O1 helt', V, format('select 1 from public.opskrifter where id = %L', O1), 1);
   res := res || pg_temp.k('V læser importeret O2 i tabellen', V, format('select 1 from public.opskrifter where id = %L', O2), 0);
   res := res || pg_temp.k('V ser O2 i delt_med_mig', V, format('select 1 from public.delt_med_mig() where id = %L and begraenset', O2), 1);
-  res := res || pg_temp.k('V får ingen trin fra delt_med_mig', V, 'select fremgangsmaade from public.delt_med_mig()', -1);
+  res := res || pg_temp.k('V får ingen beskrivelse fra delt_med_mig', V, 'select beskrivelse from public.delt_med_mig()', -1); -- trin deles fra 2.47.2 (Rasmus, mulighed 2)
   res := res || pg_temp.k('V ser noter og kilde i delt_med_mig', V, format($q$select 1 from public.delt_med_mig() where id = %L and noter = 'Mine noter' and kilde_url like 'https://%%'$q$, O2), 1);
   res := res || pg_temp.k('V delt_med_mig: O1 og O2', V, 'select 1 from public.delt_med_mig()', 2);
   res := res || pg_temp.k('V læser kun det egne billede af O2', V, format('select 1 from public.opskrift_billeder where opskrift_id = %L', O2), 1);
@@ -99,7 +99,7 @@ begin
   res := res || pg_temp.k('A tillader kopiering af O2', A, format('update public.opskrifter set maa_kopieres = true where id = %L', O2), 1);
   res := res || pg_temp.k('F kopierer O2', F, format('select public.opskrift_kopier(%L)', O2), 1);
   res := res || pg_temp.k('Kopien har kun det tilladte og låst mærke', F, $q$select 1 from public.opskrifter where titel = 'Importeret ret' and ejer = adgang.mig()
-    and fremgangsmaade is null and kategori is null and portioner is null and ophav = 'importeret' and noter = 'Mine noter' and husstand_id is null$q$, 1);
+    and fremgangsmaade is not null and kategori is null and portioner = 4 and ophav = 'importeret' and noter = 'Mine noter' and husstand_id is null$q$, 1);
   res := res || pg_temp.k('F ændrer mærket på kopien', F, $q$update public.opskrifter set ophav = adgang.mig()::text where titel = 'Importeret ret' and ejer = adgang.mig()$q$, -1);
   res := res || pg_temp.k('V kopierer O1 (ikke tilladt)', V, format('select public.opskrift_kopier(%L)', O1), -1);
   res := res || pg_temp.k('F kopierer til en husstand, han ikke er i', F, format('select public.opskrift_kopier(%L, %L)', O2, H1), -1);

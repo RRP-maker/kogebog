@@ -205,3 +205,7 @@ begin
 end $$;
 revoke all on function public.delt_med_mig() from public, anon;
 grant execute on function public.delt_med_mig() to authenticated;
+
+-- ---------- Migration profiler_fase10_trin_deles (Rasmus 1. dec., mulighed 2) ----------
+-- Importerede opskrifter deles uden for husstanden med trin og portioner. Billeder fra kilden deles stadig ikke.
+-- delt_med_mig() returnerer nu også fremgangsmaade og portioner, og opskrift_kopier() kopierer dem. Se migrationen i Supabase for den fulde tekst.

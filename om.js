@@ -39,7 +39,7 @@ const Om = (() => {
     <h3>Hvem kan se hvad?</h3>
     <ul class="sl-liste">
       <li>Husstanden: det, du deler med husstanden.</li>
-      <li>Venner og bestemte personer: kun det, du deler med dem. Importerede opskrifter deles uden kildens tekst og billeder.</li>
+      <li>Venner og bestemte personer: kun det, du deler med dem. Importerede opskrifter deles uden billedet fra kilden.</li>
       <li>Andre brugere: dit navn og ikon, kun hvis du selv har slået «Kan findes ved søgning» til. Det er slået fra fra start.</li>
       <li>Et tip, du foreslår til alle: Rasmus ser det, når du har foreslået det. Godkender han det, ser alle det uden dit navn.</li>
       <li>Forældre: et barn under 15 års opskrifter, også de private.</li>
@@ -67,7 +67,7 @@ const Om = (() => {
     <ol class="sl-liste">
       <li><strong>Hvem står bag?</strong> Rasmus Refslund Pedersen, ${mailLink}. Appen er gratis og drives uden firma.</li>
       <li><strong>Hvem må bruge den?</strong> Alle. Er du under 15 år, skal en forælder godkende din konto.</li>
-      <li><strong>Det må du dele:</strong> dine egne opskrifter, billeder og tips. Importerede opskrifter deles uden for husstanden kun med titel, ingredienser, dine noter og link til kilden.</li>
+      <li><strong>Det må du dele:</strong> dine egne opskrifter, billeder og tips. Importerede opskrifter deles uden for husstanden uden billedet fra kilden.</li>
       <li><strong>Det må du ikke dele:</strong> andres billeder eller tekst uden lov, oplysninger om andre personer uden deres lov, og indhold, der krænker, truer, er farligt eller på anden måde ulovligt.</li>
       <li><strong>Dine tips til alle.</strong> Foreslår du et tip til appens tips, og godkender Rasmus det, må appen vise det til alle uden dit navn, rette det og beholde det, også hvis du sletter din konto. Skriv det med dine egne ord.</li>
       <li><strong>Anmeldelser.</strong> Ser du en opskrift eller et af appens tips, du mener er ulovligt eller bryder vilkårene, så tryk «Anmeld». Rasmus læser alle anmeldelser selv. Der bruges ingen automatik. Du får svar under Profil › Beskeder.</li>
