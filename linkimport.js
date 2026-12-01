@@ -61,7 +61,7 @@ const LinkImport = (() => {
   async function hentBillede(url, opskriftId) {
     const svar = await fetch(FUNKTION, { method: 'POST', headers: await hoved(), body: JSON.stringify({ billede: url }) });
     if (!svar.ok || !/^image\//.test(svar.headers.get('content-type') || '')) throw new Error('Billedet kunne ikke hentes.');
-    await Billeder.fraFil(opskriftId, await svar.blob());
+    await Billeder.fraFil(opskriftId, await svar.blob(), true); // fra kilden: deles ikke uden for husstanden (valg 22)
   }
 
   function side() {
@@ -181,7 +181,7 @@ const LinkImport = (() => {
       if (!b.length) return vis();
       const gem = async dele => {
         for (const x of dele) x.r.data.ingredienser = await Katalog.knyt(x.r.data.ingredienser, x.svar, { claude: x.r.kat }); // hver linje får ingrediensens id
-        const rader = await api('opskrifter', { method: 'POST', body: dele.map(x => ({ ...x.r.data, kilde: 'importeret', ...Profil.husstandFelt($('#imp-hus')) })) });
+        const rader = await api('opskrifter', { method: 'POST', body: dele.map(x => ({ ...x.r.data, kilde: 'importeret', kilde_url: /^https?:\/\//i.test(x.url) ? x.url : null, ...Profil.husstandFelt($('#imp-hus')) })) });
         dele.forEach((x, n) => { klar.add(x.url); tael.gemt++; x.id = rader[n] && rader[n].id; sidsteId = x.id || sidsteId; });
         for (const x of dele) if (x.r.billede && x.id) { try { await hentBillede(x.r.billede, x.id); } catch (e) { console.error(e); tael.udenBillede++; } } // opskriften er gemt, også hvis billedet fejler
       };

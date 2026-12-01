@@ -217,7 +217,7 @@ const Billeder = (() => {
         const id = crypto.randomUUID(), sti = `${opskriftId}/${id}`;
         await stApi('POST', `object/${BUCKET}/${sti}.jpg`, { body: b.blob, type: 'image/jpeg' });
         await stApi('POST', `object/${BUCKET}/${sti}-s.jpg`, { body: b.lille, type: 'image/jpeg' });
-        const r = (await api('opskrift_billeder', { method: 'POST', body: { id, opskrift_id: opskriftId, sti, forside: b.forside, trin: b.trin, trin_tekst: b.trinTekst, raekke: i, bytes: b.bytes, bredde: b.w, hoejde: b.h } }))[0];
+        const r = (await api('opskrift_billeder', { method: 'POST', body: { id, opskrift_id: opskriftId, sti, forside: b.forside, trin: b.trin, trin_tekst: b.trinTekst, raekke: i, bytes: b.bytes, bredde: b.w, hoejde: b.h, ...(b.fraKilde && { fra_kilde: true }) } }))[0];
         await signer([sti], { stor: true }); URL.revokeObjectURL(b.src); b.rad = r; b.k = r.id; b.sti = sti; b.src = url(sti, true); b.blob = b.lille = null;
       } else if (b.forside !== b.rad.forside || b.trin !== b.rad.trin || b.trinTekst !== b.rad.trin_tekst || i !== b.rad.raekke) {
         const [r] = await api(`opskrift_billeder?id=eq.${enc(b.rad.id)}`, { method: 'PATCH', body: { forside: b.forside, trin: b.trin, trin_tekst: b.trinTekst, raekke: i } });
@@ -227,9 +227,9 @@ const Billeder = (() => {
   }
 
   // Ét billede til en opskrift uden om formularen (bruges af «Importér opskrift»): gøres mindre og sendes som forside
-  async function fraFil(opskriftId, fil) {
+  async function fraFil(opskriftId, fil, fraKilde = false) {
     const s = await skaler(fil);
-    await gem({ st: { liste: [{ blob: s.stor, lille: s.lille, bytes: s.bytes, w: s.w, h: s.h, forside: true, trin: null, trinTekst: null, src: '' }], fjern: [] } }, opskriftId, []);
+    await gem({ st: { liste: [{ blob: s.stor, lille: s.lille, bytes: s.bytes, w: s.w, h: s.h, forside: true, trin: null, trinTekst: null, src: '', fraKilde }], fjern: [] } }, opskriftId, []);
   }
 
   // Sletter filer og tjekker bagefter, at de er væk fra lageret (et svar uden fejl er ikke nok)

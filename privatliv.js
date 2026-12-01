@@ -162,13 +162,13 @@ Filen indeholder din mail. Gem den et sikkert sted.
     });
   }
 
-  // ---------- Beskeder (#/profil/beskeder): tilbud om opskrifter (valg 27) ----------
+  // ---------- Beskeder (#/profil/beskeder): venneanmodninger, tilbud om opskrifter (valg 27), afgørelser og svar på forslag til appens tips ----------
   const tilbud = () => api('rpc/mine_tilbud', { method: 'POST', body: {} });
   async function beskeder() {
     henter();
     const id = visning;
-    let t, m;
-    try { [t, m] = await Promise.all([tilbud(), Anmeld.hent()]); }
+    let t, m, v, ts;
+    try { [t, m, v, ts] = await Promise.all([tilbud(), Anmeld.hent(), Deling.hentVenner(), TipForslag.svar()]); }
     catch (e) {
       console.error(e);
       if (id === visning) app.innerHTML = `${Ikoner.tilbage('#/profil')}<h2>Beskeder</h2><p class="tekst">${ingenNet(e) ? 'Ingen forbindelse. Tjek nettet, og prøv igen.' : 'Beskederne kunne ikke hentes. Prøv igen om lidt.'}</p>`;
@@ -177,6 +177,9 @@ Filen indeholder din mail. Gem den et sikkert sted.
     if (id !== visning) return;
     app.innerHTML = `${Ikoner.tilbage('#/profil')}
       <h2>Beskeder</h2>
+      ${v.til_mig.length ? `<h3>Vil være venner med dig</h3>
+        <ul class="ko-liste pr-medlemmer">${v.til_mig.map(p => `<li class="ko-top" data-tpid="ve-anmodning" data-tpinst="${esc(p.id)}"><span class="ko-ikon" aria-hidden="true">${ik(p.ikon || 'person')}</span><span class="pr-medlem-t"><strong data-tpdata>${esc(p.navn)}</strong></span>
+          <span class="ve-knapper"><button type="button" class="knap mini annuller" data-h="venSvar" data-v="nej:${esc(p.id)}" aria-label="Nej tak til ${esc(p.navn)}">Nej tak</button><button type="button" class="knap mini hoved" data-h="venSvar" data-v="ja:${esc(p.id)}" aria-label="Ja tak til ${esc(p.navn)}">Ja tak</button></span></li>`).join('')}</ul>` : ''}
       ${t.length ? `<h3>Opskrifter til dig</h3>
         <ul class="ko-liste pv-tilbud">${t.map(x => `<li data-tpid="pv-tilbud" data-tpinst="${esc(x.opskrift)}">
           <p class="tekst">${x.fra ? `<span data-tpdata>${esc(x.fra.navn)}</span> vil give dig opskriften` : 'En tidligere bruger vil give dig opskriften'} <strong data-tpdata>«${esc(x.titel)}»</strong>.</p>
@@ -185,7 +188,8 @@ Filen indeholder din mail. Gem den et sikkert sted.
             <button type="button" class="knap hoved" data-tpid="pv-tilbud-ja" data-h="tilbudSvar" data-v="ja:${esc(x.opskrift)}">${ik('tjek')} Ja tak</button></div></li>`).join('')}</ul>`
         : ''}
       ${Anmeld.beskederHtml(m)}
-      ${!t.length && !Anmeld.antal(m) ? '<p class="tomt">Ingen beskeder lige nu.</p>' : ''}`;
+      ${TipForslag.svarHtml(ts)}
+      ${!t.length && !Anmeld.antal(m) && !v.til_mig.length && !ts.length ? '<p class="tomt">Ingen beskeder lige nu.</p>' : ''}`;
   }
 
   Object.assign(H, {

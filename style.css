@@ -1400,7 +1400,7 @@ input[type=range]:disabled { opacity: .5; cursor: default; }
 .soegblok { display: flex; align-items: center; gap: 8px; height: 64px; box-sizing: border-box; margin: var(--m) 0 var(--pt); padding: 0 16px 0 4px; border-radius: 22px;
   background-color: var(--felt-bg); border: 1px solid var(--glaskant); box-shadow: var(--skygge), var(--glans); -webkit-backdrop-filter: var(--glasfilter); backdrop-filter: var(--glasfilter); }
 .soegblok:focus-within { outline: 3px solid var(--gryde-mork); outline-offset: 2px; }
-.soegblok #soeg { flex: 1; min-width: 0; height: 62px; margin: 0; padding: 0 12px; border: 0; border-radius: 0; background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; outline: 0; }
+.soegblok #soeg, .soegblok input[type=search] { flex: 1; min-width: 0; height: 62px; margin: 0; padding: 0 12px; border: 0; border-radius: 0; background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; outline: 0; }
 .soeg-omfang { flex: none; min-width: 112px; padding: 0 10px; }
 /* Kategori og køkken: valgene står i én glaspille, og boblen glider hen under det valgte i kategoriens farve */
 .filter > .kapsel { position: relative; isolation: isolate; display: flex; flex: none; height: 32px; box-sizing: border-box; padding: 0 2px; border-radius: 16px;
@@ -1635,3 +1635,15 @@ button.link:focus-visible { outline: 3px solid var(--gryde); outline-offset: 2px
 .gs-tabel { width: 100%; border-collapse: collapse; margin: var(--m) 0 var(--pt); font-size: 20px; line-height: 32px; }
 .gs-tabel th { text-align: left; font-weight: normal; padding-right: 16px; }
 .gs-tabel td { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* ---------- Venner og deling (profiler fase 10) ---------- */
+/* QR-koden er altid mørk på lys, også i mørk visning, så kameraer kan læse den */
+:root { --qr: var(--raa-hvid); --paa-qr: var(--raa-nat); }
+.qr-ramme { display: flex; justify-content: center; margin: var(--m) 0 var(--pt); }
+.qr { width: 192px; height: 192px; border-radius: 12px; }
+.qr-bag { fill: var(--qr); }
+.qr-prik { fill: var(--paa-qr); }
+.ve-knapper { margin-left: auto; display: flex; gap: 8px; flex: none; }
+.pr-medlemmer .ko-top > .lille { margin-left: auto; flex: none; }
+.opskort-privat svg { width: 1em; height: 1em; vertical-align: -0.125em; }
+.tf-liste { margin: 0; padding-left: 20px; }

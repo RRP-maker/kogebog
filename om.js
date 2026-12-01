@@ -31,6 +31,7 @@ const Om = (() => {
       <li>Opskrifter, billeder, tips, varer, madplan, indkøb og venner: det er selve appen.</li>
       <li>Hvornår du sidst brugte appen: så konti, ingen bruger, kan slettes. Hvilke måneder du har brugt appen, tælles til rapporten om aktive brugere. Kun antallet gemmes, når måneden er slut.</li>
       <li>Anmeldelser og klager: dit navn, din mail og det, du skriver, for at behandle dem og svare dig.</li>
+      <li>Forslag til appens tips: Rasmus' svar til dig. Svaret slettes efter 90 dage.</li>
       <li>Under 15 år: datoen for din 15-årsdag og hvem der gav samtykket. Datoen slettes på dagen.</li>
     </ul>
     <h3>Grundlag</h3>
@@ -39,6 +40,8 @@ const Om = (() => {
     <ul class="sl-liste">
       <li>Husstanden: det, du deler med husstanden.</li>
       <li>Venner og bestemte personer: kun det, du deler med dem. Importerede opskrifter deles uden kildens tekst og billeder.</li>
+      <li>Andre brugere: dit navn og ikon, kun hvis du selv har slået «Kan findes ved søgning» til. Det er slået fra fra start.</li>
+      <li>Et tip, du foreslår til alle: Rasmus ser det, når du har foreslået det. Godkender han det, ser alle det uden dit navn.</li>
       <li>Forældre: et barn under 15 års opskrifter, også de private.</li>
       <li>Anmelder du noget, ser Rasmus dit navn og din mail. Ejeren af det, du anmelder, ser dem ikke.</li>
       <li>Rasmus kan teknisk se alt i databasen. Han åbner kun en privat opskrift, hvis du beder om hjælp til den, eller hvis en fejl ikke kan rettes på anden måde. Hver gang står i din log under Profil › Privatliv og data. Han læser ikke private opskrifter for at forbedre appen.</li>

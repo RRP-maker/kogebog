@@ -13,7 +13,7 @@ const maal = v => parseFloat(getComputedStyle(document.documentElement).getPrope
 // Kladder (tekst, man er i gang med) gemmes pr. konto, så en anden konto på enheden ikke kan se dem (valg 9). Uden login: som før.
 const KLADDER = new Set(['importTekst', 'linksFaerdig', 'hjcSvar', 'hjcNye', 'ivSvar', 'opdaterEgen', 'opdaterEgenSvar', 'opdatFoer', 'tipsEgen', 'tipsEgenSvar']);
 // Indstillinger følger kontoen (valg 9): med login ligger de samlet i `kogebog_ind@<konto>` og sendes til databasen (Profil.indAendret). Uden login som før.
-const INDSTILLINGER = new Set(['tema', 'lyd', 'glas', 'soegtype', 'egneStandard', 'toRuder', 'hjaelper_skjult', 'intro_set', 'husstand']); // husstand: den viste husstand eller 'alle' (valg 12)
+const INDSTILLINGER = new Set(['tema', 'lyd', 'glas', 'soegtype', 'egneStandard', 'filterStandard', 'toRuder', 'hjaelper_skjult', 'intro_set', 'husstand']); // husstand: den viste husstand eller 'alle' (valg 12)
 const lager = {
   noegle(k) { const id = KLADDER.has(k) && Konto.aktivId(); return 'kogebog_' + k + (id ? '@' + id : ''); },
   // Kontoens indstillinger på enheden (null uden login). Første gang overtager kontoen enhedens egne indstillinger, så udseendet ikke skifter ved login.
@@ -103,6 +103,8 @@ const TYPER = {
       { n: 'tid_minutter', l: 'Tid i minutter', t: 'number', trin: 5, enhed: 'min' },
       { n: 'ingredienser', l: 'Ingredienser', t: 'ingredienser', hint: 'Én ingrediens i hvert felt. Skriv mængden først, fx «2 dl mælk». Skal den hakkes eller skæres, så skriv det efter et komma, fx «2 løg, finthakket». Tryk på «overskrift» for at sætte en overskrift over en ingrediens, fx Sovs eller Kødboller.' },
       { n: 'fremgangsmaade', l: 'Trin', t: 'trin', hint: 'Ét trin i hvert felt. Tryk på «deltrin» for at lave små skridt under et trin, og på «overskrift» for at dele trinene op, fx i sovs og kød. Skriv tiden med, fx «Kog i 10 minutter», så kan man starte et ur.' },
+      { n: 'noter', l: 'Dine noter', t: 'textarea', rows: 3, hint: 'Dine egne råd til retten, fx «Halv portion chili til børnene». De følger med, når du deler opskriften.' },
+      { n: 'kilde_url', l: 'Link til kilden', t: 'url', hint: 'Hvor opskriften kommer fra, fx en hjemmeside. Deler du en importeret opskrift uden for husstanden, ser de linket i stedet for trinene.' },
       { n: 'skjul_forslag', l: 'Foreslå ikke denne ret i madplanen', t: 'tjek', hint: 'Sæt kryds, hvis retten ikke skal dukke op som forslag.' }
     ]
   },
@@ -241,6 +243,7 @@ function fejl(e) {
 const ik = Ikoner.svg;
 const KILDER = { egen: 'Min egen opskrift', importeret: 'Importeret opskrift' }; // mærket på en opskrift (kolonnen `kilde`)
 const kildeAf = r => r && r.kilde === 'importeret' ? 'importeret' : 'egen';
+const vaert = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } }; // «valdemarsro.dk» i stedet for hele adressen
 const stjernetekst = n => Ikoner.stjerner(n);
 function chips(r) {
   return [
@@ -544,7 +547,7 @@ async function route() {
   // En konto uden profil (navn) skal have et navn, før den kan bruge appen (profil_opret)
   const k = Konto.aktiv();
   if (k && !k.navn && !['opret-konto', 'log-ind', 'profil', 'om'].includes(a)) { location.replace('#/opret-konto'); return; }
-  if (!k && !['log-ind', 'opret-konto', 'invitation', 'om'].includes(a) && !(a === 'profil' && b === 'konti')) { location.replace('#/log-ind'); return; } // databasen er låst: uden login er der intet at vise (profiler fase 7)
+  if (!k && !['log-ind', 'opret-konto', 'invitation', 'ven', 'del', 'om'].includes(a) && !(a === 'profil' && b === 'konti')) { location.replace('#/log-ind'); return; } // databasen er låst: uden login er der intet at vise (profiler fase 7)
   app.dataset.retning = FANER.has(location.hash) && FANER.has(forrige) ? 'samme' : sporRetning || (dele.length > dybde ? 'frem' : dele.length < dybde ? 'tilbage' : 'samme');
   dybde = dele.length;
   if (a === 'forslag' && b === 'madplan') opskriftFra = location.hash; else if (a !== 'opskrifter' || !b) opskriftFra = null;
@@ -559,7 +562,7 @@ async function route() {
   window.scrollTo(0, 0);
   document.body.dataset.side = c === 'lav' ? 'lav' : a === 'profil' && b === 'indstillinger' ? 'mere' : (a || 'forside'); // Indstillinger beholder sit gamle sidenavn, så Designers ids og Hjælperens mål passer
   // Navigationen viser, hvor man er
-  const sted = a === 'forslag' && b === 'madplan' ? 'madplan' : ({ opskrifter: 'opskrifter', opdater: 'opskrifter', import: 'opskrifter', tips: 'tips', tipsimport: 'tips', mere: 'profil', vaerksted: 'profil', profil: 'profil', invitation: 'profil', 'log-ind': 'profil', 'opret-konto': 'profil', om: 'profil' })[a] || 'forside';
+  const sted = a === 'forslag' && b === 'madplan' ? 'madplan' : ({ opskrifter: 'opskrifter', opdater: 'opskrifter', import: 'opskrifter', tips: 'tips', tipsimport: 'tips', mere: 'profil', vaerksted: 'profil', profil: 'profil', invitation: 'profil', ven: 'profil', del: 'opskrifter', 'log-ind': 'profil', 'opret-konto': 'profil', om: 'profil' })[a] || 'forside';
   document.querySelectorAll('#nav a').forEach(l => { if (l.dataset.nav === sted) l.setAttribute('aria-current', 'page'); else l.removeAttribute('aria-current'); });
   Glid.nav();
   try {
@@ -578,10 +581,12 @@ async function route() {
       if (b === 'husstande') return await (c && d === 'forlad' ? Profil.forlad(c) : c ? Profil.husstand(c) : Profil.husstande());
       if (b === 'privatliv') return await (c === 'slet' ? Privatliv.slet() : Privatliv.side());
       if (b === 'beskeder') return await Privatliv.beskeder();
+      if (b === 'venner') return await Deling.venner();
       location.replace('#/profil'); return;
     }
     if (a === 'om') return await Om.side(b);
     if (a === 'invitation' && b) return await Profil.invitation(b);
+    if ((a === 'ven' || a === 'del') && b) return await Deling.landing(a, b);
     if (a === 'vaerksted') return await Vaerksted.side(b);
     if (!TYPER[a]) { document.body.dataset.side = 'forside'; return await forside(); }
     if (b === 'ny') return await formular(a);
@@ -655,18 +660,27 @@ function favKnapper(rid, rader, hus) {
 // mangler: varer, der mangler (Hvad kan jeg lave?). fav: true/false viser favoritknappen. bil: forsidebilledets sti. valgt: opskriften, der står åben i ruden ved siden af.
 const opskriftKort = (r, { fav, bil, mangler, valgt } = {}) => `<article class="kort opskort${r.kategori ? ' ' + katKl(r.kategori) : ''}" data-tpid="opskrift-kort"${valgt ? ' aria-current="true"' : ''}>
   <div class="opskort-top">${bil ? `<img class="opskort-bil" src="${Billeder.url(bil, true)}" alt="" loading="lazy">` : `<span class="opskort-bil tom" aria-hidden="true">${ik('gryde')}</span>`}
-    <div class="opskort-tekst">${mangler ? `<span class="opskort-mangler">Mangler ${mangler.length === 1 ? 'kun 1 vare' : mangler.length + ' varer'}</span>` : `<span>${r.kategori ? `<span class="kat-maerke">${esc(r.kategori)}</span> ` : ''}${esc(r.koekken || '')}${Konto.aktivId() && Profil.alle() && r.husstand_id && Profil.husNavn(r.husstand_id) ? ` · <span data-tpdata>${esc(Profil.husNavn(r.husstand_id))}</span>` : ''}</span>`}
+    <div class="opskort-tekst">${mangler ? `<span class="opskort-mangler">Mangler ${mangler.length === 1 ? 'kun 1 vare' : mangler.length + ' varer'}</span>` : `<span>${r.kategori ? `<span class="kat-maerke">${esc(r.kategori)}</span> ` : ''}${[esc(r.koekken || ''),
+      Konto.aktivId() && Profil.alle() && r.husstand_id && Profil.husNavn(r.husstand_id) ? `<span data-tpdata>${esc(Profil.husNavn(r.husstand_id))}</span>` : '',
+      r.delt ? `Delt af <span data-tpdata>${esc(Profil.navnPaa(r.ejer) || 'en anden')}</span>` : Konto.aktivId() && r.ejer === Konto.aktivId() && !r.husstand_id ? `<span class="opskort-privat">${ik('laas')} Privat</span>` : ''
+    ].filter(Boolean).join(' · ')}</span>`}
       <a class="opskort-link" href="#/opskrifter/${r.id}">${esc(r.titel)}</a>
       <span class="opskort-meta">${mangler ? esc('Mangler: ' + mangler.join(', ')) : [r.tid_minutter && `<span>${ik('ur')} ${r.tid_minutter} min</span>`, r.svaerhed && `<span aria-label="Sværhed ${r.svaerhed} af 5">${stjernetekst(r.svaerhed)}</span>`].filter(Boolean).join('')}</span></div>
     ${fav === undefined ? '' : favArk() ? `<button type="button" class="rund rund-s opskort-fav" data-h="kortFav" data-v="${r.id}" aria-haspopup="dialog" aria-label="Favoritter: ${esc(r.titel)}${fav ? '. Er en favorit' : ''}">${ik(fav ? 'stjerne' : 'stjerne0')}</button>`
       : `<button type="button" class="rund rund-s opskort-fav" data-h="kortFav" data-v="${r.id}" aria-pressed="${!!fav}" aria-label="Favorit: ${esc(r.titel)}">${ik(fav ? 'stjerne' : 'stjerne0')}</button>`}</div>
-  <div class="rakke opskort-knapper"><a class="knap mini hoved" data-tpid="opskort-lav" href="#/opskrifter/${r.id}/lav">▶ Lav retten trin for trin</a></div></article>`;
+  ${r.begraenset ? '<p class="lille opskort-knapper">Trinene står hos kilden</p>' : `<div class="rakke opskort-knapper"><a class="knap mini hoved" data-tpid="opskort-lav" href="#/opskrifter/${r.id}/lav">▶ Lav retten trin for trin</a></div>`}</article>`;
 
 // ---------- Lister ----------
 let L = {}; // data til den liste, der vises
 let FIL = null; // opskriftslistens søgning og filtre, så de overlever skiftet mellem listen alene og to ruder
-// «Mine egne»-knappen over søgefeltet: tændt som standard hver gang listen åbnes, medmindre man har slået det fra under Indstillinger
-const egneStandard = () => lager.hent('egneStandard', true) !== false;
+// Filtrene over søgefeltet (profiler fase 10, valg 13): Alle, Mine (jeg ejer den), Husstanden (de viste husstande) og Delt med mig (uden for husstanden).
+// Standarden vælges under Indstillinger. «Mine egne» (ikke importeret) er afløst.
+const VIS = ['alle', 'mine', 'hus', 'delt'];
+const visStandard = () => { const v = lager.hent('filterStandard', 'alle'); return VIS.includes(v) ? v : 'alle'; };
+const husOrd = () => !Profil.flere() ? 'Husstanden' : Profil.alle() ? 'Husstandene' : Profil.husNavn(Profil.husstandId()) || 'Husstanden';
+const visNavn = k => ({ alle: 'Alle', mine: 'Mine', hus: husOrd(), delt: 'Delt med mig' })[k];
+const VIS_TOM = { mine: 'Du ejer ingen opskrifter endnu. Tryk på «Ny opskrift».', hus: 'Der er ingen opskrifter i husstanden endnu.', delt: 'Ingen har delt en opskrift med dig endnu. Når en ven gør det, står den her.' };
+const visOk = r => L.vis === 'mine' ? r.ejer === Konto.aktivId() : L.vis === 'hus' ? Profil.viste().includes(r.husstand_id) : L.vis === 'delt' ? !!r.delt : true;
 const SOEG = { begge: ['Begge', 'Søg i navne og ingredienser'], navn: ['Navn', 'Søg i navne'], ing: ['Ingredienser', 'Søg i ingredienser'] };
 // To ruder: en indstilling under Indstillinger, gemt på enheden. Standard: slået til med mus (Mac), fra med touch. Virker kun på brede skærme.
 const BRED = matchMedia('(min-width: 1024px)');
@@ -699,16 +713,25 @@ async function liste(type, maal = app) {
   const id = visning, T = TYPER[type];
   if (maal === app) henter(); else maal.innerHTML = HENTER;
   await Profil.klar;
-  const [alleRader, ekstra, bil] = await Promise.all([
+  const [alleRader, ekstra, bil, , delt] = await Promise.all([
     api(`${type}?select=*&order=${type === 'opskrifter' ? 'titel' : 'oprettet.desc'}`),
     type === 'tips' ? api('opskrifter?select=id,titel,fremgangsmaade,ejer,husstand_id&order=titel') : type === 'opskrifter' ? Profil.favoritter() : [],
-    type === 'opskrifter' ? Billeder.hentForsider() : {}, type === 'opskrifter' && Katalog.sikr() // søgningen bruger kataloget
+    type === 'opskrifter' ? Billeder.hentForsider() : {}, type === 'opskrifter' && Katalog.sikr(), // søgningen bruger kataloget
+    type === 'opskrifter' && Konto.aktivId() ? Deling.delte() : []
   ]);
   if (id !== visning) return;
-  // Med login: opskrifterne i de viste husstande og ens egne. Tips: ens egne og husstandens (appens tips står kun i opskrifterne, valg 36). Rasmus ser også appens tips, så han kan rette dem.
-  const rader = type === 'opskrifter' ? alleRader.filter(Profil.opskriftVises) : !Konto.aktivId() ? alleRader : alleRader.filter(t => t.ejer ? Profil.tipVises(t) : Profil.erUdvikler());
+  // Med login: opskrifterne i de viste husstande, ens egne og dem, der er delt med en (delt). Tips: ens egne og husstandens (appens tips står kun i opskrifterne, valg 36). Rasmus ser også appens tips, så han kan rette dem.
+  let rader;
+  if (type === 'opskrifter') {
+    const d = new Map(delt.map(x => [x.id, x]));
+    rader = alleRader.filter(r => Profil.opskriftVises(r) || d.has(r.id)).map(r => Profil.opskriftVises(r) ? r : { ...r, delt: true });
+    const har = new Set(rader.map(r => r.id)), begr = delt.filter(x => !har.has(x.id)).map(x => ({ ...x, kilde: 'importeret', delt: true, begraenset: true }));
+    if (begr.length) { rader.push(...begr); rader.sort((a, b) => (a.titel || '').localeCompare(b.titel || '', 'da')); }
+    await Profil.indlaesNavne(delt.map(x => x.ejer)); // «Delt af …» på kortet
+    if (id !== visning) return;
+  } else rader = !Konto.aktivId() ? alleRader : alleRader.filter(t => t.ejer ? Profil.tipVises(t) : Profil.erUdvikler());
   const fil = type === 'opskrifter' && FIL ? FIL : {}, rude = maal !== app;
-  L = { type, rader, q: fil.q || '', kat: fil.kat || '', koekken: fil.koekken || '', kunFav: !!fil.kunFav, kunEgne: fil.kunEgne ?? egneStandard(), valgt: '', soeg: SOEG[lager.hent('soegtype', 'begge')] ? lager.hent('soegtype', 'begge') : 'begge', navne: {}, fav: new Set(), min: new Set(), bil };
+  L = { type, rader, q: fil.q || '', kat: fil.kat || '', koekken: fil.koekken || '', kunFav: !!fil.kunFav, vis: fil.vis ?? visStandard(), valgt: '', soeg: SOEG[lager.hent('soegtype', 'begge')] ? lager.hent('soegtype', 'begge') : 'begge', navne: {}, fav: new Set(), min: new Set(), bil };
   if (type === 'tips') L.iOpskrifter = tipsOpskrifter(rader, ekstra.filter(Profil.opskriftVises));
   if (type === 'opskrifter') { L.fav = new Set(ekstra.map(f => f.opskrift_id)); L.min = new Set((favArk() ? ekstra : ekstra.filter(Profil.erMin)).map(f => f.opskrift_id)); } // fav: filtret «Favoritter» (mine og husstandens). min: stjernen på kortet (med husstand: alle slags)
   const unik = n => [...new Set(rader.map(r => r[n]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'da')), kat = unik('kategori'), koek = unik('koekken');
@@ -717,8 +740,9 @@ async function liste(type, maal = app) {
   const valg = (id, h, navn, alle, liste, nu) => `<select id="${id}" data-hs="${h}" aria-label="${navn}"><option value="">${alle}</option>${liste.map(k => `<option${k === nu ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select>`;
   const soegKnap = `<button type="button" class="knap mini soeg-omfang" data-tpid="soeg-omfang" data-h="soegSkift" aria-label="Søg i: ${SOEG[L.soeg][0]}. Tryk for at skifte.">${SOEG[L.soeg][0]}</button>`;
   const favChip = `<button type="button" class="chip${L.kunFav ? ' valgt' : ''}" data-tpid="kun-favoritter" data-h="kunFav" aria-pressed="${L.kunFav}">${ik('stjerne')} Favoritter</button>`;
-  // Søg og filtrer (opdatering 6): «Mine egne» og «Favoritter» har en ring i deres farve. «Favoritter» står foran kategorierne (i ruden for sig, under valgfelterne).
-  const egneChip = `<div class="filter filter-egne" data-tpid="bjaelke-egne" role="group" aria-label="Filtre"><button type="button" class="chip${L.kunEgne ? ' valgt' : ''}" data-tpid="kun-egne" data-h="kunEgne" aria-pressed="${L.kunEgne}">${ik('blyant')} Mine egne</button></div>`;
+  // Søg og filtrer (opdatering 6, profiler fase 10): Alle, Mine, Husstanden og Delt med mig i én kapsel. «Favoritter» står foran kategorierne (i ruden for sig, under valgfelterne).
+  const egneChip = `<div class="filter filter-egne" data-tpid="bjaelke-egne" role="group" aria-label="Vis opskrifter"><div class="kapsel" data-glid=".chip.valgt">${VIS.map(k =>
+    `<button type="button" class="chip${L.vis === k ? ' valgt' : ''}" data-tpid="vis-${k}" data-h="visFilter" data-v="${k}" aria-pressed="${L.vis === k}">${esc(visNavn(k))}</button>`).join('')}</div></div>`;
   // Søgefeltet og «Begge / Navn / Ingredienser» hænger sammen i ét felt: valgene sidder lige under søgefeltet
   // Søgefeltet er én glasrække (felt M): skrivefeltet og en knap, der skifter mellem Begge, Navn og Ingredienser
   const soeg = `${egneChip}<div class="soegblok"><input id="soeg" data-tpid="soeg" type="search" placeholder="${SOEG[L.soeg][1]}" aria-label="Søg i opskrifter" autocomplete="off" value="${esc(fil.qr || '')}">${soegKnap}</div>`;
@@ -758,19 +782,19 @@ async function liste(type, maal = app) {
 }
 function tegnListe() {
   const { type, rader, q, kat, koekken, soeg } = L, T = TYPER[type];
-  if (type === 'opskrifter') FIL = { q, qr: ($('#soeg') || {}).value || '', kat, koekken, kunFav: L.kunFav, kunEgne: L.kunEgne };
+  if (type === 'opskrifter') FIL = { q, qr: ($('#soeg') || {}).value || '', kat, koekken, kunFav: L.kunFav, vis: L.vis };
   const iNavn = r => (r.titel || '').toLowerCase().includes(q), iIng = r => ingAf(r).some(i => Katalog.soegeord(i).some(t => t.includes(q))); // også aliaser, varianter og fællesnavn
-  const vis = rader.filter(r => (!kat || r.kategori === kat) && (!koekken || r.koekken === koekken) && (!L.kunFav || L.fav.has(r.id)) && (type !== 'opskrifter' || !L.kunEgne || kildeAf(r) === 'egen') &&
+  const vis = rader.filter(r => (!kat || r.kategori === kat) && (!koekken || r.koekken === koekken) && (!L.kunFav || L.fav.has(r.id)) && (type !== 'opskrifter' || visOk(r)) &&
     (!q || (type !== 'opskrifter' || soeg === 'navn' ? iNavn(r) : soeg === 'ing' ? iIng(r) : iNavn(r) || iIng(r))));
   let bogstav = ''; // bogstav-overskrifter, når listen står i alfabetisk orden uden søgning
   if (type === 'tips' && Konto.aktivId()) return tegnTips(vis); // med login: «Dine tips», «Fra husstanden» (og appens for Rasmus)
   $('#liste').innerHTML = vis.length ? vis.map(r => {
     if (type === 'opskrifter') {
       const b = (r.titel || '').trim().charAt(0).toLocaleUpperCase('da'), ny = !q && b !== bogstav; bogstav = b;
-      return (ny ? `<h3 class="oplist-bogstav">${esc(b)}</h3>` : '') + opskriftKort(r, { fav: L.min.has(r.id), bil: L.bil[r.id], valgt: r.id === L.valgt });
+      return (ny ? `<h3 class="oplist-bogstav">${esc(b)}</h3>` : '') + opskriftKort(r, { fav: r.begraenset ? undefined : L.min.has(r.id), bil: L.bil[r.id], valgt: r.id === L.valgt });
     }
     return tipKort(r);
-  }).join('') : `<p class="tomt">${rader.length ? (L.kunFav && !q && !kat && !koekken ? 'Du har ingen favoritter endnu. Tryk på stjernen i en opskrift.' : type === 'opskrifter' && L.kunEgne && rader.some(r => kildeAf(r) === 'importeret') ? 'Ingen af dine egne opskrifter passer. Tryk på «Mine egne» for at se de importerede også.' : 'Ingen opskrifter passer. Prøv et andet ord.') : T.tom}</p>`;
+  }).join('') : `<p class="tomt">${rader.length ? (L.kunFav && !q && !kat && !koekken ? 'Du har ingen favoritter endnu. Tryk på stjernen i en opskrift.' : type === 'opskrifter' && L.vis !== 'alle' && !q && !kat && !koekken && !L.kunFav ? VIS_TOM[L.vis] : type === 'opskrifter' && L.vis !== 'alle' ? `Ingen opskrifter under «${esc(visNavn(L.vis))}» passer. Tryk på «Alle» for at se dem alle.` : 'Ingen opskrifter passer. Prøv et andet ord.') : T.tom}</p>`;
 }
 // Et tip-kort. Egne tips (og appens for Rasmus) kan tilpasses og slettes. Husstandens viser, hvem der skrev det.
 const TIP_STATUS = { personlig: 'Kun dig og husstanden kan se det.', foreslaaet: 'Foreslået til appens tips. Venter på Rasmus.', afvist: 'Ikke med i appens tips. Du og husstanden kan stadig se det.' };
@@ -780,7 +804,7 @@ function tipKort(r) {
   return `<article class="kort" data-tpid="tip-kort" id="tip-${r.id}">${r.titel ? `<strong>${esc(r.titel)}</strong>` : ''}<p class="tekst">${esc(r.tekst)}</p>
     ${til.length ? `<p class="lille">Bruges i: ${til.map(o => `<a href="#/opskrifter/${o.id}">${esc(o.titel)}</a>`).join(', ')}</p>` : ''}
     ${af ? `<p class="lille tip-af"><span class="ko-ikon" aria-hidden="true">${ik(af.ikon || 'person')}</span> <span data-tpdata>${esc(af.navn)}</span></p>` : ''}
-    ${mig && r.ejer === mig && TIP_STATUS[r.status] ? `<p class="lille">${TIP_STATUS[r.status]}</p>` : ''}${egen ? knapper('tips', r.id) : ''}</article>`;
+    ${mig && r.ejer === mig && TIP_STATUS[r.status] ? `<p class="lille">${TIP_STATUS[r.status]}</p>` : ''}${egen ? knapper('tips', r.id, TipForslag.knap(r)) : ''}</article>`;
 }
 function tegnTips(vis) {
   const mig = Konto.aktivId(), g = [['Dine tips', vis.filter(t => t.ejer === mig)], ['Fra husstanden', vis.filter(t => t.ejer && t.ejer !== mig)]];
@@ -812,18 +836,24 @@ async function opskriftSide(rid, maal = app) {
   if (iRude) maal.innerHTML = HENTER; else henter();
   const q = `opskrift_id=eq.${enc(rid)}`;
   await Profil.klar;
-  const [rr, tips, fav, stj, bil] = await Promise.all([
+  const [rr, tips, fav, stj, bil, modt] = await Promise.all([
     api(`opskrifter?id=eq.${enc(rid)}&select=*`), api('tips?select=*&order=oprettet.desc'),
-    Profil.favoritter('id,profil_id,husstand_id', q), hentSvar(q), Billeder.hentFor(rid), Katalog.sikr() // navnene kommer fra kataloget
+    Profil.favoritter('id,profil_id,husstand_id', q), hentSvar(q), Billeder.hentFor(rid),
+    Konto.aktivId() ? api(`opskrift_modtagere?${q}&select=profil_id`).catch(() => []) : [], Katalog.sikr() // navnene kommer fra kataloget
   ]);
   if (id !== visning) return;
   const r = rr[0];
-  if (r) await Profil.indlaesNavne([r.ophav]); // navnet i mærket «[navn]s opskrift»
+  if (r) await Profil.indlaesNavne([r.ophav, r.ejer]); // navnet i mærket «[navn]s opskrift» og «Delt med dig af …»
+  if (!r && Konto.aktivId()) { // en importeret opskrift, delt uden for husstanden: kun navn, ingredienser, noter og kilde (valg 22)
+    const d = await Deling.begraenset(rid).catch(e => { console.error(e); return null; });
+    if (id !== visning) return;
+    if (d) return Deling.begraensetSide({ ...d, kilde: 'importeret' }, maal);
+  }
   if (!r) { if (maal !== app) maal.innerHTML = '<p class="tomt">Opskriften findes ikke længere. Vælg en anden i listen.</p>'; else info('Opskriften findes ikke længere.<br><a href="#/opskrifter">Tilbage til Opskrifter</a>'); return; }
   const venter = await ordnVedAabning(r); // regler bruges stille; resten spørges der om i et felt øverst
   S = { r, tips: tips.filter(Profil.tipVises), fav: fav.some(Profil.erMin), favs: fav, stj, bil, port: portValg[rid] || r.portioner || 4 };
   kendteBegreber = begreberAf(S.tips);
-  const mig = Konto.aktivId(), deling = mig && r.ejer === mig ? (r.husstand_id ? `Delt med husstanden <span data-tpdata>${esc(Profil.husNavn(r.husstand_id) || 'du ikke er med i mere')}</span>.` : 'Privat. Kun du kan se den.') : '';
+  const mig = Konto.aktivId(), deling = Deling.linje(r, modt.length), ude = !!mig && r.ejer !== mig && !Profil.erMedlem(r.husstand_id); // ude: delt med en uden for husstanden
   const c = chips(r);
   maal.innerHTML = `${iRude ? rudeLuk() : Ikoner.tilbage(opskriftFra || '#/opskrifter', 'skaerm')}
     ${vaerktoej(Profil.kanRette(r) ? `<a class="knap tilpas" data-tpid="rediger" href="#/opskrifter/${r.id}/rediger">${ik('blyant')} Tilpas</a>` : '')}
@@ -832,6 +862,7 @@ async function opskriftSide(rid, maal = app) {
       ${mig ? '' : `<button id="favknap" data-tpid="favorit" class="favknap skaerm" data-h="favorit" aria-pressed="${S.fav}" aria-label="Favorit">${ik(S.fav ? 'stjerne' : 'stjerne0')}</button>`}</div>
     ${c.length ? `<p class="chips opsk-felt" data-tpid="opsk-chips">${c.map(x => x.kl ? `<span class="${x.kl}">${x.t}</span>` : `<span>${x}</span>`).join('')}</p>` : ''}
     ${deling ? `<p class="lille opsk-felt" data-tpid="opsk-deling">${deling}</p>` : ''}
+    ${mig && r.ejer === mig ? `<button type="button" class="knap skaerm" data-tpid="hvem-kan-se" data-h="hvemKanSe" aria-haspopup="dialog">${ik('laas')} Hvem kan se den?</button>` : ''}
     ${r.fjernet && mig && r.ejer === mig ? `<p class="fejlboks skaerm" data-tpid="opsk-fjernet">Rasmus har fjernet opskriften efter en anmeldelse. Kun du kan se den. Se hvorfor, og klag, under <a href="#/profil/beskeder">Beskeder</a>.</p>` : ''}
     ${mig ? `<div class="opsk-felt skaerm" data-tpid="opsk-favoritter">${favKnapper(r.id, fav, r.husstand_id)}</div>` : ''}
     ${r.beskrivelse ? `<p class="tekst opsk-felt" data-tpid="opsk-beskrivelse">${esc(r.beskrivelse)}</p>` : ''}
@@ -846,9 +877,13 @@ async function opskriftSide(rid, maal = app) {
     <ul class="ing" id="ing"></ul></section><section class="opsk-felt" data-tpid="opsk-trin">
     <h2 class="opsk">Sådan gør du</h2>
     <div id="trin"></div></section></div>
-    <div class="opsk-felt skaerm" data-tpid="opsk-smag"><h2 class="skaerm opsk">Hvordan smagte det?</h2>
-    <div id="stjerner" class="skaerm"></div></div>
-    <div class="rakke skaerm"><a class="knap" data-tpid="opdater-claude" href="#/opdater/${r.id}">${ik('gnist')} Opdater med Claude</a>
+    ${r.noter ? `<section class="opsk-felt" data-tpid="opsk-noter"><h2 class="opsk">Noter</h2><p class="tekst" data-tpdata>${esc(r.noter)}</p></section>` : ''}
+    ${r.kilde_url ? `<p class="lille opsk-felt" data-tpid="opsk-kildelink">Kilde: <a href="${esc(r.kilde_url)}" target="_blank" rel="noopener noreferrer" data-tpdata>${esc(vaert(r.kilde_url))}</a></p>`
+      : kildeAf(r) === 'importeret' && Profil.kanRette(r) ? '<p class="lille skaerm" data-tpid="opsk-ingen-kilde">Kilden er ikke gemt. Tryk på «Tilpas», og sæt linket ind under «Link til kilden».</p>' : ''}
+    ${ude ? '' : `<div class="opsk-felt skaerm" data-tpid="opsk-smag"><h2 class="skaerm opsk">Hvordan smagte det?</h2>
+    <div id="stjerner" class="skaerm"></div></div>`}
+    <div class="rakke skaerm">${Profil.kanRette(r) ? `<a class="knap" data-tpid="opdater-claude" href="#/opdater/${r.id}">${ik('gnist')} Opdater med Claude</a>` : ''}
+      ${ude && r.maa_kopieres ? `<button class="knap" data-tpid="kopier" data-h="kopierTilMine" data-v="${r.id}">${ik('plus')} Kopiér til mine</button>` : ''}
       <button class="knap" data-h="print">Print</button>
       ${mig && !Profil.erUdvikler() && Anmeld.valgFor(r, appTipsI(r)).length ? `<button class="knap" data-tpid="anmeld" data-h="anmeld">${ik('flag')} Anmeld</button>` : ''}</div>
     ${Profil.kanSlette(r) ? `<div class="rakke skaerm sletrakke"><button class="knap slet" data-tpid="slet" data-h="slet" data-v="opskrifter:${r.id}">${ik('slet')} Slet opskriften</button></div>` : ''}`;
@@ -1126,6 +1161,7 @@ function felt(f, rad, ekstra) {
     input = `<input ${m} type="text" value="${esc(v)}" autocomplete="off">
       <div class="katvalg" role="group" aria-label="Forslag til ${ko ? 'køkken' : 'kategori'}">${kat.map(k => `<button type="button" class="chip${k.toLowerCase() === nu ? ' valgt' : ''}" data-h="vaelgKat" data-f="${f.n}" data-v="${esc(k)}">${esc(k)}</button>`).join('')}</div>`;
   }
+  else if (f.t === 'url') input = `<input ${m} type="url" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://…" value="${esc(v)}" autocomplete="off">`;
   else input = `<input ${m} type="text" value="${esc(v)}" autocomplete="off">`;
   return `<label for="f_${f.n}">${f.l}${f.kraevet ? '' : ' <span>(kan springes over)</span>'}</label>
     ${f.hint ? `<small>${f.hint}</small>` : ''}${input}`;
@@ -1143,7 +1179,8 @@ function laesFelter(form, felter, visFejl) {
       const n = v === '' ? null : Number(v);
       if (n !== null && !(Number.isInteger(n) && n >= 0)) { visFejl(`«${f.l}» skal være et helt tal, fx 4.`); el.focus(); return null; }
       data[f.n] = n;
-    } else data[f.n] = v === '' ? null : v;
+    } else if (f.t === 'url' && v && !/^https?:\/\/\S+$/i.test(v)) { visFejl(`«${f.l}» skal starte med https:// eller http://, fx https://eksempel.dk/opskrift.`); el.setAttribute('aria-invalid', 'true'); el.focus(); return null; }
+    else data[f.n] = v === '' ? null : v;
   }
   return data;
 }
@@ -1483,8 +1520,9 @@ function mereSide() {
     <p class="lille">Auto følger din telefon.</p>
     <label class="skift"><input type="checkbox" data-tpid="vis-hjaelper" id="vishj" ${Hjaelper.skjult() ? '' : 'checked'}> <span>Vis hjælperen</span></label>
     <label class="skift"><input type="checkbox" data-tpid="lyde" id="lydtil" ${Lyd.til() ? 'checked' : ''}> <span>Lyde</span></label>
-    <label class="skift"><input type="checkbox" data-tpid="egne-standard" id="egnestd" ${egneStandard() ? 'checked' : ''}> <span>Vis kun mine egne opskrifter som standard</span></label>
-    <p class="lille">Knappen «Mine egne» over søgefeltet er tændt, hver gang du åbner opskrifterne. Slå fra, hvis de importerede også skal vises.</p>
+    <label for="filterstd">Standardfilter i opskrifter</label>
+    <small id="filterstd-hint">Det filter, der er valgt, når du åbner opskrifterne.</small>
+    <select id="filterstd" data-tpid="egne-standard" aria-describedby="filterstd-hint">${VIS.map(k => `<option value="${k}"${visStandard() === k ? ' selected' : ''}>${esc(visNavn(k))}</option>`).join('')}</select>
     <div class="kun-bred"><label class="skift"><input type="checkbox" id="toruder" ${toRuder() ? 'checked' : ''}> <span>Vis to ruder</span></label>
     <p class="lille">Når du åbner en opskrift: listen til venstre og opskriften til højre.</p></div>
     ${Glas.html()}
@@ -1502,7 +1540,7 @@ function mereSide() {
   }));
   $('#vishj').addEventListener('change', e => Hjaelper.vis(e.target.checked));
   $('#toruder').addEventListener('change', e => { lager.gem('toRuder', e.target.checked); toast(e.target.checked ? 'To ruder er slået til' : 'To ruder er slået fra'); });
-  $('#egnestd').addEventListener('change', e => { lager.gem('egneStandard', e.target.checked); toast(e.target.checked ? 'Kun dine egne vises som standard' : 'Alle opskrifter vises som standard'); });
+  $('#filterstd').addEventListener('change', e => { lager.gem('filterStandard', e.target.value); FIL = null; toast(`«${visNavn(e.target.value)}» er valgt, når du åbner opskrifterne`); });
   $('#lydtil').addEventListener('change', e => { Lyd.saet(e.target.checked); Lyd.spil('klik'); });
   Hjaelper.side([
     { tekst: 'Vælg lyst eller mørkt udseende.', maal: 'udseende', bev: 'salto' },
@@ -1535,7 +1573,12 @@ const H = {
   },
   katValg(el) { L.kat = el.value; tegnListe(); },
   koekkenValg(el) { L.koekken = el.value; tegnListe(); },
-  kunEgne(el) { L.kunEgne = !L.kunEgne; el.classList.toggle('valgt', L.kunEgne); el.setAttribute('aria-pressed', L.kunEgne); tegnListe(); },
+  visFilter(el) {
+    L.vis = el.dataset.v;
+    el.parentNode.querySelectorAll('.chip[data-h=visFilter]').forEach(c => { c.classList.toggle('valgt', c === el); c.setAttribute('aria-pressed', c === el); });
+    Glid.saet(el.parentNode, el);
+    tegnListe();
+  },
   kunFav(el) { L.kunFav = !L.kunFav; el.classList.toggle('valgt', L.kunFav); el.setAttribute('aria-pressed', L.kunFav); tegnListe(); },
   kat(el) {
     L.kat = el.dataset.v;

@@ -2,6 +2,18 @@
 
 Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
 
+## 2.47.0 · Profiler, fase 10: venner og deling uden for husstanden
+- **Venner** (Profil › Venner, `#/profil/venner`): venneanmodninger med «Ja tak» og «Nej tak», dine venner med «Fjern», anmodninger, der venter, «Dit venne-link» med QR-kode og «Del», «Kan findes ved søgning» (slået fra for alle) og søgning efter navn (kun navn og ikon). Fjerner man en ven, kan I ikke se de opskrifter, I har delt med hinanden.
+- **Links:** `#/ven/<token>` og `#/del/<token>` viser, hvem linket er fra, og hvad det er, før man siger ja. Uden login huskes linket til efter log ind. Har den anden allerede spurgt, bliver I venner med det samme.
+- **«Hvem kan se den?»** (kun ejeren, knap under titlen): husstand eller privat, alle venner eller udvalgte, personer med et engangslink, «Send til en person» (link og QR, virker én gang i 14 dage), «Må kopieres» og «Giv opskriften videre». Linjen under titlen siger, hvem opskriften er delt med.
+- **Delt med dig:** en opskrift uden for husstanden kan ikke tilpasses og har «Kopiér til mine» (hvis tilladt) og «Anmeld». En importeret opskrift viser kun navn, ingredienser, ejerens noter, egne billeder og et link til kilden med teksten «Trinene og billederne fra kilden deles ikke uden for husstanden».
+- **Filtrene** «Alle», «Mine», «Husstanden» og «Delt med mig» afløser «Mine egne». Med flere husstande står husstandens navn på knappen. «Standardfilter i opskrifter» under Indstillinger (standard: Alle). Kortet viser «Privat» med en lås og «Delt af …».
+- **Noter og kilde:** felterne «Dine noter» og «Link til kilden» i formularen. Import fra et link gemmer linket, og billedet fra kilden markeres `fra_kilde`. Opskriften viser noterne og kilden, og en importeret uden kilde siger «Kilden er ikke gemt».
+- **Tips:** «Foreslå til alle» (ark med betingelserne), «Træk forslaget tilbage», og for Rasmus «Læg i appens tips». Værkstedet › Foreslåede tips: Godkend, Godkend med rettelse og Afvis med begrundelse. Ejeren får svaret under Beskeder.
+- **Invitér** til en husstand viser nu også en QR-kode (samme ark som venne-linket).
+- Database (`supabase/profiler/10-deling.sql`, 2 migrationer): `tip_svar`, `mine_venner`, `ven_fjern`, `opskrift_del`, `opskrift_modtagere_vis`, `tip_godkend` (med rettelse) og `tip_afvis` (med begrundelse), `link_brug` (venne-link), `opskrift_kopier` (en kopi af en importeret får kun det, man må se), `delt_med_mig` (med `maa_kopieres`). Eksport, «Slet konto» og det daglige job kender `tip_svar`. Testmatrix `10-testmatrix.sql`: 96 ok. REST og lageret `10-rest-test.py`: 41 ok.
+- Beslutninger: ved godkendelse fjernes tippets link til en opskrift (den kan være privat). En kopi tager ikke billeder med. Opskrifter uden for husstanden har ikke «Hvordan smagte det?» og «Opdater med Claude».
+
 ## 2.46.1 · Fase 9: rapportens skabelon, formularer og skærmlæser
 - **Rapporten** hentes som en zip-fil med CSV-filer delt som Kommissionens skabelon (forordning 2024/2835, bilag I): del 1, 3, 4, 5, 6, 7, 8 og 11 med kolonner og indikatorer skrevet af efter EUR-Lex. Anmeldelser står pr. kategori (kategori 1-17), og klager pr. type. Den officielle CSV-fil kan ikke hentes fra skyen, så del 8 og 11 er ikke sammenlignet ord for ord.
 - **Arket «Anmeld» og «Klag»:** «Alle felter skal udfyldes» øverst. Ved en fejl får feltet (eller gruppen af valg) `aria-invalid` og peger på fejlboksen, som i `konti.js`.

@@ -34,6 +34,7 @@ const Profil = (() => {
     P.husstande.filter(h => ids.includes(h.id)).forEach(h => h.medlemmer.forEach(x => { if (x.godkendt) m.set(x.id, x); }));
     return m;
   }
+  const erMedlem = h => !!h && P.husstande.some(x => x.id === h);
   const medlem = id => { for (const h of P.husstande) { const x = h.medlemmer.find(m => m.id === id); if (x) return x; } return null; };
   // Hvad den aktive konto ser og må (databasen afgør det. Her vælger appen kun, hvad der vises, så længe de gamle åbne regler står til fase 7)
   const opskriftVises = r => !mig() || r.ejer === mig() || viste().includes(r.husstand_id);
@@ -106,9 +107,9 @@ const Profil = (() => {
     hent.catch(console.error).finally(klarOK);
     api('rpc/konto_set', { method: 'POST', body: {} }).catch(console.error); // «sidst set»: en konto uden login i 24 måneder slettes (valg 35)
     await Promise.race([hent.catch(() => {}), new Promise(r => setTimeout(r, 3000))]);
-    // En invitation, man åbnede, før man loggede ind
+    // Et link (invitation, venne-link, opskrift), man åbnede, før man loggede ind
     const v = lager.hent('ventendeLink', null);
-    if (v) { lager.fjern('ventendeLink'); history.replaceState(null, '', location.pathname + '#/invitation/' + enc(v)); }
+    if (v) { lager.fjern('ventendeLink'); history.replaceState(null, '', location.pathname + (String(v).startsWith('#/') ? v : '#/invitation/' + enc(v))); }
   }
 
   // ---------- Favoritter (valg 37): personlige og husstandens ----------
@@ -147,10 +148,12 @@ const Profil = (() => {
     const k = Konto.aktiv();
     if (k) await Promise.race([klar, new Promise(r => setTimeout(r, 1500))]);
     const navn = (k && (P.navn || k.navn)) || '', ikon = (k && (P.ikon || k.ikon)) || 'person';
-    let tilbud = [], anm = null;
-    if (k) await Promise.all([Privatliv.tilbud().then(t => { tilbud = t; }), Anmeld.hent().then(m => { anm = m; })].map(p => p.catch(e => console.error(e))));
-    const venter = tilbud.length ? (tilbud.length === 1 ? 'Et tilbud om en opskrift venter på dit svar' : `${tilbud.length} tilbud om opskrifter venter på dit svar`)
-      : Anmeld.antal(anm) ? 'Anmeldelser og afgørelser' : '';
+    let tilbud = [], anm = null, ven = null, svar = [];
+    if (k) await Promise.all([Privatliv.tilbud().then(t => { tilbud = t; }), Anmeld.hent().then(m => { anm = m; }), Deling.hentVenner().then(v => { ven = v; }),
+      TipForslag.svar().then(s => { svar = s; })].map(p => p.catch(e => console.error(e))));
+    const n = tilbud.length + (ven ? ven.til_mig.length : 0);
+    const venter = n ? (n === 1 ? 'Noget venter på dit svar' : `${n} ting venter på dit svar`) : Anmeld.antal(anm) || svar.length ? 'Svar og afgørelser' : '';
+    const venTekst = !ven ? '' : !ven.maa_venner ? 'Kræver lov fra en forælder' : ven.venner.length ? `${ven.venner.length} ${ven.venner.length === 1 ? 'ven' : 'venner'}` : 'Find venner, og del opskrifter';
     const v = valgt(), husnavne = flere() ? `Viser ${v === 'alle' ? 'alle husstande' : husNavn(v)}` : P.husstande.map(h => h.navn).join(', ');
     app.innerHTML = `${Ikoner.tilbage('#/')}
       <h2>Profil</h2>
@@ -166,6 +169,7 @@ const Profil = (() => {
       <div class="pr-liste">
         ${venter ? link('#/profil/beskeder', 'gryde', 'Beskeder', venter, 'pr-beskeder') : ''}
         ${k ? link('#/profil/husstande', 'hus', 'Husstande', husnavne || 'Du er ikke med i en husstand endnu', 'pr-husstande') : ''}
+        ${k ? link('#/profil/venner', 'person', 'Venner', venTekst, 'pr-venner') : ''}
         ${link('#/profil/konti', 'laas', 'Konti på denne enhed', '', 'pr-konti')}
         ${link('#/profil/indstillinger', 'tandhjul', 'Indstillinger', 'Udseende, lyde og hjælperen', 'pr-indstillinger')}
         ${k ? link('#/profil/privatliv', 'hent', 'Privatliv og data', 'Hent dine data, slet konto', 'pr-privatliv') : ''}
@@ -351,23 +355,10 @@ const Profil = (() => {
     try { t = await api('rpc/link_opret', { method: 'POST', body: { art: 'husstand', husstand: hid } }); }
     catch (e) { console.error(e); knap.disabled = false; return fejlbesked(ingenNet(e) ? 'Ingen forbindelse. Tjek nettet, og prøv igen.' : 'Linket blev ikke lavet. Prøv igen om lidt.'); }
     knap.disabled = false;
-    const url = location.origin + location.pathname + '#/invitation/' + enc(t);
-    const d = ark(`<h2>Invitér til husstanden</h2>
-      <p class="lille">Send linket til den, du vil invitere. Den, der åbner det og siger ja, kommer med i husstanden. Linket virker i 14 dage.</p>
-      <p class="lille">Kogebogen er stadig lukket for nye konti. Den, du inviterer, skal også have en invitation fra Rasmus for at kunne oprette sig.</p>
-      <label for="pr-url">Linket</label>
-      <input id="pr-url" type="text" readonly value="${esc(url)}" autocomplete="off">
-      <div class="rakke"><button class="knap annuller" type="button" data-tpid="fortryd" data-h="lukArk">Luk</button>
-        ${navigator.share ? '<button class="knap" type="button" id="pr-del">Del</button>' : ''}
-        <button class="knap hoved" type="button" id="pr-kopier">${ik('tjek')} Kopiér linket</button></div>`);
-    $('.ark-bag', d).addEventListener('click', lukArk);
-    $('#pr-url', d).addEventListener('focus', e => e.target.select());
-    $('#pr-kopier', d).addEventListener('click', async () => {
-      try { await navigator.clipboard.writeText(url); toast('Linket er kopieret'); }
-      catch (e) { const f = $('#pr-url'); f.focus(); f.select(); toast('Markér linket, og kopiér det'); }
-    });
-    const del = $('#pr-del', d);
-    if (del) del.addEventListener('click', () => navigator.share({ title: 'Kogebogen', text: 'Du er inviteret til min husstand i Kogebogen.', url }).catch(() => {}));
+    Deling.linkArk({ titel: 'Invitér til husstanden', url: location.origin + location.pathname + '#/invitation/' + enc(t), qrNavn: 'QR-kode med invitationen',
+      delTekst: 'Du er inviteret til min husstand i Kogebogen.',
+      tekst: `<p class="lille">Send linket til den, du vil invitere, eller lad dem skanne QR-koden. Den, der åbner det og siger ja, kommer med i husstanden. Linket virker i 14 dage.</p>
+        <p class="lille">Kogebogen er stadig lukket for nye konti. Den, du inviterer, skal også have en invitation fra Rasmus for at kunne oprette sig.</p>` });
   }
 
   // ---------- Invitationen (#/invitation/<token>) ----------
@@ -435,6 +426,6 @@ const Profil = (() => {
   });
 
   return { start, klar, side, husstande, husstand, forlad, invitation, indAendret, navIkon, erUdvikler, husstandId, husstandFelt, favoritter, saetFavorit, erMin, ikonValg, tilfaeldigtIkon, indlaesNavne, maerkeTekst,
-    flere, alle, viste, valgt, husNavn, medlemmer, medlem, arbejdsHus, saetArbejdsHus, opskriftVises, kanRette, kanSlette, tipVises, husVaelger, mig,
+    flere, alle, viste, valgt, husNavn, erMedlem, alleHus: () => P.husstande, medlemmer, medlem, arbejdsHus, saetArbejdsHus, opskriftVises, kanRette, kanSlette, tipVises, husVaelger, mig,
     navn: () => P.navn || (Konto.aktiv() || {}).navn || '', navnPaa: id => navne[id] || '' };
 })();
