@@ -2,6 +2,15 @@
 
 Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
 
+## 2.47.3 · Fase 10: rettelser efter gennemgangen af navigation og brugbarhed
+- **Beskeder på forsiden:** et kort, når en venneanmodning eller et tilbud venter på dit svar (sidekort S6). Intet tal på fanen.
+- **«Hvem kan se den?»:** «Send til en person» og «Giv opskriften videre» gemmer først dine valg, så intet går tabt. Linjen om delingen og knappen «Skift» står på én række.
+- **Delte importerede opskrifter:** «Lav retten trin for trin» og «Min favorit» virker nu (trin for trin henter fra `delt_med_mig()`).
+- **Filtrene:** alle fire kan ses fra 360 px. Smallere skærme ruller med udtoning.
+- **Landingssider før login** viser afsenderens navn og hvad linket er (`link_kort`, kun for et gyldigt link).
+- **Venner:** uden venner står venne-link og søgning øverst. Teksten under «Kan findes ved søgning» følger kontakten.
+- **Tips:** «Foreslå til alle» står på sin egen række under Tilpas og Slet.
+
 ## 2.47.2 · Fase 10: trinene deles
 - **Rasmus' valg (mulighed 2):** en importeret opskrift deles uden for husstanden med navn, ingredienser, portioner, trin, noter og kildelink. Kun billedet fra kilden (`fra_kilde`) vises stadig kun i husstanden. Lovgivning §4: ingrediensliste og fremgangsmåde er som udgangspunkt ikke beskyttet, fotos er (vurdering, ikke juridisk rådgivning).
 - `delt_med_mig()` giver også `fremgangsmaade` og `portioner`, og en kopi får trin og portioner med. Privatlivstekst og vilkår er rettet (ikke væsentligt for brugeren, `Om.VERSION` uændret).

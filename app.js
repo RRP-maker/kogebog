@@ -615,6 +615,7 @@ async function forside() {
       <a class="fane f1" href="#/opskrifter"><span aria-hidden="true">${ik('gryde')}</span>Opskrifter</a>
       <a class="fane f3" href="#/tips"><span aria-hidden="true">${ik('paere')}</span>Tips</a>
     </nav>
+    <div id="fs-beskeder"></div>
     <h2>Favoritter</h2>
     <div id="favoritter"><p class="lille henter-sen">Henter…</p></div>`;
   Hjaelper.side([
@@ -622,6 +623,7 @@ async function forside() {
     { tekst: 'Her er Tips. Det er små råd til køkkenet.', maal: 'forside|tips', bev: 'skridt' },
     { tekst: 'Dine favoritter står her. Tryk på stjernen i en opskrift.', maal: 'forside|favoritter', bev: 'rul' }]);;
   tilfoejTilHjem();
+  if (Konto.aktivId()) beskedKort(id);
   const [fav, ops, bil] = await Promise.all([Profil.favoritter(), api('opskrifter?select=id,titel,kategori,koekken,svaerhed,tid_minutter&order=titel'), Billeder.hentForsider()]);
   if (id !== visning) return;
   // Med login: «Mine favoritter» og en gruppe pr. vist husstand (med navnet, når man er i flere). Uden login én liste som før.
@@ -634,6 +636,13 @@ async function forside() {
     $('#favoritter').innerHTML = (m.length ? `<h3>Mine favoritter</h3>${kort(m)}` : '') + grupper.map(([h, l]) => `<h3>Husstandens favoritter${Profil.flere() ? ` · <span data-tpdata>${esc(Profil.husNavn(h))}</span>` : ''}</h3>${kort(l)}`).join('')
       || '<p class="tomt">Du har ingen favoritter endnu. Tryk på «Min favorit» eller «Husstandens favorit» i en opskrift.</p>';
   }
+}
+// Kortet «Beskeder» på forsiden (sidekort S6): kun når noget venter på ens svar (venneanmodninger og tilbud om opskrifter). Intet tal på fanen.
+async function beskedKort(id) {
+  const [t, v] = await Promise.all([Privatliv.tilbud().catch(() => []), Deling.hentVenner().catch(() => null)]);
+  const n = t.length + (v ? v.til_mig.length : 0), el = $('#fs-beskeder');
+  if (id !== visning || !el || !n) return;
+  el.innerHTML = `<a class="knap pr-link fs-beskeder" data-tpid="forside-beskeder" href="#/profil/beskeder"><span class="pr-link-i">${ik('gryde')}</span><span class="pr-link-t">Beskeder<small data-tpdata>${n === 1 ? 'Noget venter på dit svar' : `${n} ting venter på dit svar`}</small></span></a>`;
 }
 // iPhone/iPad i en browser (ikke som app på hjemmeskærmen): Hjælperen viser, hvordan man lægger Kogebog på hjemmeskærmen. Én gang pr. gang siden åbnes.
 let hjemVist = false;
@@ -668,7 +677,7 @@ const opskriftKort = (r, { fav, bil, mangler, valgt } = {}) => `<article class="
       <span class="opskort-meta">${mangler ? esc('Mangler: ' + mangler.join(', ')) : [r.tid_minutter && `<span>${ik('ur')} ${r.tid_minutter} min</span>`, r.svaerhed && `<span aria-label="Sværhed ${r.svaerhed} af 5">${stjernetekst(r.svaerhed)}</span>`].filter(Boolean).join('')}</span></div>
     ${fav === undefined ? '' : favArk() ? `<button type="button" class="rund rund-s opskort-fav" data-h="kortFav" data-v="${r.id}" aria-haspopup="dialog" aria-label="Favoritter: ${esc(r.titel)}${fav ? '. Er en favorit' : ''}">${ik(fav ? 'stjerne' : 'stjerne0')}</button>`
       : `<button type="button" class="rund rund-s opskort-fav" data-h="kortFav" data-v="${r.id}" aria-pressed="${!!fav}" aria-label="Favorit: ${esc(r.titel)}">${ik(fav ? 'stjerne' : 'stjerne0')}</button>`}</div>
-  ${r.begraenset ? '' : `<div class="rakke opskort-knapper"><a class="knap mini hoved" data-tpid="opskort-lav" href="#/opskrifter/${r.id}/lav">▶ Lav retten trin for trin</a></div>`}</article>`;
+  ${r.begraenset && !r.fremgangsmaade ? '' : `<div class="rakke opskort-knapper"><a class="knap mini hoved" data-tpid="opskort-lav" href="#/opskrifter/${r.id}/lav">▶ Lav retten trin for trin</a></div>`}</article>`;
 
 // ---------- Lister ----------
 let L = {}; // data til den liste, der vises
@@ -791,7 +800,7 @@ function tegnListe() {
   $('#liste').innerHTML = vis.length ? vis.map(r => {
     if (type === 'opskrifter') {
       const b = (r.titel || '').trim().charAt(0).toLocaleUpperCase('da'), ny = !q && b !== bogstav; bogstav = b;
-      return (ny ? `<h3 class="oplist-bogstav">${esc(b)}</h3>` : '') + opskriftKort(r, { fav: r.begraenset ? undefined : L.min.has(r.id), bil: L.bil[r.id], valgt: r.id === L.valgt });
+      return (ny ? `<h3 class="oplist-bogstav">${esc(b)}</h3>` : '') + opskriftKort(r, { fav: L.min.has(r.id), bil: L.bil[r.id], valgt: r.id === L.valgt });
     }
     return tipKort(r);
   }).join('') : `<p class="tomt">${rader.length ? (L.kunFav && !q && !kat && !koekken ? 'Du har ingen favoritter endnu. Tryk på stjernen i en opskrift.' : type === 'opskrifter' && L.vis !== 'alle' && !q && !kat && !koekken && !L.kunFav ? VIS_TOM[L.vis] : type === 'opskrifter' && L.vis !== 'alle' ? `Ingen opskrifter under «${esc(visNavn(L.vis))}» passer. Tryk på «Alle» for at se dem alle.` : 'Ingen opskrifter passer. Prøv et andet ord.') : T.tom}</p>`;
@@ -804,7 +813,7 @@ function tipKort(r) {
   return `<article class="kort" data-tpid="tip-kort" id="tip-${r.id}">${r.titel ? `<strong>${esc(r.titel)}</strong>` : ''}<p class="tekst">${esc(r.tekst)}</p>
     ${til.length ? `<p class="lille">Bruges i: ${til.map(o => `<a href="#/opskrifter/${o.id}">${esc(o.titel)}</a>`).join(', ')}</p>` : ''}
     ${af ? `<p class="lille tip-af"><span class="ko-ikon" aria-hidden="true">${ik(af.ikon || 'person')}</span> <span data-tpdata>${esc(af.navn)}</span></p>` : ''}
-    ${mig && r.ejer === mig && TIP_STATUS[r.status] ? `<p class="lille">${TIP_STATUS[r.status]}</p>` : ''}${egen ? knapper('tips', r.id, TipForslag.knap(r)) : ''}</article>`;
+    ${mig && r.ejer === mig && TIP_STATUS[r.status] ? `<p class="lille">${TIP_STATUS[r.status]}</p>` : ''}${egen ? knapper('tips', r.id) : ''}${TipForslag.knap(r) ? `<div class="rakke venstre kortknapper">${TipForslag.knap(r)}</div>` : ''}</article>`;
 }
 function tegnTips(vis) {
   const mig = Konto.aktivId(), g = [['Dine tips', vis.filter(t => t.ejer === mig)], ['Fra husstanden', vis.filter(t => t.ejer && t.ejer !== mig)]];
@@ -861,8 +870,7 @@ async function opskriftSide(rid, maal = app) {
     <div class="titelrakke opsk-felt" data-tpid="opsk-titel"><h1>${esc(r.titel)}</h1>
       ${mig ? '' : `<button id="favknap" data-tpid="favorit" class="favknap skaerm" data-h="favorit" aria-pressed="${S.fav}" aria-label="Favorit">${ik(S.fav ? 'stjerne' : 'stjerne0')}</button>`}</div>
     ${c.length ? `<p class="chips opsk-felt" data-tpid="opsk-chips">${c.map(x => x.kl ? `<span class="${x.kl}">${x.t}</span>` : `<span>${x}</span>`).join('')}</p>` : ''}
-    ${deling ? `<p class="lille opsk-felt" data-tpid="opsk-deling">${deling}</p>` : ''}
-    ${mig && r.ejer === mig ? `<button type="button" class="knap skaerm" data-tpid="hvem-kan-se" data-h="hvemKanSe" aria-haspopup="dialog">${ik('laas')} Hvem kan se den?</button>` : ''}
+    ${deling ? `<div class="opsk-felt deling-rakke" data-tpid="opsk-deling"><p class="lille">${deling}</p>${mig && r.ejer === mig ? `<button type="button" class="knap mini skaerm" data-tpid="hvem-kan-se" data-h="hvemKanSe" aria-haspopup="dialog" aria-label="Hvem kan se den? Skift">${ik('laas')} Skift</button>` : ''}</div>` : ''}
     ${r.fjernet && mig && r.ejer === mig ? `<p class="fejlboks skaerm" data-tpid="opsk-fjernet">Rasmus har fjernet opskriften efter en anmeldelse. Kun du kan se den. Se hvorfor, og klag, under <a href="#/profil/beskeder">Beskeder</a>.</p>` : ''}
     ${mig ? `<div class="opsk-felt skaerm" data-tpid="opsk-favoritter">${favKnapper(r.id, fav, r.husstand_id)}</div>` : ''}
     ${r.beskrivelse ? `<p class="tekst opsk-felt" data-tpid="opsk-beskrivelse">${esc(r.beskrivelse)}</p>` : ''}
@@ -993,7 +1001,9 @@ async function lavSide(rid) {
   await Profil.klar;
   const [rr, alleTips, stj, bil] = await Promise.all([api(`opskrifter?id=eq.${enc(rid)}&select=*`), api('tips?select=*'), hentSvar(q), Billeder.hentFor(rid), Katalog.sikr()]);
   if (id !== visning) return;
-  const r = rr[0], tips = alleTips.filter(Profil.tipVises);
+  let r = rr[0];
+  if (!r && Konto.aktivId()) { const d = await Deling.begraenset(rid).catch(() => null); if (id !== visning) return; if (d) r = { ...d, kilde: 'importeret' }; } // delt importeret opskrift (trinene deles fra 2.47.2)
+  const tips = alleTips.filter(Profil.tipVises);
   if (!r) return info('Opskriften findes ikke længere.<br><a href="#/opskrifter">Tilbage til Opskrifter</a>');
   kendteBegreber = begreberAf(tips);
   K = { r, bil, trin: trinAf(r), i: -1, port: portValg[rid] || r.portioner || 4, talt: false, afkr: {} };

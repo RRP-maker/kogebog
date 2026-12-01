@@ -44,35 +44,36 @@ const Deling = (() => {
     try { await hentVenner(); }
     catch (e) { console.error(e); if (id === visning) app.innerHTML = `${Ikoner.tilbage('#/profil')}<h2>Venner</h2><p class="tekst">${svarTekst(e, 'Vennerne kunne ikke hentes. Prøv igen om lidt.')}</p>`; return; }
     if (id !== visning) return;
-    const v = V;
+    const v = V, tom = !v.venner.length && !v.fra_mig.length;
+    const mine = `      <h3>Dine venner</h3>
+      ${v.venner.length ? `<ul class="ko-liste pr-medlemmer">${v.venner.map(p => person(p, miniKnap('venFjern', p.id, 'Fjern', 'annuller', 'Fjern ' + p.navn))).join('')}</ul>`
+        : '<p class="tomt">Du har ingen venner endnu. Send dit venne-link, eller find dem ved søgning.</p>'}
+      ${v.fra_mig.length ? `<h3>Venter på svar</h3>
+        <ul class="ko-liste pr-medlemmer">${v.fra_mig.map(p => person(p, miniKnap('venFjern', p.id, 'Træk tilbage', 'annuller', 'Træk anmodningen til ' + p.navn + ' tilbage'), 've-venter')).join('')}</ul>` : ''}`;
+    const find = `      <h3>Dit venne-link</h3>
+      <p class="lille">Send linket, eller lad en ven skanne QR-koden. Den, der åbner det, kan sende dig en venneanmodning. Linket virker i 14 dage.</p>
+      <button type="button" class="knap" data-tpid="ve-link" data-h="venneLink">${ik('person')} Vis dit venne-link</button>
+      <h3>Find venner</h3>
+      <label class="skift" for="ve-findes" data-tpid="ve-findes"><input type="checkbox" id="ve-findes"${v.kan_findes ? ' checked' : ''}${v.maa_findes || v.kan_findes ? '' : ' disabled'} aria-describedby="ve-findes-hint"> <span>Kan findes ved søgning</span></label>
+      <small id="ve-findes-hint">${v.kan_findes ? 'Andre kan finde dig, når de skriver dit navn. De ser kun navn og ikon.' : v.maa_findes ? 'Slår du det til, kan andre finde dig, når de skriver dit navn. De ser kun navn og ikon.' : 'Din forælder skal give lov, før andre kan finde dig.'}</small>
+      <form id="ve-soeg-form" role="search" novalidate>
+        <label for="ve-soeg">Søg efter navn</label><small id="ve-soeg-hint">Du finder kun dem, der selv har slået «Kan findes ved søgning» til.</small>
+        <div class="soegblok"><input id="ve-soeg" data-tpid="ve-soeg" type="search" autocomplete="off" maxlength="40" aria-describedby="ve-soeg-hint"><button type="submit" class="knap mini soeg-omfang" data-tpid="ve-soeg-knap">Søg</button></div>
+      </form>
+      <div id="ve-resultat" aria-live="polite"></div>`;
     app.innerHTML = `${Ikoner.tilbage('#/profil')}
       <h2>Venner</h2>
       <p class="lille">Du vælger selv, hvilke opskrifter dine venner kan se. I ser hinandens navn og ikon, ikke mail.</p>
       ${!v.maa_venner ? '<p class="tekst">Din forælder skal give lov, før du kan få venner.</p>' : `
       ${v.til_mig.length ? `<h3>Vil være venner med dig</h3>
         <ul class="ko-liste pr-medlemmer">${v.til_mig.map(p => person(p, `<span class="ve-knapper">${miniKnap('venSvar', 'nej:' + p.id, 'Nej tak', 'annuller', 'Nej tak til ' + p.navn)}${miniKnap('venSvar', 'ja:' + p.id, 'Ja tak', 'hoved', 'Ja tak til ' + p.navn)}</span>`, 've-anmodning')).join('')}</ul>` : ''}
-      <h3>Dine venner</h3>
-      ${v.venner.length ? `<ul class="ko-liste pr-medlemmer">${v.venner.map(p => person(p, miniKnap('venFjern', p.id, 'Fjern', 'annuller', 'Fjern ' + p.navn))).join('')}</ul>`
-        : '<p class="tomt">Du har ingen venner endnu. Send dit venne-link, eller find dem ved søgning.</p>'}
-      ${v.fra_mig.length ? `<h3>Venter på svar</h3>
-        <ul class="ko-liste pr-medlemmer">${v.fra_mig.map(p => person(p, miniKnap('venFjern', p.id, 'Træk tilbage', 'annuller', 'Træk anmodningen til ' + p.navn + ' tilbage'), 've-venter')).join('')}</ul>` : ''}
-      <h3>Dit venne-link</h3>
-      <p class="lille">Send linket, eller lad en ven skanne QR-koden. Den, der åbner det, kan sende dig en venneanmodning. Linket virker i 14 dage.</p>
-      <button type="button" class="knap" data-tpid="ve-link" data-h="venneLink">${ik('person')} Vis dit venne-link</button>
-      <h3>Find venner</h3>
-      <label class="skift" for="ve-findes" data-tpid="ve-findes"><input type="checkbox" id="ve-findes"${v.kan_findes ? ' checked' : ''}${v.maa_findes || v.kan_findes ? '' : ' disabled'} aria-describedby="ve-findes-hint"> <span>Kan findes ved søgning</span></label>
-      <small id="ve-findes-hint">${v.maa_findes || v.kan_findes ? 'Slået til: andre kan finde dig, når de skriver dit navn. De ser kun navn og ikon.' : 'Din forælder skal give lov, før andre kan finde dig.'}</small>
-      <form id="ve-soeg-form" role="search" novalidate>
-        <label for="ve-soeg">Søg efter navn</label><small id="ve-soeg-hint">Du finder kun dem, der selv har slået «Kan findes ved søgning» til.</small>
-        <div class="soegblok"><input id="ve-soeg" data-tpid="ve-soeg" type="search" autocomplete="off" maxlength="40" aria-describedby="ve-soeg-hint"><button type="submit" class="knap mini soeg-omfang" data-tpid="ve-soeg-knap">Søg</button></div>
-      </form>
-      <div id="ve-resultat" aria-live="polite"></div>`}`;
+${tom ? find + mine : mine + find}`}`;
     const f = $('#ve-findes');
     if (f) f.addEventListener('change', async () => {
       f.disabled = true;
       try {
         await api(`konti?id=eq.${enc(mig())}`, { method: 'PATCH', body: { kan_findes: f.checked } });
-        V.kan_findes = f.checked; toast(f.checked ? 'Andre kan nu finde dig ved søgning' : 'Ingen kan finde dig ved søgning');
+        V.kan_findes = f.checked; $('#ve-findes-hint').textContent = f.checked ? 'Andre kan finde dig, når de skriver dit navn. De ser kun navn og ikon.' : 'Slår du det til, kan andre finde dig, når de skriver dit navn. De ser kun navn og ikon.'; toast(f.checked ? 'Andre kan nu finde dig ved søgning' : 'Ingen kan finde dig ved søgning');
       } catch (e) { console.error(e); f.checked = !f.checked; fejlbesked(svarTekst(e, 'Det blev ikke gemt. Prøv igen om lidt.')); }
       f.disabled = !V.maa_findes && !f.checked;
     });
@@ -98,12 +99,16 @@ const Deling = (() => {
   // Uden login huskes linket, og man sendes tilbage hertil efter log ind (Profil.start). Siden viser, hvad linket er, før man siger ja (S10).
   const LINK = { ven: { titel: 'En venneanmodning', slags: 'ven', ude: 'Nogen vil gerne være venner med dig i Kogebogen.' },
     del: { titel: 'En opskrift til dig', slags: 'opskrift', ude: 'Nogen vil dele en opskrift med dig i Kogebogen.' } };
+  // Før login: afsenderens navn og hvad linket er (link_kort, kun for et gyldigt link)
+  const kortVis = token => api('rpc/link_kort', { method: 'POST', body: { token } }).catch(() => null);
   async function landing(art, token) {
     const L = LINK[art];
     if (!Konto.aktiv()) {
       lager.gem('ventendeLink', `#/${art}/${token}`);
+      const kv = await kortVis(token);
       app.innerHTML = `${Ikoner.tilbage('#/')}<h2>${L.titel}</h2>
-        <p class="tekst">${L.ude} Log ind, eller opret en konto, så kan du se, hvem det er, og sige ja.</p>
+        <p class="tekst">${kv && kv.fra ? (art === 'ven' ? `<span data-tpdata>${esc(kv.fra)}</span> vil gerne være venner med dig i Kogebogen.`
+          : `<span data-tpdata>${esc(kv.fra)}</span> vil dele opskriften «<span data-tpdata>${esc(kv.opskrift || '')}</span>» med dig.`) : L.ude} Log ind, eller opret en konto, så kan du sige ja.</p>
         <a class="knap hoved" data-tpid="ln-log-ind" href="#/log-ind">${ik('laasop')} Log ind eller opret konto</a>`;
       return;
     }
@@ -158,9 +163,9 @@ const Deling = (() => {
     $('.ark-bag', d).addEventListener('click', lukArk);
     d.dataset.opskrift = r.id;
     const form = $('#hv-form', d), boks = $('#hv-fejl', d);
-    form.addEventListener('submit', async e => {
-      e.preventDefault(); boks.hidden = true;
-      const knap = e.submitter || $('[type=submit]', form); knap.disabled = true;
+    // Gemmer valgene. «Send til en person» og «Giv opskriften videre» kalder den først, så intet går tabt, når arket skifter
+    d._gem = async knap => {
+      boks.hidden = true; knap.disabled = true;
       const hus = form.elements['hv-hus'].value || null, alle = !!(form.elements['hv-alle'] && form.elements['hv-alle'].checked);
       const kopier = !!(form.elements['hv-kopier'] && form.elements['hv-kopier'].checked);
       const nu = new Set([...form.querySelectorAll('input[name=hv-ven]:checked')].map(x => x.value));
@@ -174,8 +179,16 @@ const Deling = (() => {
           for (const p of nu) if (!valgt.has(p)) await api('rpc/opskrift_del', { method: 'POST', body: { opskrift: r.id, profil: p, ja: true } });
           for (const p of valgt) if (!nu.has(p)) await api('rpc/opskrift_del', { method: 'POST', body: { opskrift: r.id, profil: p, ja: false } });
         }
-        lukArk(); toast('Gemt'); route();
-      } catch (err) { console.error(err); knap.disabled = false; boks.textContent = svarTekst(err, 'Delingen blev ikke gemt. Prøv igen om lidt.'); boks.hidden = false; boks.focus(); }
+        knap.disabled = false;
+        const aendret = Object.keys(ret).length || [...nu].some(p => !valgt.has(p)) || [...valgt].some(p => !nu.has(p));
+        Object.assign(r, ret); valgt.clear(); nu.forEach(p => valgt.add(p));
+        return { ok: true, aendret };
+      } catch (err) { console.error(err); knap.disabled = false; boks.textContent = svarTekst(err, 'Delingen blev ikke gemt. Prøv igen om lidt.'); boks.hidden = false; boks.focus(); return { ok: false }; }
+    };
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const s = await d._gem(e.submitter || $('[type=submit]', form));
+      if (s.ok) { lukArk(); toast('Gemt'); route(); }
     });
   }
 
@@ -196,7 +209,7 @@ const Deling = (() => {
 
   // En importeret opskrift, delt uden for husstanden (valg 22, succeskriterie 7)
   async function begraensetSide(r, maal) {
-    const id = visning, bil = await Billeder.hentFor(r.id); // kun egne billeder kan hentes
+    const id = visning, [bil, fav] = await Promise.all([Billeder.hentFor(r.id), Profil.favoritter('id,profil_id,husstand_id', `opskrift_id=eq.${enc(r.id)}`).catch(() => [])]); // kun egne billeder kan hentes
     await Profil.indlaesNavne([r.ejer]);
     if (id !== visning) return;
     const grp = ingGrupper(r), trin = trinAf(r);
@@ -204,7 +217,9 @@ const Deling = (() => {
       <div class="titelrakke opsk-felt" data-tpid="opsk-titel"><h1>${esc(r.titel)}</h1></div>
       <p class="chips opsk-felt" data-tpid="opsk-chips"><span class="kilde-maerke">${ik('hent')} Importeret opskrift</span></p>
       <p class="lille opsk-felt" data-tpid="opsk-deling">Delt med dig af <span data-tpdata>${esc(Profil.navnPaa(r.ejer) || 'en anden')}</span>.</p>
+      <div class="opsk-felt skaerm" data-tpid="opsk-favoritter">${favKnapper(r.id, fav.filter(Profil.erMin), null)}</div>
       ${Billeder.toppen(bil, r.titel)}
+      ${trin.length ? `<a class="knap hoved stor skaerm" data-tpid="lav-retten" href="#/opskrifter/${esc(r.id)}/lav">▶ Lav retten trin for trin</a>` : ''}
       <section class="opsk-felt" data-tpid="opsk-ingredienser"><h2 class="opsk">Ingredienser</h2>${r.portioner ? `<p class="lille">${r.portioner} ${r.portioner === 1 ? 'portion' : 'portioner'}</p>` : ''}
         <ul class="ing">${grp.length ? grp.map(g => (g.navn ? `<li class="grp">${esc(g.navn)}</li>` : '') + g.ing.map(i => `<li><span>${esc(visIng(i))}</span></li>`).join('')).join('') : '<li class="lille">Ingen ingredienser.</li>'}</ul></section>
       ${r.noter ? `<section class="opsk-felt" data-tpid="opsk-noter"><h2 class="opsk">Noter</h2><p class="tekst" data-tpdata>${esc(r.noter)}</p></section>` : ''}
@@ -304,7 +319,9 @@ const Deling = (() => {
         tekst: '<p class="lille">Send linket, eller lad din ven skanne QR-koden med kameraet. Linket virker i 14 dage.</p>' });
     },
     async sendTilPerson(el) {
-      const rid = el.closest('#ark').dataset.opskrift;
+      const a = el.closest('#ark'), rid = a.dataset.opskrift, g = await a._gem(el);
+      if (!g.ok) return;
+      if (g.aendret) toast('Dine valg er gemt');
       el.disabled = true;
       let t;
       try { t = await api('rpc/link_opret', { method: 'POST', body: { art: 'opskrift', opskrift: rid } }); }
@@ -312,7 +329,10 @@ const Deling = (() => {
       linkArk({ titel: 'Send til en person', url: adresse('#/del/' + t), delTekst: 'Jeg deler en opskrift med dig i Kogebogen.', qrNavn: 'QR-kode med linket til opskriften',
         tekst: '<p class="lille">Linket virker én gang i 14 dage. Den, der åbner det først og siger ja, kan se opskriften. Du kan fjerne personen igen under «Hvem kan se den?».</p>' });
     },
-    givVidere(el) { givArk(el.closest('#ark').dataset.opskrift); },
+    async givVidere(el) {
+      const a = el.closest('#ark'), g = await a._gem(el);
+      if (g.ok) { if (g.aendret) toast('Dine valg er gemt'); givArk(a.dataset.opskrift); }
+    },
     linkNej() { location.hash = '#/profil'; },
     async linkJa(el) {
       const [art, token] = el.dataset.v.split(':'); el.disabled = true;

@@ -209,3 +209,19 @@ grant execute on function public.delt_med_mig() to authenticated;
 -- ---------- Migration profiler_fase10_trin_deles (Rasmus 1. dec., mulighed 2) ----------
 -- Importerede opskrifter deles uden for husstanden med trin og portioner. Billeder fra kilden deles stadig ikke.
 -- delt_med_mig() returnerer nu også fremgangsmaade og portioner, og opskrift_kopier() kopierer dem. Se migrationen i Supabase for den fulde tekst.
+
+-- ---------- Migration profiler_fase10_link_kort (gennemgang fund 6) ----------
+-- Før login viser landingssiden afsenderens navn og hvad linket er. Kun for et gyldigt, ubrugt link (husstand, ven, opskrift).
+create function public.link_kort(token text) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare l public.links;
+begin
+  select * into l from public.links x where x.token_hash = adgang.hash(token) and x.udloeber > now() and x.brugt is null and x.slags in ('husstand', 'ven', 'opskrift');
+  if not found then return null; end if;
+  return jsonb_build_object('slags', l.slags,
+    'fra', (select p.navn from public.profiler p where p.id = l.fra),
+    'husstand', (select h.navn from public.husstande h where h.id = l.husstand_id),
+    'opskrift', (select o.titel from public.opskrifter o where o.id = l.opskrift_id));
+end $$;
+revoke all on function public.link_kort(text) from public;
+grant execute on function public.link_kort(text) to anon, authenticated;

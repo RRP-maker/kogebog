@@ -1647,3 +1647,8 @@ button.link:focus-visible { outline: 3px solid var(--gryde); outline-offset: 2px
 .pr-medlemmer .ko-top > .lille { margin-left: auto; flex: none; }
 .opskort-privat svg { width: 1em; height: 1em; vertical-align: -0.125em; }
 .tf-liste { margin: 0; padding-left: 20px; }
+.filter-egne { -webkit-mask-image: none; mask-image: none; padding-right: 2px; } /* alle fire filtre skal kunne ses (gennemgang fund 4) */
+.filter-egne .chip { padding-left: 10px; padding-right: 10px; }
+.deling-rakke { display: flex; flex-direction: row; align-items: center; gap: 8px; flex-wrap: wrap; }
+.deling-rakke .knap.mini { flex: none; }
+@media (max-width: 359px) { .filter-egne { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); padding-right: 34px; } } /* for smalt til fire: rul, og udtoningen viser, at der er mere */

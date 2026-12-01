@@ -362,13 +362,14 @@ const Profil = (() => {
   }
 
   // ---------- Invitationen (#/invitation/<token>) ----------
-  // Før man er logget ind, kan appen ikke se, hvad linket er (databasen svarer kun med login), så siden siger det kort og husker linket.
+  // Før man er logget ind, viser link_kort kun afsenderens navn og husstandens navn (for et gyldigt link). Linket huskes til efter log ind.
   async function invitation(token) {
     if (!Konto.aktiv()) {
       lager.gem('ventendeLink', token);
+      const kv = await api('rpc/link_kort', { method: 'POST', body: { token } }).catch(() => null);
       app.innerHTML = `${Ikoner.tilbage('#/')}
         <h2>Du er inviteret</h2>
-        <p class="tekst">Nogen har inviteret dig til en husstand i Kogebogen. Log ind, eller opret en konto, så kan du se, hvem det er, og sige ja.</p>
+        <p class="tekst">${kv && kv.fra ? `<span data-tpdata>${esc(kv.fra)}</span> inviterer dig til husstanden <span data-tpdata>${esc(kv.husstand || '')}</span>.` : 'Nogen har inviteret dig til en husstand i Kogebogen.'} Log ind, eller opret en konto, så kan du sige ja.</p>
         <a class="knap hoved" data-tpid="inv-log-ind" href="#/log-ind">${ik('laasop')} Log ind eller opret konto</a>`;
       return;
     }
