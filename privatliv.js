@@ -47,6 +47,9 @@ Filen indeholder din mail. Gem den et sikkert sted.
       <h2>Privatliv og data</h2>
       <h3>Hvem kan se hvad</h3>
       <p class="lille">Din husstand ser det, du deler med husstanden. Andre ser kun det, du selv deler med dem. Ingen ser din mail. Læs mere i <a href="#/om/privatliv">privatlivsteksten</a>.</p>
+      <h3>Når Rasmus åbner dine opskrifter</h3>
+      <p class="lille">Rasmus åbner kun en opskrift, du ikke har delt med ham, hvis du beder om hjælp, eller hvis en fejl ikke kan rettes på anden måde. Hver gang står her med en begrundelse.</p>
+      <div id="pv-log" aria-live="polite"><p class="lille henter-sen">Henter…</p></div>
       <h3>Hent dine data</h3>
       <p class="lille">Alt, Kogebogen har gemt om dig, i én zip-fil: dine opskrifter med billeder, tips, favoritter, husstande og indstillinger. Filen indeholder din mail, så gem den et sikkert sted.</p>
       <button type="button" class="knap" data-tpid="pv-hent" data-h="privatlivHent">${ik('hent')} Hent dine data</button>
@@ -54,6 +57,7 @@ Filen indeholder din mail. Gem den et sikkert sted.
       <h3>Slet konto</h3>
       <p class="lille">Din konto og alt, du har lavet, slettes. Du kan give dine opskrifter videre først.</p>
       <a class="knap" data-tpid="pv-slet" href="#/profil/privatliv/slet">Slet konto</a>`;
+    RasmusAdgang.log($('#pv-log'));
   }
 
   async function hent(knap) {

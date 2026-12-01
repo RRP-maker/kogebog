@@ -33,9 +33,10 @@ const Om = (() => {
       <li>Anmeldelser og klager: dit navn, din mail og det, du skriver, for at behandle dem og svare dig.</li>
       <li>Forslag til appens tips: Rasmus' svar til dig. Svaret slettes efter 90 dage.</li>
       <li>Under 15 år: datoen for din 15-årsdag og hvem der gav samtykket og hvornår. Datoen slettes på dagen.</li>
+      <li>Når Rasmus åbner en af dine opskrifter: hvornår, formålet og hans begrundelse, så du kan se det. Loggen slettes med din konto.</li>
     </ul>
     <h3>Grundlag</h3>
-    <p class="tekst">Fra 15 år: aftalen om at bruge appen (GDPR art. 6, stk. 1, litra b). Under 15 år: samtykke fra en forælder (art. 6, stk. 1, litra a, og art. 8). Anmeldelser, klager og rapporten: pligterne i forordningen om digitale tjenester (art. 6, stk. 1, litra c).</p>
+    <p class="tekst">Fra 15 år: aftalen om at bruge appen (GDPR art. 6, stk. 1, litra b). Under 15 år: samtykke fra en forælder (art. 6, stk. 1, litra a, og art. 8). Anmeldelser, klager og rapporten: pligterne i forordningen om digitale tjenester (art. 6, stk. 1, litra c). Når Rasmus åbner en opskrift for at rette en fejl eller hjælpe dig: interessen i, at appen virker (art. 6, stk. 1, litra f).</p>
     <h3>Hvem kan se hvad?</h3>
     <ul class="sl-liste">
       <li>Husstanden: det, du deler med husstanden.</li>
@@ -44,7 +45,7 @@ const Om = (() => {
       <li>Et tip, du foreslår til alle: Rasmus ser det, når du har foreslået det. Godkender han det, ser alle det uden dit navn.</li>
       <li>Forældre: et barn under 15 års opskrifter, også de private.</li>
       <li>Anmelder du noget, ser Rasmus dit navn og din mail. Ejeren af det, du anmelder, ser dem ikke.</li>
-      <li>Rasmus kan teknisk se alt i databasen. Han åbner kun en privat opskrift, hvis du beder om hjælp til den, eller hvis en fejl ikke kan rettes på anden måde. Hver gang står i din log under Profil › Privatliv og data. Han læser ikke private opskrifter for at forbedre appen.</li>
+      <li>Rasmus kan teknisk se alt i databasen. Han åbner kun en privat opskrift, hvis du beder om hjælp til den, eller hvis en fejl ikke kan rettes på anden måde. Hver gang står i din log under Profil › Privatliv og data. Han læser ikke private opskrifter for at forbedre appen eller for at behandle en anmeldelse.</li>
     </ul>
     <h3>Hvem hjælper med at drive appen?</h3>
     <ul class="sl-liste">

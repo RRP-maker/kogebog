@@ -30,6 +30,9 @@ const Vaerksted = (() => {
       <h2>Foreslåede tips</h2>
       <p class="lille">Tips, som brugerne har foreslået til appens tips. Godkend, ret eller afvis dem.</p>
       <a class="knap" data-tpid="vaerksted-tips" href="#/vaerksted/tips">${ik('paere')} Åbn forslagene</a>
+      <h2>Private opskrifter</h2>
+      <p class="lille">Kun til fejlretning eller hjælp, som ejeren har bedt om. Ejeren ser det i sin log.</p>
+      <a class="knap" data-tpid="vaerksted-adgang" href="#/vaerksted/adgang">${ik('laasop')} Åbn en privat opskrift</a>
       <h2>Billeder</h2>
       <p class="lille">Se, hvor meget plads billederne fylder, og slet filer, der ikke hører til en opskrift.</p>
       <button type="button" class="knap" id="bil-tjek">${ik('kamera')} Tjek lageret</button>
@@ -63,10 +66,10 @@ const Vaerksted = (() => {
     $('#tilpasnul').addEventListener('click', async () => { if (await bekraeft('Vil du sætte alle tekster og størrelser tilbage?', 'Nulstil')) { Tilpas.nulstil(); toast('Teksterne er nulstillet'); } });
   }
 
-  async function side(under) { // under: «ingredienser» = Ingrediensværktøjet, «anmeldelser» = køen (fase 9), «tips» = foreslåede tips (fase 10)
+  async function side(under) { // under: «ingredienser» = Ingrediensværktøjet, «anmeldelser» = køen (fase 9), «tips» = foreslåede tips (fase 10), «adgang» = en privat opskrift (fase 12)
     if (Konto.aktivId()) await Profil.klar;
     if (!oplaast()) { app.innerHTML = `${Ikoner.tilbage('#/profil')}<h2>Værkstedet</h2><p class="tekst">Værkstedet er kun for Rasmus. Det er hans værktøj til at lave appen.</p>`; return; }
-    return under === 'ingredienser' ? IngVaerktoej.side() : under === 'anmeldelser' ? Anmeld.koe() : under === 'tips' ? TipForslag.koe() : oplaastSide();
+    return under === 'ingredienser' ? IngVaerktoej.side() : under === 'anmeldelser' ? Anmeld.koe() : under === 'tips' ? TipForslag.koe() : under === 'adgang' ? RasmusAdgang.side() : oplaastSide();
   }
   if (Konto.aktivId()) Profil.klar.then(haandhaev); else haandhaev(); // rollen kendes først, når profilen er hentet
   return { side, oplaast, maaDesigner, haandhaev };

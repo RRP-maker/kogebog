@@ -2,6 +2,13 @@
 
 Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
 
+## 2.49.0 · Profiler, fase 12: Rasmus' adgang
+- **Børnekontiene er åbnet** (flaget `boern` i `adgang.flag`, 1. dec.).
+- **Værkstedet › Åbn en privat opskrift (`#/vaerksted/adgang`):** link eller id, formål (fejlretning eller hjælp, som ejeren har bedt om, intet valgt på forhånd) og en begrundelse. Opskriften vises kun til læsning og uden billeder.
+- **Profil › Privatliv og data:** «Når Rasmus åbner dine opskrifter» viser hver gang med tidspunkt, opskrift, formål og begrundelse.
+- **Privatlivsteksten:** loggen står under «Det gemmes», grundlaget (art. 6, stk. 1, litra f) under «Grundlag», og at Rasmus heller ikke åbner private opskrifter for at behandle en anmeldelse. `Om.VERSION` er uændret (præcisering af det, der stod).
+- **Database** (`supabase/profiler/12-rasmus-adgang.sql`, migration `profiler_12_rasmus_adgang`): `rasmus_aabn(opskrift, formaal, begrundelse)` skriver loggen før den giver opskriften (uden `billede_url`). Kun rollen «udvikler», kun de to formål, begrundelse 5-500 tegn, ikke egne opskrifter. Ingen kan skrive, rette eller slette i `rasmus_adgang` direkte. Testmatrix `12-testmatrix.sql`: 28 ok.
+
 ## 2.48.0 · Profiler, fase 11: børn
 - **Tilmelding under 15:** svarer man «Ja» til «Er du under 15 år?», laves en låst konto. Navnetrinnet viser teksten til børn og beder om fornavnet. Er børnekontiene ikke åbnet (flaget `boern`), slettes kontoen igen som før, og «Børnekonti kommer snart» vises.
 - **Barnets statusside (`#/konto`):** «Nu skal en forælder sige ja» med «Lav et link til din forælder» (link og QR, én gang i 14 dage) og datoen for sletning, «Din konto er på pause» med datoen, og «Du er 15 nu» med vilkår, privatlivstekst og «Jeg accepterer». Kun Om og kontiene kan ses ved siden af.
