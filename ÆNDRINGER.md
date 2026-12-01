@@ -2,6 +2,17 @@
 
 Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
 
+## 2.46.0 · Profiler, fase 9: anmeldelser og gennemsigtighed
+- **Anmeld** (DSA art. 16): knappen står nederst på en opskrift, man ikke ejer, og når et af appens tips står i trinene. Arket spørger, hvad der anmeldes, hvad problemet er (7 grunde), en forklaring og «Jeg mener i god tro …» (intet valgt på forhånd). Navn og mail sendes med og står i arket. Kvittering med tidspunkt.
+- **Beskeder** viser afgørelser om ens indhold (hvad, fakta, regel, begrundelse, at Rasmus afgjorde det selv), ens egne anmeldelser med svar, advarsler og pauser. «Klag over afgørelsen» i 6 måneder (art. 20) med link til udenretslige organer og Digitaliseringsstyrelsen (art. 21).
+- **Værkstedet › Anmeldelser** (`#/vaerksted/anmeldelser`, kun Rasmus): pålidelige indberettere først (art. 22), «Fare for liv eller sikkerhed» med politiets numre (art. 18), «Afgør» (intet, fjern, stop deling), klager, advarsel og pause på 30 eller 90 dage (art. 23), tvister, kontakten «Alle voksne kan oprette en konto» og «Hent begrundelser (JSON)».
+- **En fjernet opskrift** ses kun af ejeren (og forældre) med en rød besked øverst. Et fjernet af appens tips ses kun af Rasmus.
+- **Om Kogebogen** (`#/om`, også uden login): Vilkår, Privatlivstekst, Gennemsigtighed (tal pr. år, aktive brugere, CSV efter skabelonen i forordning 2024/2835), Kontakt (dansk og engelsk) og Kilder (flyttet fra Indstillinger). Link fra Profil og fra den korte privatlivstekst ved login.
+- **Vilkår accepteres** ved «Opret profil» og af eksisterende voksne i et ark ved start, når versionen skifter (`Om.VERSION`).
+- `api()` tåler tomme svar fra funktioner uden returværdi.
+- Database (`supabase/profiler/9-anmeldelser.sql`, testmatrix `9-testmatrix.sql`: 76 ok, 0 fejl): tabellerne `anmeldelser`, `klager`, `advarsler`, `tvister`, `dsa_aktive` og `adgang.aktive`, kolonnerne `fjernet` (opskrifter, tips) og `deling_stop_til`/`anmeld_stop_til` (konti), låste funktioner, `gennemsigtighed(aar)` for alle, daglig rydning `adgang.dsa_daglig()` kl. 03.27 (navne og tekst væk 6 måneder efter afgørelsen, afsluttede måneder bliver til et tal).
+- Beslutninger: afgørelser gemmes i gennemsigtighedsdatabasens format, men sendes ikke (K6, valg B). En pause for ulovligt indhold stopper deling uden for husstanden, ikke hele kontoen, så personen stadig kan se sine data, hente dem og klage. Flere anmeldelser af samme indhold afgøres samlet.
+
 ## 2.45.0 · Profiler, fase 8: eksport, sletning og overdragelse
 - **Privatliv og data** (Profil › Privatliv og data): «Hent dine data» giver én zip-fil med `kogebog-data.json` (alt med ens id: konto og mail, profil, indstillinger, husstande med varer, madplan og indkøb, opskrifter, tips, favoritter, svar, venner, links, tilbud, samtykker og loggen over Rasmus' adgang), billederne og «LÆS MIG.txt». Zip-filen laves i appen uden pakke og uden komprimering. «Hent sikkerhedskopi» under Indstillinger er fjernet.
 - **Slet konto** (`#/profil/privatliv/slet`): én side med hvad der slettes, opskrifterne (slettes, giv til nogen i husstanden med det samme eller til en ven som tilbud) og knappen «Slet min konto». Alt sker i `konto_slet` (alt eller intet), også brugeren i `auth.users`. Mærket på andres kopier bliver «En tidligere brugers opskrift» uden personens id.

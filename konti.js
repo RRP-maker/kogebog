@@ -27,15 +27,9 @@ const Konti = (() => {
     try { await fn(); } finally { if (knap.isConnected) { knap.disabled = false; knap.removeAttribute('aria-busy'); } }
   }
 
-  // Kort privatlivstekst ved tilmeldingen (lovgivning §12.1, udkast). Godkendes og flyttes til «Om Kogebogen» i fase 9.
-  const privatliv = `<details class="ko-privat" data-tpid="ko-privat"><summary>Sådan bruger Kogebogen dine data</summary>
-    <ul class="lille" data-tpdata>
-      <li>Rasmus Refslund Pedersen driver Kogebogen som privatperson og er dataansvarlig.</li>
-      <li>Kogebogen gemmer din mail, dit navn og det, du laver: opskrifter, billeder, tips, varer, madplan og indkøb.</li>
-      <li>Det bruges kun til, at appen virker for dig og dem, du deler med. Ingen ser din mail.</li>
-      <li>Ingen reklamer, ingen sporing, intet salg af data. Data ligger hos Supabase i Sverige.</li>
-      <li>Vil du have dine data eller slette din konto, så skriv til Rasmusrefslund@outlook.dk.</li>
-    </ul></details>`;
+  // Kort privatlivstekst ved tilmeldingen (lovgivning §12.1). Teksten står i om.js, så den kun findes ét sted.
+  const privatliv = `<details class="ko-privat" data-tpid="ko-privat"><summary>Sådan bruger Kogebogen dine data</summary>${Om.KORT}
+    <p class="lille"><a href="#/om/privatliv">Læs hele privatlivsteksten</a> · <a href="#/om/vilkaar">Vilkår</a> · <a href="#/om/gennemsigtighed">Gennemsigtighed</a> · <a href="#/om/kontakt">Kontakt</a></p></details>`;
 
   // ---------- Efter login ----------
   // Har kontoen en profil, gemmes navnet på enheden. Ellers skal den have et navn først. Siden hentes forfra (valg 3).
@@ -61,11 +55,11 @@ const Konti = (() => {
     const ude = !Konto.aktivId(); // ingen aktiv konto: kogebogen kan ikke ses uden login (profiler fase 7)
     app.innerHTML = `${Ikoner.tilbage(ude && !Konto.konti().length ? null : '#/profil/konti')}
       <h2 data-tpdata>${kendt ? 'Log ind som ' + esc(kendt.navn || 'kontoen') : 'Log ind eller opret konto'}</h2>
-      ${ude && !kendt ? '<p class="tekst">Kogebogen kræver en konto. Lige nu kan kun dem, der har fået en invitation, lave en ny.</p>' : ''}
+      ${ude && !kendt ? '<p class="tekst" id="ko-kun-inviterede">Kogebogen kræver en konto.</p>' : ''}
       ${kendt && kendt.beskyttet ? '<p class="lille">Kontoen er beskyttet, så du skal logge ind for at bruge den.</p>' : ''}
       ${fejlBoks}
       <button type="button" class="knap" id="ko-google" data-tpid="ko-google">Fortsæt med Google</button>
-      <p class="lille">Eller brug din mail. Er du ny, laver vi din konto, hvis du har en invitation.</p>
+      <p class="lille" id="ko-ny">Eller brug din mail. Er du ny, laver vi din konto.</p>
       <form id="ko-form" novalidate>
         <label for="ko-mail" class="lille">Mail</label>
         <input id="ko-mail" class="felt felt-m" type="email" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" enterkeyhint="send" value="${esc(T.mail || '')}">
@@ -75,6 +69,13 @@ const Konti = (() => {
       ${privatliv}
       ${andre.length ? `<h2>Konti på denne enhed</h2>
         <div class="rakke">${andre.map(k => `<button type="button" class="knap" data-h="kontoSkift" data-v="${esc(k.id)}" data-tpid="ko-skift">Skift til <span data-tpdata>${esc(k.navn || 'kontoen')}</span></button>`).join('')}</div>` : ''}`;
+    // Er tilmeldingen ikke åben for alle (fase 9), står det her
+    api('rpc/tilmelding_aaben', { method: 'POST', body: {} }).then(aaben => {
+      if (aaben) return;
+      const t = $('#ko-kun-inviterede'), n = $('#ko-ny');
+      if (t) t.textContent = 'Kogebogen kræver en konto. Lige nu kan kun dem, der har fået en invitation, lave en ny.';
+      if (n) n.textContent = 'Eller brug din mail. Er du ny, laver vi din konto, hvis du har en invitation.';
+    }).catch(() => {});
     const mail = $('#ko-mail');
     const tjek = () => {
       nulstilFejl(); T.mail = mail.value.trim();
@@ -257,9 +258,9 @@ const Konti = (() => {
         <p class="lille" id="ko-navn-hint">Din husstand og dine venner ser navnet og ikonet. Du kan ændre dem senere.</p>
         <input id="ko-navn" class="felt felt-m" type="text" autocomplete="nickname" autocapitalize="words" maxlength="40" enterkeyhint="done" data-hint="ko-navn-hint" aria-describedby="ko-navn-hint">
         ${Profil.ikonValg(Profil.tilfaeldigtIkon())}
+        <p class="lille">Når du opretter profilen, accepterer du <button type="button" class="link" data-h="omArk" data-v="vilkaar">vilkårene</button>. Læs også <button type="button" class="link" data-h="omArk" data-v="privatliv">privatlivsteksten</button>.</p>
         <button type="submit" class="knap gem" data-tpid="ko-opret-profil">${ik('tjek')} Opret profil</button>
       </form>
-      ${privatliv}
       <button type="button" class="knap annuller" id="ko-fortryd" data-tpid="ko-fortryd">Fortryd, og slet den nye konto</button>`;
     const felt = $('#ko-navn'), form = $('#ko-form');
     felt.focus();
@@ -271,7 +272,7 @@ const Konti = (() => {
       if (navn.length > 40) return visFejl(felt, 'Navnet må højst have 40 tegn.');
       travl(form.querySelector('[type=submit]'), async () => {
         try {
-          await api('rpc/profil_opret', { method: 'POST', body: { navn, ikon, under_15: false } });
+          await api('rpc/profil_opret', { method: 'POST', body: { navn, ikon, under_15: false, vilkaar: Om.VERSION } });
           Konto.gemProfil({ navn, ikon }); lager.fjern(ALDER);
           lager.gem('besked', `Velkommen, ${navn}. Din konto er klar.`); Konto.genstart('#/');
         } catch (err) {

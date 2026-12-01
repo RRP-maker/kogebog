@@ -1624,3 +1624,14 @@ input[type=range]:disabled { opacity: .5; cursor: default; }
 .sl-raekke label { overflow-wrap: anywhere; }
 .sl-liste { margin: 0; padding-left: 20px; font-size: 20px; line-height: 32px; }
 .pv-tilbud > li { display: flex; flex-direction: column; }
+
+/* Fase 9: anmeldelser og Om Kogebogen */
+.pv-anm > li { display: flex; flex-direction: column; }
+.pv-anm details { display: flex; flex-direction: column; }
+.pv-anm summary { min-height: 44px; line-height: 32px; cursor: pointer; }
+button.link { all: unset; color: var(--link); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+button.link:focus-visible { outline: 3px solid var(--gryde); outline-offset: 2px; border-radius: 2px; }
+.om-ark { max-height: 60vh; overflow: auto; }
+.gs-tabel { width: 100%; border-collapse: collapse; margin: var(--m) 0 var(--pt); font-size: 20px; line-height: 32px; }
+.gs-tabel th { text-align: left; font-weight: normal; padding-right: 16px; }
+.gs-tabel td { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }

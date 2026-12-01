@@ -24,6 +24,9 @@ const Vaerksted = (() => {
       <h2>Ingredienser</h2>
       <p class="lille">Ryd op i ingredienserne: læg dubletter sammen, og flyt ord som «finthakket» fra navnet til linjen i opskriften.</p>
       <a class="knap" data-tpid="vaerksted-ingredienser" href="#/vaerksted/ingredienser">${ik('gulerod')} Åbn Ingrediensværktøjet</a>
+      <h2>Anmeldelser</h2>
+      <p class="lille">Anmeldelser, klager, tilmeldingen og gennemsigtighedsrapporten.</p>
+      <a class="knap" data-tpid="vaerksted-anmeldelser" href="#/vaerksted/anmeldelser">${ik('flag')} Åbn anmeldelserne</a>
       <h2>Billeder</h2>
       <p class="lille">Se, hvor meget plads billederne fylder, og slet filer, der ikke hører til en opskrift.</p>
       <button type="button" class="knap" id="bil-tjek">${ik('kamera')} Tjek lageret</button>
@@ -57,10 +60,10 @@ const Vaerksted = (() => {
     $('#tilpasnul').addEventListener('click', async () => { if (await bekraeft('Vil du sætte alle tekster og størrelser tilbage?', 'Nulstil')) { Tilpas.nulstil(); toast('Teksterne er nulstillet'); } });
   }
 
-  async function side(under) { // under: «ingredienser» = Ingrediensværktøjet
+  async function side(under) { // under: «ingredienser» = Ingrediensværktøjet, «anmeldelser» = køen (fase 9)
     if (Konto.aktivId()) await Profil.klar;
     if (!oplaast()) { app.innerHTML = `${Ikoner.tilbage('#/profil')}<h2>Værkstedet</h2><p class="tekst">Værkstedet er kun for Rasmus. Det er hans værktøj til at lave appen.</p>`; return; }
-    return under === 'ingredienser' ? IngVaerktoej.side() : oplaastSide();
+    return under === 'ingredienser' ? IngVaerktoej.side() : under === 'anmeldelser' ? Anmeld.koe() : oplaastSide();
   }
   if (Konto.aktivId()) Profil.klar.then(haandhaev); else haandhaev(); // rollen kendes først, når profilen er hentet
   return { side, oplaast, maaDesigner, haandhaev };

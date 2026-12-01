@@ -45,6 +45,8 @@ Filen indeholder din mail. Gem den et sikkert sted.
   function side() {
     app.innerHTML = `${Ikoner.tilbage('#/profil')}
       <h2>Privatliv og data</h2>
+      <h3>Hvem kan se hvad</h3>
+      <p class="lille">Din husstand ser det, du deler med husstanden. Andre ser kun det, du selv deler med dem. Ingen ser din mail. Læs mere i <a href="#/om/privatliv">privatlivsteksten</a>.</p>
       <h3>Hent dine data</h3>
       <p class="lille">Alt, Kogebogen har gemt om dig, i én zip-fil: dine opskrifter med billeder, tips, favoritter, husstande og indstillinger. Filen indeholder din mail, så gem den et sikkert sted.</p>
       <button type="button" class="knap" data-tpid="pv-hent" data-h="privatlivHent">${ik('hent')} Hent dine data</button>
@@ -165,8 +167,8 @@ Filen indeholder din mail. Gem den et sikkert sted.
   async function beskeder() {
     henter();
     const id = visning;
-    let t;
-    try { t = await tilbud(); }
+    let t, m;
+    try { [t, m] = await Promise.all([tilbud(), Anmeld.hent()]); }
     catch (e) {
       console.error(e);
       if (id === visning) app.innerHTML = `${Ikoner.tilbage('#/profil')}<h2>Beskeder</h2><p class="tekst">${ingenNet(e) ? 'Ingen forbindelse. Tjek nettet, og prøv igen.' : 'Beskederne kunne ikke hentes. Prøv igen om lidt.'}</p>`;
@@ -181,7 +183,9 @@ Filen indeholder din mail. Gem den et sikkert sted.
           <p class="lille">Siger du ja, bliver den din og privat, til du deler den.${x.fra ? '' : ' Siger du nej, slettes den.'} Svar senest ${dato(x.udloeber)}.</p>
           <div class="rakke"><button type="button" class="knap annuller" data-tpid="pv-tilbud-nej" data-h="tilbudSvar" data-v="nej:${esc(x.opskrift)}">Nej tak</button>
             <button type="button" class="knap hoved" data-tpid="pv-tilbud-ja" data-h="tilbudSvar" data-v="ja:${esc(x.opskrift)}">${ik('tjek')} Ja tak</button></div></li>`).join('')}</ul>`
-        : '<p class="tomt">Ingen beskeder lige nu.</p>'}`;
+        : ''}
+      ${Anmeld.beskederHtml(m)}
+      ${!t.length && !Anmeld.antal(m) ? '<p class="tomt">Ingen beskeder lige nu.</p>' : ''}`;
   }
 
   Object.assign(H, {

@@ -147,8 +147,10 @@ const Profil = (() => {
     const k = Konto.aktiv();
     if (k) await Promise.race([klar, new Promise(r => setTimeout(r, 1500))]);
     const navn = (k && (P.navn || k.navn)) || '', ikon = (k && (P.ikon || k.ikon)) || 'person';
-    let tilbud = [];
-    if (k) try { tilbud = await Privatliv.tilbud(); } catch (e) { console.error(e); }
+    let tilbud = [], anm = null;
+    if (k) await Promise.all([Privatliv.tilbud().then(t => { tilbud = t; }), Anmeld.hent().then(m => { anm = m; })].map(p => p.catch(e => console.error(e))));
+    const venter = tilbud.length ? (tilbud.length === 1 ? 'Et tilbud om en opskrift venter på dit svar' : `${tilbud.length} tilbud om opskrifter venter på dit svar`)
+      : Anmeld.antal(anm) ? 'Anmeldelser og afgørelser' : '';
     const v = valgt(), husnavne = flere() ? `Viser ${v === 'alle' ? 'alle husstande' : husNavn(v)}` : P.husstande.map(h => h.navn).join(', ');
     app.innerHTML = `${Ikoner.tilbage('#/')}
       <h2>Profil</h2>
@@ -162,12 +164,13 @@ const Profil = (() => {
       : `<p class="lille">Du er ikke logget ind. Kogebogen kræver en konto.</p>
         <a class="knap hoved" data-tpid="pr-log-ind" href="#/log-ind">${ik('laasop')} Log ind</a>`}
       <div class="pr-liste">
-        ${tilbud.length ? link('#/profil/beskeder', 'gryde', 'Beskeder', tilbud.length === 1 ? 'Et tilbud om en opskrift venter på dit svar' : `${tilbud.length} tilbud om opskrifter venter på dit svar`, 'pr-beskeder') : ''}
+        ${venter ? link('#/profil/beskeder', 'gryde', 'Beskeder', venter, 'pr-beskeder') : ''}
         ${k ? link('#/profil/husstande', 'hus', 'Husstande', husnavne || 'Du er ikke med i en husstand endnu', 'pr-husstande') : ''}
         ${link('#/profil/konti', 'laas', 'Konti på denne enhed', '', 'pr-konti')}
         ${link('#/profil/indstillinger', 'tandhjul', 'Indstillinger', 'Udseende, lyde og hjælperen', 'pr-indstillinger')}
         ${k ? link('#/profil/privatliv', 'hent', 'Privatliv og data', 'Hent dine data, slet konto', 'pr-privatliv') : ''}
-        ${k && erUdvikler() ? link('#/vaerksted', 'designer', 'Værkstedet', 'Designer og ingredienser', 'pr-vaerksted') : ''}
+        ${k && erUdvikler() ? link('#/vaerksted', 'designer', 'Værkstedet', 'Designer og anmeldelser', 'pr-vaerksted') : ''}
+        ${link('#/om', 'hjaelp', 'Om Kogebogen', 'Vilkår, privatliv og kontakt', 'pr-om')}
       </div>`;
     if (k) Konto.bruger().then(u => { const e = $('#pr-mail'); if (e && u && u.email) e.textContent = u.email; }).catch(() => {});
   }
@@ -432,5 +435,6 @@ const Profil = (() => {
   });
 
   return { start, klar, side, husstande, husstand, forlad, invitation, indAendret, navIkon, erUdvikler, husstandId, husstandFelt, favoritter, saetFavorit, erMin, ikonValg, tilfaeldigtIkon, indlaesNavne, maerkeTekst,
-    flere, alle, viste, valgt, husNavn, medlemmer, medlem, arbejdsHus, saetArbejdsHus, opskriftVises, kanRette, kanSlette, tipVises, husVaelger, mig };
+    flere, alle, viste, valgt, husNavn, medlemmer, medlem, arbejdsHus, saetArbejdsHus, opskriftVises, kanRette, kanSlette, tipVises, husVaelger, mig,
+    navn: () => P.navn || (Konto.aktiv() || {}).navn || '', navnPaa: id => navne[id] || '' };
 })();

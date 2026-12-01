@@ -77,7 +77,9 @@ async function api(sti, { method = 'GET', body, flet } = {}, igen = false) {
   const res = await fetch(API + sti, { method, headers, cache: 'no-store', body: body && JSON.stringify(body) });
   if (res.status === 401 && headers.Authorization && !igen) { await Konto.token({ tving: true }); return api(sti, { method, body, flet }, true); }
   if (!res.ok) throw new Error(res.status + ' ' + await res.text());
-  return method === 'DELETE' ? null : res.json();
+  if (method === 'DELETE') return null;
+  const t = await res.text(); // en funktion uden svar (void) giver en tom krop
+  return t ? JSON.parse(t) : null;
 }
 
 // ---------- Typer ----------
@@ -539,8 +541,8 @@ async function route() {
   const dele = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent), [a, b, c, d] = dele;
   // En konto uden profil (navn) skal have et navn, før den kan bruge appen (profil_opret)
   const k = Konto.aktiv();
-  if (k && !k.navn && !['opret-konto', 'log-ind', 'profil'].includes(a)) { location.replace('#/opret-konto'); return; }
-  if (!k && !['log-ind', 'opret-konto', 'invitation'].includes(a) && !(a === 'profil' && b === 'konti')) { location.replace('#/log-ind'); return; } // databasen er låst: uden login er der intet at vise (profiler fase 7)
+  if (k && !k.navn && !['opret-konto', 'log-ind', 'profil', 'om'].includes(a)) { location.replace('#/opret-konto'); return; }
+  if (!k && !['log-ind', 'opret-konto', 'invitation', 'om'].includes(a) && !(a === 'profil' && b === 'konti')) { location.replace('#/log-ind'); return; } // databasen er låst: uden login er der intet at vise (profiler fase 7)
   app.dataset.retning = FANER.has(location.hash) && FANER.has(forrige) ? 'samme' : sporRetning || (dele.length > dybde ? 'frem' : dele.length < dybde ? 'tilbage' : 'samme');
   dybde = dele.length;
   if (a === 'forslag' && b === 'madplan') opskriftFra = location.hash; else if (a !== 'opskrifter' || !b) opskriftFra = null;
@@ -555,7 +557,7 @@ async function route() {
   window.scrollTo(0, 0);
   document.body.dataset.side = c === 'lav' ? 'lav' : a === 'profil' && b === 'indstillinger' ? 'mere' : (a || 'forside'); // Indstillinger beholder sit gamle sidenavn, så Designers ids og Hjælperens mål passer
   // Navigationen viser, hvor man er
-  const sted = a === 'forslag' && b === 'madplan' ? 'madplan' : ({ opskrifter: 'opskrifter', opdater: 'opskrifter', import: 'opskrifter', tips: 'tips', tipsimport: 'tips', mere: 'profil', vaerksted: 'profil', profil: 'profil', invitation: 'profil', 'log-ind': 'profil', 'opret-konto': 'profil' })[a] || 'forside';
+  const sted = a === 'forslag' && b === 'madplan' ? 'madplan' : ({ opskrifter: 'opskrifter', opdater: 'opskrifter', import: 'opskrifter', tips: 'tips', tipsimport: 'tips', mere: 'profil', vaerksted: 'profil', profil: 'profil', invitation: 'profil', 'log-ind': 'profil', 'opret-konto': 'profil', om: 'profil' })[a] || 'forside';
   document.querySelectorAll('#nav a').forEach(l => { if (l.dataset.nav === sted) l.setAttribute('aria-current', 'page'); else l.removeAttribute('aria-current'); });
   Glid.nav();
   try {
@@ -576,6 +578,7 @@ async function route() {
       if (b === 'beskeder') return await Privatliv.beskeder();
       location.replace('#/profil'); return;
     }
+    if (a === 'om') return await Om.side(b);
     if (a === 'invitation' && b) return await Profil.invitation(b);
     if (a === 'vaerksted') return await Vaerksted.side(b);
     if (!TYPER[a]) { document.body.dataset.side = 'forside'; return await forside(); }
@@ -827,6 +830,7 @@ async function opskriftSide(rid, maal = app) {
       ${mig ? '' : `<button id="favknap" data-tpid="favorit" class="favknap skaerm" data-h="favorit" aria-pressed="${S.fav}" aria-label="Favorit">${ik(S.fav ? 'stjerne' : 'stjerne0')}</button>`}</div>
     ${c.length ? `<p class="chips opsk-felt" data-tpid="opsk-chips">${c.map(x => x.kl ? `<span class="${x.kl}">${x.t}</span>` : `<span>${x}</span>`).join('')}</p>` : ''}
     ${deling ? `<p class="lille opsk-felt" data-tpid="opsk-deling">${deling}</p>` : ''}
+    ${r.fjernet && mig && r.ejer === mig ? `<p class="fejlboks skaerm" data-tpid="opsk-fjernet">Rasmus har fjernet opskriften efter en anmeldelse. Kun du kan se den. Se hvorfor, og klag, under <a href="#/profil/beskeder">Beskeder</a>.</p>` : ''}
     ${mig ? `<div class="opsk-felt skaerm" data-tpid="opsk-favoritter">${favKnapper(r.id, fav, r.husstand_id)}</div>` : ''}
     ${r.beskrivelse ? `<p class="tekst opsk-felt" data-tpid="opsk-beskrivelse">${esc(r.beskrivelse)}</p>` : ''}
     ${Billeder.toppen(bil, r.titel)}
@@ -843,7 +847,8 @@ async function opskriftSide(rid, maal = app) {
     <div class="opsk-felt skaerm" data-tpid="opsk-smag"><h2 class="skaerm opsk">Hvordan smagte det?</h2>
     <div id="stjerner" class="skaerm"></div></div>
     <div class="rakke skaerm"><a class="knap" data-tpid="opdater-claude" href="#/opdater/${r.id}">${ik('gnist')} Opdater med Claude</a>
-      <button class="knap" data-h="print">Print</button></div>
+      <button class="knap" data-h="print">Print</button>
+      ${mig && !Profil.erUdvikler() && Anmeld.valgFor(r, appTipsI(r)).length ? `<button class="knap" data-tpid="anmeld" data-h="anmeld">${ik('flag')} Anmeld</button>` : ''}</div>
     ${Profil.kanSlette(r) ? `<div class="rakke skaerm sletrakke"><button class="knap slet" data-tpid="slet" data-h="slet" data-v="opskrifter:${r.id}">${ik('slet')} Slet opskriften</button></div>` : ''}`;
   tegnIng(); tegnTrin(); tegnStjerner();
   if (venter.length) ordnFelt(r, venter, maal);
@@ -889,6 +894,8 @@ function ordnFelt(r, tekster, maal) {
     const h = $('h2.opsk', maal); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
   });
 }
+// Appens tips (uden ejer), hvis ord står i opskriftens trin. Kan anmeldes fra opskriften (fase 9).
+const appTipsI = r => S.tips.filter(t => !t.ejer).filter(t => trinAf(r).some(x => [x.t, ...x.del].some(y => medBegreber(y, begreberAf([t])).includes('data-h'))));
 // To ruder: den store side til højre har Luk (listen alene) og fuld skærm (skjuler listen midlertidigt) i stedet for Tilbage
 const rudeLuk = () => `<div class="rude-luk skaerm"><a class="tilbage luk direkte" data-tpid="rude-luk" href="#/opskrifter" aria-label="Luk" title="Luk">${ik('luk')}</a>${Ikoner.rund(rudeFuld ? 'lilleskaerm' : 'fuldskaerm', rudeFuld ? 'Vis listen igen' : 'Fuld skærm', `data-tpid="rude-fuld" data-h="rudeFuld" aria-pressed="${rudeFuld}"`)}</div>`;
 // Knapperne øverst. «Tilføj tip» sidder fast øverst til venstre, mens man ruller. Ekstra knapper kommer til højre.
@@ -1483,8 +1490,7 @@ function mereSide() {
     <p class="lille">Henter appen forfra, så du får den nyeste version.</p>
     <button type="button" class="knap" id="genstart">${ik('genindlaes')} Genindlæs appen</button>
     <p class="lille" id="versionstekst">${versionstekst()}</p>
-    <h2>Kilder</h2>
-    <p class="lille" data-tpdata>Mange ingrediensnavne stammer fra DTU Fødevareinstituttet, Fødevaredatabasen (Frida), version 6.1, frida.fooddata.dk. Licens: <a href="https://creativecommons.org/licenses/by/4.0/deed.da" target="_blank" rel="noopener">CC BY 4.0</a>. Navnene er ændret: tilstande som «rå» er fjernet, og navnene er sat i ental.</p>
+    <p class="lille">Kilderne står under <a href="#/om/kilder">Om Kogebogen</a>.</p>
 `;
   Glid.alle(app);
   Glas.start(app);
@@ -1654,6 +1660,7 @@ const H = {
     if (el.classList.contains('udpeget')) { Hjaelper.stille(); return; } // et tryk til på samme ord lukker forklaringen
     Hjaelper.sig(`${b.navn}: ${b.tekst || 'Der er ingen forklaring endnu.'}`, { peg: el, nu: true, hurtig: true }); // kun Grydelil forklarer, og hurtigt, så man ikke venter midt i madlavningen
   },
+  anmeld() { if (S && S.r) Anmeld.ark(Anmeld.valgFor(S.r, appTipsI(S.r))); },
   nytBegreb() {
     const valgt = (String(window.getSelection ? window.getSelection() : '').trim() || sidsteValg).slice(0, 60);
     sidsteValg = '';
@@ -1865,6 +1872,7 @@ document.addEventListener('DOMContentLoaded', () => {
     .then(() => Konti.start()) // login med Google kommer tilbage hertil (?code=), og en besked fra før genindlæsningen vises
     .then(() => Profil.start()) // navn, ikon, rolle, husstande og indstillinger for den aktive konto (højst 3 sekunders ventetid)
     .then(() => { Hjaelper.start(); return route(); })
+    .then(() => { Om.tjekVilkaar(); }) // nye vilkår: voksne accepterer (fase 9)
     .then(() => Promise.race([Promise.all([lager.hent('objekter', null) ? 0 : Tilpas.klar(), document.fonts && document.fonts.ready]), new Promise(r => setTimeout(r, 3000))]))
     .then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
     .then(() => window.Indlaes && Indlaes.skjul());
