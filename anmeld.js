@@ -18,6 +18,16 @@ const Anmeld = (() => {
   const fejlTekst = (e, standard) => ingenNet(e) ? 'Ingen forbindelse. Tjek nettet, og prøv igen.'
     : (/[A-ZÆØÅ][^"]*\./.exec((e && e.message || '').replace(/^\d+\s*/, '').replace(/^.*"message":"([^"]+)".*$/, '$1')) || [standard])[0];
 
+  // Fejl: én boks øverst (role=alert), og feltet får aria-invalid og peger på boksen. Samme mønster som visFejl i konti.js.
+  function fejlVed(form, boks, felt, tekst) {
+    form.querySelectorAll('[aria-invalid]').forEach(f => { f.removeAttribute('aria-invalid'); f.setAttribute('aria-describedby', f.dataset.hint || ''); });
+    boks.textContent = tekst; boks.hidden = false;
+    if (!felt) return boks.focus();
+    const maal = felt.closest('fieldset') || felt;
+    maal.setAttribute('aria-invalid', 'true'); maal.setAttribute('aria-describedby', [boks.id, felt.dataset.hint].filter(Boolean).join(' '));
+    felt.focus();
+  }
+
   // ---------- Arket «Anmeld» (sidekort 2.3) ----------
   // valg: [{ emne: 'opskrift' | 'tip', id, navn }]. Navn og mail sendes med (art. 16(2)(c)) og står i arket.
   async function ark_(valg) {
@@ -27,6 +37,7 @@ const Anmeld = (() => {
     const d = ark(`<h2>Anmeld</h2>
       <form id="an-form" novalidate>
         <p class="fejlboks" id="an-fejl" role="alert" tabindex="-1" hidden></p>
+        <p class="lille">Alle felter skal udfyldes.</p>
         ${valg.length > 1 ? `<fieldset class="kilde-valg" data-tpid="vindue:Anmeld|hvad"><legend>Hvad vil du anmelde?</legend>
           ${valg.map((v, i) => `<label class="skift"><input type="radio" name="an-hvad" value="${i}"> <span data-tpdata>${v.emne === 'tip' ? 'Tippet' : 'Opskriften'} «${esc(v.navn)}»</span></label>`).join('')}</fieldset>`
         : `<p class="tekst" data-tpdata>${valg[0].emne === 'tip' ? 'Tippet' : 'Opskriften'} «${esc(valg[0].navn)}»</p>`}
@@ -34,7 +45,7 @@ const Anmeld = (() => {
           ${GRUNDE.map(([v, t]) => `<label class="skift"><input type="radio" name="an-grund" value="${v}"> <span>${t}</span></label>`).join('')}</fieldset>
         <label for="an-tekst">Forklar, hvad der er galt</label>
         <small id="an-tekst-hint">Skriv fx, hvor teksten er kopieret fra, eller hvad der er farligt. Mindst 10 tegn.</small>
-        <textarea id="an-tekst" rows="4" maxlength="2000" aria-describedby="an-tekst-hint"></textarea>
+        <textarea id="an-tekst" rows="4" maxlength="2000" data-hint="an-tekst-hint" aria-describedby="an-tekst-hint"></textarea>
         <p class="lille">Rasmus ser dit navn${navn ? ` (<span data-tpdata>${esc(navn)}</span>)` : ''} og din mail${mail ? ` (<span data-tpdata>${esc(mail)}</span>)` : ''}, så han kan svare dig. Ejeren ser dem ikke.</p>
         <label class="skift"><input type="checkbox" id="an-tro"> <span>Jeg mener i god tro, at oplysningerne er rigtige</span></label>
         <p class="lille">Er nogen i fare lige nu, så ring 112.</p>
@@ -43,7 +54,7 @@ const Anmeld = (() => {
       </form>`);
     $('.ark-bag', d).addEventListener('click', lukArk);
     const form = $('#an-form', d), boks = $('#an-fejl', d);
-    const fejl = (t, felt) => { boks.textContent = t; boks.hidden = false; (felt || boks).focus(); };
+    const fejl = (t, felt) => fejlVed(form, boks, felt, t);
     form.addEventListener('submit', async e => {
       e.preventDefault(); boks.hidden = true;
       const i = valg.length > 1 ? form.elements['an-hvad'].value : '0', grund = form.elements['an-grund'].value;
@@ -117,7 +128,7 @@ const Anmeld = (() => {
         <p class="fejlboks" id="kl-fejl" role="alert" tabindex="-1" hidden></p>
         <label for="kl-tekst">Hvorfor er du uenig?</label>
         <small id="kl-hint">Rasmus ser på afgørelsen igen og svarer under Beskeder. Det er gratis. Mindst 10 tegn.</small>
-        <textarea id="kl-tekst" rows="4" maxlength="2000" aria-describedby="kl-hint"></textarea>
+        <textarea id="kl-tekst" rows="4" maxlength="2000" data-hint="kl-hint" aria-describedby="kl-hint"></textarea>
         <div class="rakke"><button class="knap annuller" type="button" data-tpid="fortryd" data-h="lukArk">Annuller</button>
           <button class="knap hoved" type="submit" data-tpid="kl-send">Send klage</button></div>
       </form>`);
@@ -126,7 +137,7 @@ const Anmeld = (() => {
     form.addEventListener('submit', async e => {
       e.preventDefault(); boks.hidden = true;
       const t = felt.value.trim();
-      if (t.length < 10) { boks.textContent = 'Skriv mindst 10 tegn om, hvorfor du er uenig.'; boks.hidden = false; felt.focus(); return; }
+      if (t.length < 10) return fejlVed(form, boks, felt, 'Skriv mindst 10 tegn om, hvorfor du er uenig.');
       const knap = form.querySelector('[type=submit]'); knap.disabled = true;
       try {
         await api('rpc/klag', { method: 'POST', body: { anmeldelse: id, forklaring: t } });

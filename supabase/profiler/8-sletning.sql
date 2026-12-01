@@ -319,3 +319,7 @@ select cron.schedule('kogebog-daglig', '17 2 * * *', 'select adgang.daglig()'); 
 drop policy if exists ny_laes on public.opskrifter;
 create policy ny_laes on public.opskrifter for select to authenticated
   using (ejer = adgang.mig() or adgang.er_medlem(husstand_id) or adgang.adgang_til(id) = 'hel');
+
+-- ---------- Migration pg_net_i_extensions (1. dec. 2026) ----------
+-- pg_net flyttet fra public til extensions (advisor «Extension in Public»). Funktionerne ligger stadig i skemaet net.
+-- drop extension if exists pg_net; create extension pg_net schema extensions;

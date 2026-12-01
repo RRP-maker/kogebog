@@ -265,6 +265,8 @@ function ark(html) {
   d.id = 'ark';
   d.innerHTML = `<div class="ark-bag"></div><div class="ark-kort" role="dialog" aria-modal="true">${html}</div>`;
   document.body.append(d);
+  const h = d.querySelector('.ark-kort h2, .ark-kort h3'); // vinduet får sin overskrift som navn i skærmlæsere
+  if (h) { h.id = h.id || 'ark-titel'; d.querySelector('.ark-kort').setAttribute('aria-labelledby', h.id); }
   arkFoer = foer;
   if (medTastatur || !matchMedia('(pointer: coarse)').matches) setTimeout(() => { if (d.isConnected && !d.contains(document.activeElement)) { const f = d.querySelector('.ark-kort input:not([type=hidden]), .ark-kort textarea, .ark-kort select, .ark-kort button, .ark-kort a[href]'); if (f) f.focus({ preventScroll: true }); } }, 60);
   return d;

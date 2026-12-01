@@ -203,57 +203,89 @@ const Om = (() => {
         ${raekke('Pause for klager uden grund', p.grundloese_klager)}
       </tbody></table>
       <p class="lille">Afgørelserne gemmes i det format, som EU's gennemsigtighedsdatabase bruger. De sendes ikke dertil, fordi tilmeldingen er lukket for små tjenester som Kogebogen.</p>
-      <button type="button" class="knap" data-tpid="gs-csv" id="gs-csv">${ik('hent')} Hent rapporten (CSV)</button>`;
+      <button type="button" class="knap" data-tpid="gs-csv" id="gs-csv">${ik('hent')} Hent rapporten (CSV i en zip-fil)</button>`;
     $('#gs-aar').addEventListener('change', e => gennemsigtighed(Number(e.target.value)));
-    $('#gs-csv').addEventListener('click', () => csv(g, snit));
+    $('#gs-csv').addEventListener('click', () => csv(g));
   }
 
-  // CSV efter afsnittene i skabelonen i forordning 2024/2835, bilag I (kvantitativ skabelon). Kolonner: afsnit, indikator, værdi.
-  function csv(g, snit) {
-    const a = g.anmeldelser, k = g.klager, t = g.tvister, p = g.pauser, r = [['section', 'indicator', 'value']];
-    const add = (s, i, v) => r.push([s, i, v == null ? '' : v]);
-    const S1 = '1.1 Report identification', S3 = 'Art. 15(1)(b) Notices submitted under Art. 16', S4 = 'Art. 15(1)(c) Own-initiative content moderation';
-    const S5 = 'Art. 15(1)(d), 24(1)(a), 24(1)(b) Complaints, dispute settlement and suspensions', S6 = 'Automated means', S7 = 'Art. 24(2) Average monthly active recipients';
-    add(S1, 'Name of the service provider', 'Rasmus Refslund Pedersen (Kogebog)');
-    add(S1, 'Publication date of the report', new Date().toISOString().slice(0, 10));
-    add(S1, 'Publication date of the latest previous report', '');
-    add(S1, 'Starting date of the reporting period', g.fra);
-    add(S1, 'Ending date of the reporting period', g.til);
-    add('Art. 15(1)(a) Member State orders', 'Number of orders received', 0);
-    add(S3, 'Number of notices received', a.i_alt);
-    add(S3, 'Number of notices submitted by trusted flaggers', a.paalidelige);
-    Object.entries(a.pr_kategori || {}).forEach(([c, n]) => add(S3, 'Number of notices by category: ' + c, n));
-    add(S3, 'Number of actions taken on the basis of the law', a.handling_lov);
-    add(S3, 'Number of actions taken on the basis of the law (trusted flaggers)', a.handling_lov_paalidelige);
-    add(S3, 'Number of actions taken on the basis of terms and conditions', a.handling_vilkaar);
-    add(S3, 'Number of actions taken on the basis of terms and conditions (trusted flaggers)', a.handling_vilkaar_paalidelige);
-    add(S3, 'Median time to take action (hours)', a.median_timer);
-    add(S3, 'Median time to take action, trusted flaggers (hours)', a.median_timer_paalidelige);
-    add(S4, 'Number of own-initiative measures', g.egne_initiativ);
-    add(S5, 'Number of complaints received through the internal complaint-handling system', k.i_alt);
-    add(S5, 'Complaints about removal or visibility restriction', k.over_fjernet);
-    add(S5, 'Complaints about non-action on Art. 16 notices', k.over_ingen_handling);
-    add(S5, 'Complaints: decision upheld', k.fastholdt);
-    add(S5, 'Complaints: decision reversed', k.omgjort);
-    add(S5, 'Complaints: median time (hours)', k.median_timer);
-    add(S5, 'Disputes submitted to out-of-court dispute settlement bodies', t.i_alt);
-    add(S5, 'Disputes: decision upheld', t.fastholdt);
-    add(S5, 'Disputes: partially reversed', t.delvist);
-    add(S5, 'Disputes: reversed', t.omgjort);
-    add(S5, 'Disputes: decision omitted', t.ingen_afgoerelse);
-    add(S5, 'Disputes: median time (days)', t.median_dage);
-    add(S5, 'Disputes: outcomes implemented', t.gennemfoert);
-    add(S5, 'Suspensions for manifestly illegal content', p.ulovligt_indhold);
-    add(S5, 'Suspensions for manifestly unfounded notices', p.grundloese_anmeldelser);
-    add(S5, 'Suspensions for manifestly unfounded complaints', p.grundloese_klager);
-    add(S6, 'Measures taken solely by automated means', a.automatik);
-    add(S7, 'Average monthly active recipients (last 6 months)', snit);
-    (g.aktive || []).forEach(x => add(S7, 'Active recipients ' + x.maaned.slice(0, 7), x.antal));
-    add('Note', 'Art. 24(5)', 'Statements of reasons are stored in the DSA Transparency Database format but not submitted: onboarding is closed to micro enterprises.');
-    const tekst = r.map(l => l.map(v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(',')).join('\r\n');
+  // Rapporten som CSV-filer efter skabelonen i forordning 2024/2835, bilag I (den engelske CSV-udgave er delt i dele).
+  // Kolonner og indikatorer er skrevet af efter EUR-Lex. Den officielle CSV-fil kunne ikke hentes fra skyen, så overskrifter i
+  // del 8 og 11 er ikke sammenlignet ord for ord (se status for fase 9). Kategorinumre: bilag I, del II, afsnit 1.
+  const KAT_NR = {
+    STATEMENT_CATEGORY_ANIMAL_WELFARE: 1, STATEMENT_CATEGORY_CONSUMER_INFORMATION: 2, STATEMENT_CATEGORY_CYBER_VIOLENCE: 3,
+    STATEMENT_CATEGORY_CYBER_VIOLENCE_AGAINST_WOMEN: 4, STATEMENT_CATEGORY_DATA_PROTECTION_AND_PRIVACY_VIOLATIONS: 5,
+    STATEMENT_CATEGORY_ILLEGAL_OR_HARMFUL_SPEECH: 6, STATEMENT_CATEGORY_INTELLECTUAL_PROPERTY_INFRINGEMENTS: 7,
+    STATEMENT_CATEGORY_NEGATIVE_EFFECTS_ON_CIVIC_DISCOURSE_OR_ELECTIONS: 8, STATEMENT_CATEGORY_PROTECTION_OF_MINORS: 9,
+    STATEMENT_CATEGORY_RISK_FOR_PUBLIC_SECURITY: 10, STATEMENT_CATEGORY_SCAMS_AND_FRAUD: 11, STATEMENT_CATEGORY_SELF_HARM: 12,
+    STATEMENT_CATEGORY_UNSAFE_AND_PROHIBITED_PRODUCTS: 13, STATEMENT_CATEGORY_VIOLENCE: 14, STATEMENT_CATEGORY_OTHER_VIOLATION_TC: 15,
+    STATEMENT_CATEGORY_NOT_SPECIFIED_NOTICE: 17
+  };
+  const csvTekst = rk => rk.map(l => l.map(v => v == null ? '' : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(',')).join('\r\n');
+  function csv(g) {
+    const a = g.anmeldelser, k = g.klager, t = g.tvister, p = g.pauser, SV = 'Kogebog', HOST = 'Only for providers of hosting services, including online platforms';
+    const OP = 'Only for providers of online platforms', per = `${g.fra}/${g.til}`, kt = k.pr_type || {}, ej = kt.ejer || {}, an = kt.anmelder || {};
+    const filer = {};
+    filer['Part 1 - Report Identification'] = [['Applicability', 'Service', 'Indicator', 'Value'],
+      ['All', SV, 'Name of the service provider', 'Rasmus Refslund Pedersen'],
+      ['All', SV, 'Date of the publication of the report', new Date().toISOString().slice(0, 10)],
+      ['All', SV, 'Date of the publication of the latest previous report', ''],
+      ['All', SV, 'Starting date of reporting period', g.fra],
+      ['All', SV, 'Ending date of reporting period', g.til]];
+    filer['Part 3 - Member states orders (1.2.1)'] = [['Applicability', 'Service', 'Reporting period', 'Category of illegal content', 'Description of the sub-category "Other"', 'Scope',
+      'Number of orders to act against illegal content received', 'Number of specific items of information included in the total number of orders to act against illegal content',
+      'Median time to inform the authority of the receipt of the order to act against illegal content', 'Median time to give effect to the order to act against illegal content'],
+      ['All', SV, per, 'TOTAL', '', 'TOTAL', 0, 0, '', '']];
+    filer['Part 3 - Member states orders (1.2.2)'] = [['Applicability', 'Service', 'Reporting period', 'Category of illegal content', 'Description of the sub-category "Other"', 'Scope',
+      'Number of orders to provide information', 'Median time to inform the authority of the receipt of the order to provide information', 'Median time to give effect to the order to provide information'],
+      ['All', SV, per, 'TOTAL', '', 'TOTAL', 0, '', '']];
+    const N = ['Applicability', 'Service', 'Reporting period', 'Category of illegal content', 'Description of the sub-category "Other"', 'Number of notices received',
+      'Number of notices received from Trusted flaggers', 'Number of specific items of information included in the total number of notices',
+      'Number of specific items of information included in the total number of notices by Trusted Flaggers (Trusted Flagger notices)', 'Median time to take action',
+      'Median time to take action (Trusted Flagger notices)', 'Number of actions taken on the basis of the law', 'Number of actions taken on the basis of the law (Trusted Flagger notices)',
+      'Number of actions taken on the basis of the terms and conditions of the service', 'Number of actions taken on the basis of the terms and conditions of the service (Trusted Flagger notices)'];
+    const nr = (navn, x) => [HOST, SV, per, navn, '', x.i_alt, x.paalidelige, x.i_alt, x.paalidelige, x.median_timer, x.median_timer_paalidelige, x.lov, x.lov_paalidelige, x.vilkaar, x.vilkaar_paalidelige];
+    filer['Part 4 - Notices'] = [N, nr('TOTAL', { i_alt: a.i_alt, paalidelige: a.paalidelige, median_timer: a.median_timer, median_timer_paalidelige: a.median_timer_paalidelige,
+      lov: a.handling_lov, lov_paalidelige: a.handling_lov_paalidelige, vilkaar: a.handling_vilkaar, vilkaar_paalidelige: a.handling_vilkaar_paalidelige }),
+      ...(a.rader || []).map(x => nr('Category ' + (KAT_NR[x.kategori] || 17), x))];
+    const EGNE = ['Number of measures taken at the provider\'s own initiative', 'Number of measures taken after detection with solely automated means', 'Visibility restriction Removal',
+      'Visibility restriction Disable', 'Visibility restriction Demoted', 'Visibility restriction Age restricted', 'Visibility restriction Interaction restricted', 'Visibility restriction Labelled',
+      'Visibility restriction Other', 'Monetary restriction Suspension', 'Monetary restriction Termination', 'Monetary restriction Other', 'Provision of the service Suspension',
+      'Provision of the service Termination', 'Account restriction Suspension', 'Account restriction Termination'];
+    filer['Part 5 - Own initiative illegal'] = [['Applicability', 'Service', 'Reporting period', 'Category of illegal content', 'Description of the sub-category "Other"', ...EGNE],
+      [HOST, SV, per, 'TOTAL', '', ...EGNE.map(() => 0)]];
+    filer['Part 6 - Own initiative TC'] = [['Applicability', 'Service', 'Reporting period', 'Category of incompatibility with the provider\'s terms and conditions', 'Description of the sub-category "Other"', ...EGNE],
+      [HOST, SV, per, 'TOTAL', '', ...EGNE.map(() => 0)]];
+    const A7 = [['Applicability', 'Service', 'Reporting period', 'Section', 'Indicator', 'Scope', 'Value', 'Contextual information']];
+    const r7 = (sek, ind, scope, v, ktx = '') => A7.push([OP, SV, per, sek, ind, scope, v, ktx]);
+    const IK = 'Internal complaints mechanism', ODS = 'Out-of-court dispute settlement', REC = 'Suspensions of repeated offenders';
+    r7(IK, 'Number of complaints submitted to the internal-complaints mechanism', 'Total number', k.i_alt);
+    r7(IK, 'Number of restrictions newly imposed as a result of an internal complaint', 'Total number', an.omgjort || 0, 'A reversed decision reopens the notice for a new decision.');
+    const kl = (ind, x) => { r7(IK, ind, 'Total number', x.i_alt || 0); r7(IK, ind, 'Decisions upheld', x.fastholdt || 0); r7(IK, ind, 'Decisions partially reversed', 0);
+      r7(IK, ind, 'Decisions reversed', x.omgjort || 0); r7(IK, ind, 'Decisions omitted', 0); r7(IK, ind, 'Median time', x.median_timer, 'Hours'); };
+    kl('Complaint regarding a decision to remove or disable access to or restrict visibility of information', ej);
+    ['Complaint regarding a decision to suspend or terminate the provision of the service', 'Complaint regarding a decision to suspend or terminate an account',
+      'Complaint regarding a decision to restrict the ability to monetise information', 'Complaint regarding a decision not to take action on a notice submitted by a Trusted Flagger in accordance with Article 16']
+      .forEach(ind => kl(ind, {}));
+    kl('Complaint regarding a decision not to take action on a notice submitted in accordance with Article 16', an);
+    const ind = 'Number of disputes submitted to out-of-court dispute settlement bodies';
+    r7(ODS, ind, 'Total number', t.i_alt); r7(ODS, ind, 'Decisions upheld', t.fastholdt); r7(ODS, ind, 'Decisions partially reversed', t.delvist);
+    r7(ODS, ind, 'Decisions reversed', t.omgjort); r7(ODS, ind, 'Decisions omitted', t.ingen_afgoerelse); r7(ODS, ind, 'Median time', t.median_dage, 'Days');
+    r7(ODS, ind, 'Percentage of outcomes implemented', t.i_alt ? Math.round(100 * t.gennemfoert / t.i_alt) : '');
+    r7(REC, 'Number of suspensions enacted for the provision of manifestly illegal content', 'Total number', p.ulovligt_indhold, 'Sharing outside the household suspended.');
+    r7(REC, 'Number of suspensions enacted for the provision of manifestly unfounded notices', 'Total number', p.grundloese_anmeldelser);
+    r7(REC, 'Number of suspensions enacted for the provision of manifestly unfounded complaints', 'Total number', p.grundloese_klager);
+    filer['Part 7 - Appeals and recidivism'] = A7;
+    filer['Part 8 - Automated means'] = [['Applicability', 'Service', 'Reporting period', 'Section', 'Indicator', 'Scope', 'Value', 'Contextual Information'],
+      [HOST, SV, per, 'Automated means', 'Measures taken solely by automated means', 'Total number', 0, 'No automated means are used. All notices and complaints are handled by a human.']];
+    filer['Part 11 - Qualitative'] = [['Indicator', 'Value'],
+      ['Content moderation', 'All notices and complaints are reviewed by one person (the provider). No automated detection or decisions.'],
+      ['Statements of reasons (Art. 24(5))', 'Stored in the DSA Transparency Database format but not submitted: onboarding is closed to micro enterprises.'],
+      ['Average monthly active recipients (Art. 24(2))', `Published on the page «Gennemsigtighed»: ${(g.aktive || []).map(x => x.maaned.slice(0, 7) + '=' + x.antal).join('; ')}`]];
+    const enc8 = t => new TextEncoder().encode('﻿' + t);
+    const zipfil = Privatliv.zip(Object.entries(filer).map(([n, rk]) => ({ navn: `${n}.csv`, data: enc8(csvTekst(rk)) })));
     const el = document.createElement('a');
-    el.href = URL.createObjectURL(new Blob(['﻿' + tekst], { type: 'text/csv;charset=utf-8' }));
-    el.download = `kogebog-gennemsigtighed-${g.aar}.csv`;
+    el.href = URL.createObjectURL(zipfil);
+    el.download = `kogebog-gennemsigtighed-${g.aar}.zip`;
     document.body.append(el); el.click(); el.remove();
     setTimeout(() => URL.revokeObjectURL(el.href), 60000);
   }
@@ -261,7 +293,7 @@ const Om = (() => {
   // ---------- Nye vilkår: voksne accepterer, når VERSION skifter ----------
   let tjekket = false;
   async function tjekVilkaar() {
-    if (tjekket || !Konto.aktivId() || /^#\/(om|log-ind|opret-konto|invitation)/.test(location.hash)) return;
+    if (tjekket || !Konto.aktivId() || /^#\/(om|log-ind|opret-konto|invitation|profil\/privatliv)/.test(location.hash)) return;
     tjekket = true;
     let k;
     try { [k] = await api(`konti?id=eq.${enc(Konto.aktivId())}&select=vilkaar_version,voksen_fra`); } catch (e) { console.error(e); return; }
@@ -272,7 +304,7 @@ const Om = (() => {
       <p class="ark-tekst">${nye ? 'Vilkårene er ændret.' : 'Kogebogen har fået vilkår og en privatlivstekst.'} Læs dem, og tryk «Jeg accepterer» for at bruge appen videre.</p>
       <div class="rakke"><button type="button" class="knap" data-tpid="vk-vilkaar" data-v="vilkaar">Læs vilkårene</button>
         <button type="button" class="knap" data-tpid="vk-privatliv" data-v="privatliv">Læs privatlivsteksten</button></div>
-      <p class="lille">Vil du ikke acceptere, kan du slette din konto under Profil › Privatliv og data.</p>
+      <p class="lille">Vil du ikke acceptere, kan du <a href="#/profil/privatliv/slet" data-h="lukArk">slette din konto</a>. Du kan hente dine data først under Profil › Privatliv og data.</p>
       <div class="rakke"><button type="button" class="knap hoved" data-tpid="vk-accepter" id="vk-ja">${ik('tjek')} Jeg accepterer</button></div>`);
     d.querySelectorAll('[data-v]').forEach(b => b.addEventListener('click', () => visArk(b.dataset.v, () => accepter(nye))));
     $('#vk-ja', d).addEventListener('click', async e => {

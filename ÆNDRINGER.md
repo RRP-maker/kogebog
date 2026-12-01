@@ -2,6 +2,14 @@
 
 Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
 
+## 2.46.1 · Fase 9: rapportens skabelon, formularer og skærmlæser
+- **Rapporten** hentes som en zip-fil med CSV-filer delt som Kommissionens skabelon (forordning 2024/2835, bilag I): del 1, 3, 4, 5, 6, 7, 8 og 11 med kolonner og indikatorer skrevet af efter EUR-Lex. Anmeldelser står pr. kategori (kategori 1-17), og klager pr. type. Den officielle CSV-fil kan ikke hentes fra skyen, så del 8 og 11 er ikke sammenlignet ord for ord.
+- **Arket «Anmeld» og «Klag»:** «Alle felter skal udfyldes» øverst. Ved en fejl får feltet (eller gruppen af valg) `aria-invalid` og peger på fejlboksen, som i `konti.js`.
+- **Alle ark** får overskriften som navn for skærmlæsere (`aria-labelledby`).
+- **Nye vilkår:** arket linker til «Slet konto» og vises ikke under Privatliv og data.
+- Database: pg_net flyttet fra public til extensions. `gennemsigtighed()` har anmeldelser pr. kategori (`rader`) og klager pr. type (`pr_type`).
+- Testet i skyens Chrome med axe-core (WCAG 2.2 A og AA): 0 fejl på Om, Vilkår, Gennemsigtighed, vilkårsarket, Anmeld, Beskeder, køen og Afgør. Tilgængelighedstræet er gennemgået. Ingen rigtig skærmlæser (VoiceOver, NVDA) er brugt.
+
 ## 2.46.0 · Profiler, fase 9: anmeldelser og gennemsigtighed
 - **Anmeld** (DSA art. 16): knappen står nederst på en opskrift, man ikke ejer, og når et af appens tips står i trinene. Arket spørger, hvad der anmeldes, hvad problemet er (7 grunde), en forklaring og «Jeg mener i god tro …» (intet valgt på forhånd). Navn og mail sendes med og står i arket. Kvittering med tidspunkt.
 - **Beskeder** viser afgørelser om ens indhold (hvad, fakta, regel, begrundelse, at Rasmus afgjorde det selv), ens egne anmeldelser med svar, advarsler og pauser. «Klag over afgørelsen» i 6 måneder (art. 20) med link til udenretslige organer og Digitaliseringsstyrelsen (art. 21).

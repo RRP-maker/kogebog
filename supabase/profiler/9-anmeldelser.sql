@@ -648,3 +648,7 @@ grant execute on function public.gennemsigtighed(int), public.tilmelding_aaben()
 
 -- ---------- Migration profiler_fase9_anmelder_ser_klageresultat ----------
 -- mine_anmeldelser()->'anmeldt' får feltet «aendret»: ejerens klage har ændret afgørelsen, og indholdet vises igen.
+
+-- ---------- Migrationer gennemsigtighed_rader_pr_kategori og gennemsigtighed_klager_pr_type (1. dec. 2026) ----------
+-- gennemsigtighed(aar)->'anmeldelser'->'rader': pr. kategori fra anmelderens grund (adgang.kategori(grund, null), andet = kategori 17)
+-- med antal, pålidelige, mediantid og handlinger efter lov og vilkår. ->'klager'->'pr_type': ejer og anmelder hver for sig.
