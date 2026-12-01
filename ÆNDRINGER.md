@@ -2,6 +2,10 @@
 
 Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
 
+## 2.49.1 · Profiler, fase 13: oprydning (del 1, kode)
+- Favoritter og «Hvordan smagte det?» bruger ikke længere den gamle kolonne `bruger_id` (en id pr. enhed fra før login). En personlig favorit gemmes kun med `profil_id`.
+- Fjernet kode til appen uden login, som ikke kan nås, efter databasen blev låst: `ENHED`, `FAELLES`, stjerner pr. enhed og favoritter uden ejer.
+
 ## 2.49.0 · Profiler, fase 12: Rasmus' adgang
 - **Børnekontiene er åbnet** (flaget `boern` i `adgang.flag`, 1. dec.).
 - **Værkstedet › Åbn en privat opskrift (`#/vaerksted/adgang`):** link eller id, formål (fejlretning eller hjælp, som ejeren har bedt om, intet valgt på forhånd) og en begrundelse. Opskriften vises kun til læsning og uden billeder.

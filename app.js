@@ -61,12 +61,6 @@ const Tema = (() => {
   return { valg, saet(v) { lager.gem('tema', v); anvend(); }, anvend };
 })();
 Tema.anvend();
-const ENHED = (() => {
-  let id = lager.hent('enhed');
-  if (!id) { id = 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); lager.gem('enhed', id); }
-  return id;
-})();
-const FAELLES = 'alle'; // favoritter er fælles for alle
 
 // ---------- Supabase (REST, ingen pakker) ----------
 // Med login sendes den aktive kontos token (Konto.hoved). Et udløbet token fornyes, og kaldet prøves én gang til.
@@ -633,16 +627,13 @@ async function forside() {
   if (Konto.aktivId()) beskedKort(id);
   const [fav, ops, bil] = await Promise.all([Profil.favoritter(), api('opskrifter?select=id,titel,kategori,koekken,svaerhed,tid_minutter&order=titel'), Billeder.hentForsider()]);
   if (id !== visning) return;
-  // Med login: «Mine favoritter» og en gruppe pr. vist husstand (med navnet, når man er i flere). Uden login én liste som før.
+  // «Mine favoritter» og en gruppe pr. vist husstand (med navnet, når man er i flere).
   const af = rader => { const s = new Set(rader.map(f => f.opskrift_id)); return ops.filter(o => s.has(o.id)); };
   const alleFav = new Set(fav.map(f => f.opskrift_id)), kort = liste => liste.map(r => opskriftKort(r, { fav: alleFav.has(r.id), bil: bil[r.id] })).join('');
-  if (!Konto.aktivId()) $('#favoritter').innerHTML = kort(af(fav));
-  else {
-    const m = af(fav.filter(Profil.erMin));
-    const grupper = Profil.viste().map(h => [h, af(fav.filter(f => f.husstand_id === h))]).filter(([, l]) => l.length);
-    $('#favoritter').innerHTML = (m.length ? `<h3>Mine favoritter</h3>${kort(m)}` : '') + grupper.map(([h, l]) => `<h3>Husstandens favoritter${Profil.flere() ? ` · <span data-tpdata>${esc(Profil.husNavn(h))}</span>` : ''}</h3>${kort(l)}`).join('')
-      || '<p class="tomt">Du har ingen favoritter endnu. Tryk på «Min favorit» eller «Husstandens favorit» i en opskrift.</p>';
-  }
+  const m = af(fav.filter(Profil.erMin));
+  const grupper = Profil.viste().map(h => [h, af(fav.filter(f => f.husstand_id === h))]).filter(([, l]) => l.length);
+  $('#favoritter').innerHTML = (m.length ? `<h3>Mine favoritter</h3>${kort(m)}` : '') + grupper.map(([h, l]) => `<h3>Husstandens favoritter${Profil.flere() ? ` · <span data-tpdata>${esc(Profil.husNavn(h))}</span>` : ''}</h3>${kort(l)}`).join('')
+    || '<p class="tomt">Du har ingen favoritter endnu. Tryk på «Min favorit» eller «Husstandens favorit» i en opskrift.</p>';
 }
 // Kortet «Beskeder» på forsiden (sidekort S6): kun når noget venter på ens svar (venneanmodninger og tilbud om opskrifter). Intet tal på fanen.
 async function beskedKort(id) {
@@ -745,7 +736,7 @@ async function liste(type, maal = app) {
     if (begr.length) { rader.push(...begr); rader.sort((a, b) => (a.titel || '').localeCompare(b.titel || '', 'da')); }
     await Profil.indlaesNavne(delt.map(x => x.ejer)); // «Delt af …» på kortet
     if (id !== visning) return;
-  } else rader = !Konto.aktivId() ? alleRader : alleRader.filter(t => t.ejer ? Profil.tipVises(t) : Profil.erUdvikler());
+  } else rader = alleRader.filter(t => t.ejer ? Profil.tipVises(t) : Profil.erUdvikler());
   const fil = type === 'opskrifter' && FIL ? FIL : {}, rude = maal !== app;
   L = { type, rader, q: fil.q || '', kat: fil.kat || '', koekken: fil.koekken || '', kunFav: !!fil.kunFav, vis: fil.vis ?? visStandard(), valgt: '', soeg: SOEG[lager.hent('soegtype', 'begge')] ? lager.hent('soegtype', 'begge') : 'begge', navne: {}, fav: new Set(), min: new Set(), bil };
   if (type === 'tips') L.iOpskrifter = tipsOpskrifter(rader, ekstra.filter(Profil.opskriftVises));
@@ -966,16 +957,13 @@ function tegnTrin() {
     t.del.length ? `<ul class="deltrin">${t.del.map(d => `<li>${medBegreber(d, b)}</li>`).join('')}</ul>` : ''}${Billeder.trinHtml(S.bil || [], t.i)}</li>`).join('')}</ol>`).join('')
     : '<p class="lille">Der er ingen trin endnu. Tryk på «Tilpas» for at skrive dem.</p>';
 }
-// «Hvordan smagte det?» (valg 37). Med login: svarene hører til en husstand og en person. Én gruppe pr. vist husstand med ens egne stjerner og de andres svar med navn og ikon.
-// Uden login: som før (ét svar pr. enhed).
+// «Hvordan smagte det?» (valg 37): svarene hører til en husstand og en person. Én gruppe pr. vist husstand med ens egne stjerner og de andres svar med navn og ikon.
 async function hentSvar(q) {
-  if (!Konto.aktivId()) return api(`stjerner?${q}&select=antal,bruger_id`);
   const hs = Profil.viste();
   return hs.length ? api(`stjerner?${q}&husstand_id=in.(${hs.join(',')})&select=id,antal,profil_id,husstand_id`) : [];
 }
 function smagHtml(stj) {
   const mig = Konto.aktivId();
-  if (!mig) return stjerneHtml(stj);
   const hs = Profil.viste();
   if (!hs.length) return '<p class="lille">Svarene hører til en husstand. Du er ikke med i en husstand endnu.</p>';
   return hs.map(h => {
@@ -988,13 +976,6 @@ function smagHtml(stj) {
         return `<li class="ko-top"><span class="ko-ikon" aria-hidden="true">${ik(m ? m.ikon : 'person')}</span><span data-tpdata>${m ? esc(m.navn) : 'En tidligere i husstanden'}</span><span class="smag-st" aria-label="${s.antal} af 5 stjerner">${stjernetekst(s.antal)}</span></li>`; }).join('')}</ul>` : ''}
       <p class="lille">${min ? 'Du kan ændre dine stjerner.' : 'Giv stjerner, når du har lavet retten.'}${andre.length ? '' : ' Ingen andre i husstanden har svaret endnu.'}</p></div>`;
   }).join('');
-}
-function stjerneHtml(stj) {
-  const min = (stj.find(s => s.bruger_id === ENHED) || {}).antal || 0;
-  const snit = stj.length ? stj.reduce((a, s) => a + s.antal, 0) / stj.length : 0;
-  return `<div class="stjernevalg" role="group" aria-label="Giv stjerner">${[1, 2, 3, 4, 5].map(n =>
-    `<button class="${n <= min ? 'til' : ''}" data-h="stjerne" data-v="${n}" aria-label="${n} stjerne${n > 1 ? 'r' : ''}">${ik(n <= min ? 'stjerne' : 'stjerne0')}</button>`).join('')}</div>
-    <p class="lille">${stj.length ? `Snit: ${visTal(snit)} af 5 (${stj.length} ${stj.length === 1 ? 'vurdering' : 'vurderinger'})` : 'Giv stjerner, når du har lavet retten.'}</p>`;
 }
 function tegnStjerner() { const el = $('#stjerner'); if (el) el.innerHTML = smagHtml(S.stj); }
 // ---------- Trin for trin ----------
@@ -1677,18 +1658,12 @@ const H = {
   },
   async stjerne(el) {
     const antal = Number(el.dataset.v), mig = Konto.aktivId();
-    if (mig) { // svaret hører til husstanden og personen (valg 37)
-      const hus = el.dataset.hus, foer = S.stj.find(s => s.husstand_id === hus && s.profil_id === mig);
-      try {
-        if (foer) { await api(`stjerner?id=eq.${enc(foer.id)}`, { method: 'PATCH', body: { antal } }); foer.antal = antal; }
-        else { const [ny] = await api('stjerner', { method: 'POST', body: { opskrift_id: S.r.id, husstand_id: hus, antal } }); S.stj.push(ny); }
-      } catch (e) { console.error(e); return fejlbesked('Stjernerne blev ikke gemt. Tjek internettet, og prøv igen.'); }
-      tegnStjerner(); toast('Tak! Dine stjerner er gemt.'); Hjaelper.glad();
-      return;
-    }
-    await api('stjerner?on_conflict=opskrift_id,bruger_id', { method: 'POST', flet: true, body: { opskrift_id: S.r.id, bruger_id: ENHED, antal, ...Profil.husstandFelt() } }); // svaret hører også til husstanden (fase 6 gør det pr. husstand og person)
-    const foer = S.stj.find(s => s.bruger_id === ENHED);
-    if (foer) foer.antal = antal; else { S.stj.push({ bruger_id: ENHED, antal }); }
+    // svaret hører til husstanden og personen (valg 37)
+    const hus = el.dataset.hus, foer = S.stj.find(s => s.husstand_id === hus && s.profil_id === mig);
+    try {
+      if (foer) { await api(`stjerner?id=eq.${enc(foer.id)}`, { method: 'PATCH', body: { antal } }); foer.antal = antal; }
+      else { const [ny] = await api('stjerner', { method: 'POST', body: { opskrift_id: S.r.id, husstand_id: hus, antal } }); S.stj.push(ny); }
+    } catch (e) { console.error(e); return fejlbesked('Stjernerne blev ikke gemt. Tjek internettet, og prøv igen.'); }
     tegnStjerner(); toast('Tak! Dine stjerner er gemt.'); Hjaelper.glad();
   },
   async traekFra(el) {

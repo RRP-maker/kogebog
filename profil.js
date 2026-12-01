@@ -62,7 +62,7 @@ const Profil = (() => {
   function maerkeTekst(r) {
     if (r && r.kilde === 'importeret') return 'Importeret opskrift';
     const o = r && r.ophav;
-    if (!o || o === 'importeret' || !Konto.aktivId()) return 'Min egen opskrift'; // uden login, eller før mærket blev sat
+    if (!o || o === 'importeret') return 'Min egen opskrift'; // før mærket blev sat
     return navne[o] ? `${genitiv(navne[o])} opskrift` : 'En tidligere brugers opskrift';
   }
 
@@ -114,28 +114,27 @@ const Profil = (() => {
   }
 
   // ---------- Favoritter (valg 37): personlige og husstandens ----------
-  // Med login: ens egne og de viste husstandes. Uden login: som før (alle uden ejer).
+  // Ens egne og de viste husstandes.
   async function favoritter(felter = 'opskrift_id,profil_id,husstand_id', ekstra = '') {
     await klar;
     const id = Konto.aktivId(), hs = viste();
-    const filter = id ? `or=(profil_id.eq.${id}${hs.length ? `,husstand_id.in.(${hs.join(',')})` : ''})` : 'profil_id=is.null';
+    const filter = `or=(profil_id.eq.${id}${hs.length ? `,husstand_id.in.(${hs.join(',')})` : ''})`;
     return api(`favoritter?${filter}${ekstra ? '&' + ekstra : ''}&select=${felter}`);
   }
   async function saetFavorit(opskriftId, til, husId) {
     const id = Konto.aktivId();
-    if (id && husId) { // husstandens favorit
+    if (husId) { // husstandens favorit
       if (!til) return api(`favoritter?opskrift_id=eq.${enc(opskriftId)}&husstand_id=eq.${enc(husId)}`, { method: 'DELETE' });
       try { await api('favoritter', { method: 'POST', body: { opskrift_id: opskriftId, husstand_id: husId } }); }
       catch (e) { if (!/23505|409/.test(String(e.message))) throw e; } // en anden i husstanden nåede det først
       return;
     }
-    if (!id) {
-      if (til) await api('favoritter?on_conflict=opskrift_id,bruger_id', { method: 'POST', flet: true, body: { opskrift_id: opskriftId, bruger_id: FAELLES } });
-      else await api(`favoritter?opskrift_id=eq.${enc(opskriftId)}&profil_id=is.null`, { method: 'DELETE' });
-    } else if (til) await api('favoritter?on_conflict=opskrift_id,bruger_id', { method: 'POST', flet: true, body: { opskrift_id: opskriftId, bruger_id: id, profil_id: id } });
-    else await api(`favoritter?opskrift_id=eq.${enc(opskriftId)}&profil_id=eq.${enc(id)}`, { method: 'DELETE' });
+    if (til) {
+      try { await api('favoritter', { method: 'POST', body: { opskrift_id: opskriftId, profil_id: id } }); }
+      catch (e) { if (!/23505|409/.test(String(e.message))) throw e; } // allerede en favorit (fx fra en anden enhed)
+    } else await api(`favoritter?opskrift_id=eq.${enc(opskriftId)}&profil_id=eq.${enc(id)}`, { method: 'DELETE' });
   }
-  const erMin = f => Konto.aktivId() ? f.profil_id === Konto.aktivId() : true; // uden login er alle «mine»
+  const erMin = f => f.profil_id === Konto.aktivId();
 
   // ---------- Ikonvalg (bruges her og ved tilmeldingen) ----------
   const ikonValg = valgt => `<div class="ikonvalg-rod" role="radiogroup" aria-labelledby="ikonvalg-l" data-tpid="ikonvalg"><p class="lille" id="ikonvalg-l">Ikon</p>
