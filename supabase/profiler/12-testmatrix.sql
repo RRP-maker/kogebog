@@ -32,8 +32,8 @@ begin
   insert into public.profiler (id, navn, ikon) values (R, 'Ras', 'ko'), (F, 'Frede', 'faar'), (A, 'Anna', 'gris');
   insert into public.konti (id) values (R), (F), (A);
   insert into public.roller (profil_id, rolle) values (R, 'udvikler');
-  insert into public.opskrifter (id, titel, ingredienser, kilde, ejer, husstand_id, ophav, billede_url)
-    values (O1, 'Fredes hemmelige', '[]', 'egen', F, null, F::text, 'x/y.jpg'), (O2, 'Ras'' egen', '[]', 'egen', R, null, R::text, null);
+  insert into public.opskrifter (id, titel, ingredienser, kilde, ejer, husstand_id, ophav)
+    values (O1, 'Fredes hemmelige', '[]', 'egen', F, null, F::text), (O2, 'Ras'' egen', '[]', 'egen', R, null, R::text);
 
   -- ---------- Uden funktionen: ingen adgang ----------
   res := res || pg_temp.k('R læser Fredes private direkte', R, format('select 1 from opskrifter where id = %L', O1), 0);
@@ -61,7 +61,6 @@ begin
   svar := public.rasmus_aabn(O1, 'fejlretning', 'Tjekker svaret');
   perform set_config('request.jwt.claims', '', true);
   res := res || pg_temp.t('… svaret har titlen', svar->>'titel' = 'Fredes hemmelige');
-  res := res || pg_temp.t('… svaret har ingen billede_url', not (svar ? 'billede_url'));
   res := res || pg_temp.t('… 3 rækker i loggen med ejer F', (select count(*) from public.rasmus_adgang where ejer = F and opskrift_id = O1) = 3);
 
   -- ---------- Loggen: kun ejeren læser, ingen skriver ----------

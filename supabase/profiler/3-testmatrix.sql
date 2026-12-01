@@ -1,4 +1,4 @@
--- Testmatrix (valg 6). Kører adgang.laas() og alle tests i én DO-blok, som altid slutter med en fejl,
+-- Testmatrix (valg 6). Kører alle tests i én DO-blok, som altid slutter med en fejl,
 -- så låsen og testdata rulles tilbage. Resultatet står i fejlbeskeden: «RESULTAT n ok, m fejl».
 -- Personer: R Rasmus, A voksen i H1, F fremmed (H3), V ven af A (H2), P bestemt person, B barn i H1, Q B's forælder, L låst barn.
 do $test$
@@ -42,7 +42,7 @@ begin
     execute 'reset role'; perform set_config('request.jwt.claims', '', true); end $b$$f$;
 
   -- ---------- Opsætning (som postgres) ----------
-  perform adgang.laas();
+  -- adgang.laas() er kørt i fase 7 og fjernet i fase 13.
   insert into adgang.flag values ('boern') on conflict do nothing;
   insert into auth.users (id, email, aud, role)
     select u, 'test' || i || '@kogebog.invalid', 'authenticated', 'authenticated'

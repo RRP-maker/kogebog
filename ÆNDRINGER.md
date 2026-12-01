@@ -2,9 +2,11 @@
 
 Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
 
-## 2.49.1 · Profiler, fase 13: oprydning (del 1, kode)
+## 2.49.1 · Profiler, fase 13: oprydning
 - Favoritter og «Hvordan smagte det?» bruger ikke længere den gamle kolonne `bruger_id` (en id pr. enhed fra før login). En personlig favorit gemmes kun med `profil_id`.
 - Fjernet kode til appen uden login, som ikke kan nås, efter databasen blev låst: `ENHED`, `FAELLES`, stjerner pr. enhed og favoritter uden ejer.
+- **Database** (`supabase/profiler/13-oprydning.sql`, migration `profiler_13_oprydning`, Rasmus sagde ja 1. dec.): de tre gamle rækker i `madplan` (`vaerksted-kode`, `kopi-objekter-4d2`, `standardfarver`), `bruger_id` på `favoritter` og `stjerner`, `opskrifter.billede_url` (tom), tabellen `metoder` (tom, aldrig brugt) og engangsfunktionerne `adgang.overgang` og `adgang.laas` er slettet. `adgang.slet_data` uden `bruger_id`. Testmatrix `13-testmatrix.sql`: 24 ok. `12-testmatrix.sql` rettet (27 ok), `3-testmatrix.sql` kører ikke længere `laas()`.
+- Brugertesten med 3-5 nye brugere er beskrevet i projektet (`opdatering-profiler-husstande-13-brugertest.md`).
 
 ## 2.49.0 · Profiler, fase 12: Rasmus' adgang
 - **Børnekontiene er åbnet** (flaget `boern` i `adgang.flag`, 1. dec.).
