@@ -149,7 +149,7 @@ const Deling = (() => {
         <small>Et link, der virker én gang i 14 dage. Personen behøver ikke være din ven eller kunne findes.</small>
         <label class="skift" data-tpid="hv-kopier"><input type="checkbox" name="hv-kopier"${r.maa_kopieres ? ' checked' : ''}> <span>Må kopieres</span></label>
         <small>Dem, der kan se opskriften uden for husstanden, kan gemme en kopi, de selv ejer.</small>
-        ${importeret ? '<p class="lille">Opskriften er importeret. Uden for husstanden ser de kun navnet, ingredienserne, dine noter og linket til kilden. Trinene og billederne fra kilden deles ikke.</p>' : ''}`}
+        ${importeret ? '<p class="lille">Opskriften er importeret. Trinene og billedet har den, der lavede opskriften, selv skrevet og taget, så de må kun ses i husstanden. Uden for husstanden ser de navnet, ingredienserne, dine noter og linket til kilden.</p>' : ''}`}
         <div class="rakke"><button class="knap annuller" type="button" data-tpid="fortryd" data-h="lukArk">Annuller</button><button class="knap gem" data-tpid="gem" type="submit">${ik('tjek')} Gem</button></div>
       </form>
       <h3>Giv opskriften videre</h3>
@@ -209,8 +209,8 @@ const Deling = (() => {
         <ul class="ing">${grp.length ? grp.map(g => (g.navn ? `<li class="grp">${esc(g.navn)}</li>` : '') + g.ing.map(i => `<li><span>${esc(visIng(i))}</span></li>`).join('')).join('') : '<li class="lille">Ingen ingredienser.</li>'}</ul></section>
       ${r.noter ? `<section class="opsk-felt" data-tpid="opsk-noter"><h2 class="opsk">Noter</h2><p class="tekst" data-tpdata>${esc(r.noter)}</p></section>` : ''}
       <section class="opsk-felt" data-tpid="opsk-kilde"><h2 class="opsk">Sådan gør du</h2>
-        <p class="tekst">Trinene og billederne fra kilden deles ikke uden for husstanden. Se dem hos kilden.</p>
-        ${r.kilde_url ? `<a class="knap hoved" data-tpid="opsk-kilde-link" href="${esc(r.kilde_url)}" target="_blank" rel="noopener noreferrer">${ik('hent')} Se opskriften hos kilden</a>` : '<p class="lille">Kilden er ikke gemt. Spørg den, der delte opskriften.</p>'}</section>
+        <p class="tekst">Trinene og billedet har den, der lavede opskriften, selv skrevet og taget. Derfor må de kun ses i husstanden, der har gemt opskriften. Ingredienserne må gerne deles.</p>
+        ${r.kilde_url ? `<a class="knap hoved" data-tpid="opsk-kilde-link" href="${esc(r.kilde_url)}" target="_blank" rel="noopener noreferrer">${ik('hent')} Se opskriften hos kilden</a>` : `<p class="lille">Linket til kilden er ikke gemt. Spørg <span data-tpdata>${esc(Profil.navnPaa(r.ejer) || 'den, der delte den')}</span>, hvor opskriften kommer fra.</p>`}</section>
       <div class="rakke skaerm">${r.maa_kopieres ? `<button class="knap" data-tpid="kopier" data-h="kopierTilMine" data-v="${esc(r.id)}">${ik('plus')} Kopiér til mine</button>` : ''}
         <button class="knap" data-tpid="anmeld" data-h="anmeldDelt" data-v="${esc(r.id)}">${ik('flag')} Anmeld</button></div>`;
     maal._delt = r;

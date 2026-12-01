@@ -2,6 +2,9 @@
 
 Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
 
+## 2.47.1 · Fase 10: hvorfor trinene mangler
+- En importeret opskrift, delt uden for husstanden, siger nu hvorfor: trinene og billedet har den, der lavede opskriften, selv skrevet og taget, så de må kun ses i husstanden. Ingredienserne må gerne deles. Samme forklaring i arket «Hvem kan se den?». Mangler kildelinket, står der, hvem man kan spørge.
+
 ## 2.47.0 · Profiler, fase 10: venner og deling uden for husstanden
 - **Venner** (Profil › Venner, `#/profil/venner`): venneanmodninger med «Ja tak» og «Nej tak», dine venner med «Fjern», anmodninger, der venter, «Dit venne-link» med QR-kode og «Del», «Kan findes ved søgning» (slået fra for alle) og søgning efter navn (kun navn og ikon). Fjerner man en ven, kan I ikke se de opskrifter, I har delt med hinanden.
 - **Links:** `#/ven/<token>` og `#/del/<token>` viser, hvem linket er fra, og hvad det er, før man siger ja. Uden login huskes linket til efter log ind. Har den anden allerede spurgt, bliver I venner med det samme.
