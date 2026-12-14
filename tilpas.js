@@ -197,6 +197,9 @@ const Tilpas = (() => {
   // Kun faste tekster kan ændres: ikke opskrifternes navne, tal og ure
   // Data (navne, beskeder med «», fejl, opskriftens linjer) og tekster med et felt inde i sig kan ikke ændres. Designers egne vinduer har klassen tp-ark.
   const DATA = '.tp-ark, #tilpas-gruppe, #tilpas-knap, #tilpas-forlad, #tilpas-fortryd, #tilpas-gentag, .titelrakke, .h-boble, .tekst, .ark-tekst, .fejlboks, [data-tpdata], th[scope=row], .opsk-felt :is(p, li, label), .kort[href^="#/opskrifter"], .koebsforslag';
+  const BLOD = () => typeof Blod !== 'undefined' && Blod.til(); // blød regel (fase 2): motorens nøgle (data-bn) gør ethvert element valgbart
+  const flytSel = () => BLOD() ? FLYT + ', [data-org]' : FLYT;
+  const kunNoegle = el => BLOD() && !el.matches(FLYT) && !el.classList.contains('opsk-felt') && !get(el.dataset.org); // motorens element uden tilpasning: kun nøglen sættes (hurtigt)
   const egnet = (el, k) => k && !/\d/.test(k) && !/[«»]/.test(el.dataset.orgtekst || '') && !el.closest(DATA) && !(el.matches('p, small, h3, label, li, legend, summary, th') && !el.matches('.knap, .tilbage, .fane') && el.firstElementChild);
 
   // Tekstens placering i feltet (j: vandret v/m/h eller -, lodret t/m/b) og et symbol fra appen foran teksten (i: navn, eller - = intet symbol).
@@ -221,18 +224,22 @@ const Tilpas = (() => {
   }
 
   let iGang = false;
-  function anvend() { iGang = true; try { anvend0(); } finally { vagt.takeRecords(); iGang = false; } }
+  function anvend() { iGang = true; try { anvend0(); } finally { vagt.takeRecords(); iGang = false; } if (BLOD()) Blod.igen(); } // motoren lægger siden igen efter flytningerne
   function anvend0() {
     egne();
     document.body.classList.toggle('tilpas', til && aktiv);
     document.body.classList.toggle('tilpas-menu', til);
     const ryd = []; // beskyttede tekster, der står som skjulte: flaget fjernes
-    document.querySelectorAll(VALG + ', ' + DELE).forEach(el => {
+    document.querySelectorAll(VALG + ', ' + DELE + (BLOD() ? ', [data-bn]' : '')).forEach(el => {
       if (el.classList.contains('plads')) return;
+      if (BLOD() && el.dataset.bn && !el.matches(VALG + ', ' + DELE)) { // kun motorens nøgle: valgbart, men urørt, til det er tilpasset
+        const k = el.dataset.org || el.dataset.bn; el.dataset.org = k;
+        if (!get(k)) return;
+      }
       if (el.dataset.orgtekst === undefined && tekstAf(el)) el.dataset.orgtekst = tekstAf(el);
       const leg = el.dataset.orgtekst || tekstAf(el);
-      const k = el.dataset.org ?? idAf(el, leg);
-      if (!egnet(el, el.dataset.tpid ? k : leg)) return;
+      let k = el.dataset.org ?? idAf(el, leg);
+      if (!egnet(el, el.dataset.tpid ? k : leg)) { if (BLOD() && el.dataset.bn) k = el.dataset.bn; else return; } // blød regel: nøglen fra placeringen
       el.dataset.org = k;
       if (k !== leg) { arv[k] = leg; arvFelt[k] = el.matches('.knap, .tilbage, .fane'); }
       if (el.matches('.knap, .tilbage, .fane') && leg && !feltTekster.has(leg)) { feltTekster.add(leg); lager.gem('tpFeltTekster', [...feltTekster]); }
@@ -259,13 +266,14 @@ const Tilpas = (() => {
     });
     if (ryd.length) setTimeout(() => ryd.forEach(k => { if (get(k) && get(k).x) { const ny = { ...get(k) }; delete ny.x; gem(k, ny, true); } }), 0);
     { // rækkefølge, kant og bredde (to gange, så felter, der peger på hinanden, også lander rigtigt)
-      const alle = [...document.querySelectorAll(FLYT + ', .opsk-felt')].filter(el => !el.classList.contains('plads') && !el.closest('.ark-kort'));
-      for (let i = 0; i < 2; i++) alle.forEach(el => { if (drag && drag.laast && drag.el === el) return; const k = noegle(el); placer(el, k && kanPlaceres(el) ? plads(k) : null); });
+      const alle = [...document.querySelectorAll(flytSel() + ', .opsk-felt')].filter(el => !el.classList.contains('plads') && !el.closest('.ark-kort'));
+      for (let i = 0; i < 2; i++) alle.forEach(el => { if (kunNoegle(el)) return; if (drag && drag.laast && drag.el === el) return; const k = noegle(el); placer(el, k && kanPlaceres(el) ? plads(k) : null); });
       document.querySelectorAll('.opsk-felt, ' + KORT + ', ' + TRIN).forEach(el => { if (el.closest('.ark-kort')) return; const k = noegle(el), o = (k && get(k)) || {}; el.style.color = tCss(o.f) || (FELT_TEKST[o.b] || ''); el.style.background = bgCss(o.b); if (el.matches('.opsk-felt')) el.classList.toggle('tp-ramme', !!(o.r || o.b)); }); // datafelter, kort og bjælker: farve (datafelter også ramme)
     }
-    document.querySelectorAll(FLYT).forEach(el => { // felternes plads
+    document.querySelectorAll(flytSel()).forEach(el => { // felternes plads
       if (el.classList.contains('plads')) return;
       if (drag && drag.laast && drag.el === el) return;
+      if (kunNoegle(el)) { if (el.dataset.flyt !== el.dataset.org && !el.closest('.ark-kort, .tp-ark')) el.dataset.flyt = el.dataset.org; return; }
       if (el.closest('.ark-kort')) { if (el.dataset.org && !el.closest('.tp-ark')) { el.dataset.flyt = el.dataset.org; el.setAttribute('data-ikkeflyt', ''); } return; } // felter i popupvinduer: tekst og farver, men de flyttes ikke
       if (el.matches(NEDE)) { // «Gem» i en formular sidder altid fast nederst på skærmen (CSS). Den kan ikke flyttes eller låses af tilpasseren.
         fjernFast(el); el.style.translate = ''; el.removeAttribute('data-laast'); el.setAttribute('data-ikkeflyt', '');
@@ -869,7 +877,7 @@ const Tilpas = (() => {
     e.preventDefault(); e.stopPropagation(); el.dataset.org ? aabn(el) : aabnKort(el);
   }, true);
   function noegle(el) {
-    if (el.matches('.kort')) return el.closest('#ark') ? null : el.dataset.tpid || 'kort:' + (el.getAttribute('href') || el.textContent.trim().slice(0, 40)); // felter med data-tpid bruger det
+    if (el.matches('.kort')) return el.closest('#ark') ? null : el.dataset.tpid || (BLOD() && el.dataset.bn) || 'kort:' + (el.getAttribute('href') || el.textContent.trim().slice(0, 40)); // felter med data-tpid bruger det
     return el.dataset.org || ((el.matches(TRIN) || el.matches('.opsk-felt')) && el.dataset.tpid) || el.dataset.egen || null;
   }
   const igen = () => { cancelAnimationFrame(timer); timer = requestAnimationFrame(anvend); };
@@ -878,7 +886,7 @@ const Tilpas = (() => {
   if (window.ResizeObserver) new ResizeObserver(igen).observe(document.querySelector('main')); // indholdet kan lægge sig om uden at DOM'en ændres (skrifttyper, billeder): placeringerne sættes igen
   if (document.fonts) document.fonts.ready.then(igen);
   // Tilpasseren kører kun, når siden faktisk har fået nyt indhold: ikke ved beskeder, ure, Grydelil eller dens egne ændringer (pladsholdere, flytninger)
-  const UDEN = '#toast, #ure, #hjaelper, #hjaelper-vis, #gitter, #tp-pladser, .h-boble, #tilpas-fortryd, #tilpas-gentag, #tilpas-ny, #nav';
+  const UDEN = '.mellemrum, #toast, #ure, #hjaelper, #hjaelper-vis, #gitter, #tp-pladser, .h-boble, #tilpas-fortryd, #tilpas-gentag, #tilpas-ny, #nav';
   const nyt = n => n.nodeType === 1 && !n.classList.contains('plads') && !n.matches(UDEN) && !n.closest(UDEN);
   const vagt = new MutationObserver(recs => {
     if (iGang) return;
@@ -940,7 +948,7 @@ const Tilpas = (() => {
   document.addEventListener('visibilitychange', hentIgen); addEventListener('focus', hentIgen);
   // Skifter skærmen mellem smal og bred, tegnes siden forfra, så felterne står på deres plads for den bredde
   BREDSK.addEventListener('change', () => { if (Object.values(obj).some(o => o.efter || o.efter_bred || o.type) && typeof route === 'function') route(); });
-  return { saet, klar: () => foersteHent || Promise.resolve(), til: () => til, tipIgen: () => { lager.gem('tilpasTipSet', false); toast('Tippet vises næste gang, du åbner Designer.'); }, async nulstil() {
+  return { DATA, saet, klar: () => foersteHent || Promise.resolve(), til: () => til, tipIgen: () => { lager.gem('tilpasTipSet', false); toast('Tippet vises næste gang, du åbner Designer.'); }, async nulstil() {
     husk(); data = {}; obj = {}; lager.gem('tilpas', data); lager.gem('objekter', obj); anvend();
     try { await api('tilpasning?noegle=not.is.null', { method: 'DELETE' }); } catch (err) { console.error(err); }
     if (objTabel) try { await api('objekter?id=not.is.null', { method: 'DELETE' }); } catch (err) { console.error(err); }

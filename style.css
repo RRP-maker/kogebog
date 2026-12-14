@@ -1666,3 +1666,32 @@ button.link:focus-visible { outline: 3px solid var(--gryde); outline-offset: 2px
 .deling-rakke { display: flex; flex-direction: row; align-items: center; gap: 8px; flex-wrap: wrap; }
 .deling-rakke .knap.mini { flex: none; }
 @media (max-width: 359px) { .filter-egne { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); padding-right: 34px; } } /* for smalt til fire: rul, og udtoningen viser, at der er mere */
+
+/* ---------- Blød regel (opdatering 5, fase 2) ----------
+   Kun når <html> har klassen blod (?blod=1 eller kontakten i Værkstedet › Designer). Layoutmotoren (blod.js) lægger elementerne på 8 px-gitteret.
+   Her fjernes de håndsatte forskydninger og polstringen 19/15/11, og knapper (56 px) og chips (40 px) får de nye mål.
+   Margener er blevet til .mellemrum-elementer (data-b), så intet har afstand af sig selv. */
+.blod { --tryk-min: 48px; --knap-lille-h: var(--tryk-min); --knap-lille-r: var(--r-24); --knap-h: 56px; --knap-r: 28px; --knap-stor-r: 28px; --chip-h: 40px; --chip-r: var(--r-pille); }
+.blod :is(h1, h2, .forsidetitel, .kort strong, .chips, .filter, .filter-gruppe, .tilbage, .knap[data-fs], .fane[data-fs], .vaerktoej .knap, .portioner .stepper, .felt-s, .ed-titel, .lav-trin, .kortknapper .knap.mini, .katvalg .chip, .rude-luk .rund-s) { top: 0; }
+.blod :is(.kort, .tp-ramme) { padding: 15px; } /* 15 + 1 px ramme = 2 trin */
+.blod [data-b] { margin-top: 0 !important; margin-bottom: 0 !important; }
+.blod [data-btop] { top: 0 !important; }
+.blod [data-bgap] { gap: var(--b-gap) !important; } /* afstand i rækker i hele trin */
+.blod .stepper :is(.rund, input, input.felt-s, input[type=text]) { width: var(--tryk-min); height: var(--tryk-min); } /* tællere: 48 px tryk-mål */
+.blod :is(.knap.mini, .soegblok .knap, .felt-s) { height: var(--knap-lille-h); line-height: 32px; } /* små knapper: 48 px tryk-mål */
+.blod input[type=range] { height: var(--tryk-min); } /* skyderen: 48 px at ramme */
+.blod [data-bpol] { padding-top: var(--b-pt) !important; padding-left: var(--b-pl) !important; padding-right: var(--b-pr) !important; } /* kant + polstring i hele trin */
+.blod .kat-maerke { vertical-align: top; } /* mærket i en tekstlinje står på linjens top (24 px = 3 trin) */
+.blod .kapsel .chip { height: var(--chip-h); line-height: var(--chip-h); } /* motoren fjerner håndsatte forskydninger (position: relative med top) */
+.blod [data-bop] { margin-top: var(--b-op) !important; } /* motorens luft over: fri tekst på linjen, kasser på trin */
+.blod [data-bh] { min-height: var(--b-h) !important; } /* højde i hele trin */
+.blod [data-bw] { min-width: var(--b-w) !important; } /* bredde i hele trin i en række */
+.blod [data-bra] { align-self: flex-start !important; margin-top: var(--b-op) !important; margin-bottom: 0 !important; } /* i en række: på nærmeste trin i stedet for centreret */
+.mellemrum { display: none; }
+.blod .mellemrum { display: block; flex: none; height: var(--mr); margin: 0; pointer-events: none; }
+.blod :is(.chips, .filter, .filter-gruppe, .rakke, .katvalg) { gap: var(--afs-1); }
+.blod .filter-gruppe { height: auto; }
+.blod :is(.chip, .chips > span, .katvalg .chip) { height: var(--chip-h); line-height: var(--chip-h); }
+.blod .chips > span::before { inset: 0; border-radius: var(--chip-r); }
+.blod .chip::after { inset: calc((var(--chip-h) - var(--tryk-touch)) / 2) -4px; } /* tryk-flade 48 px; 8 px mellem chips, så fladerne ikke overlapper */
+@media (prefers-reduced-motion: reduce) { .blod *, .blod *::before, .blod *::after { transition-property: none !important; } } /* ellers glider alt over 0,01 ms (også det, motoren lige har ryddet), og den måler det gamle */

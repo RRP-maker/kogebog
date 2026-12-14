@@ -1,0 +1,243 @@
+// Blød regel (opdatering 5, fase 2): layoutmotoren. Slås til med ?blod=1 i adressen eller kontakten i Værkstedet › Designer (valg 13), og fra med ?blod=0.
+// Motoren lægger alt i <main> og i arket på 8 px-gitteret (valg 3), så det ikke afhænger af, at nogen husker en klasse:
+// - kasser (kort, felter, knapper, rækker) får top og højde i hele trin (8 px), regnet fra linjerne
+// - fri tekst (uden for kasser) får luft over sig (0-31 px), så grundlinjen står på linjen. Grundlinjen måles pr. skrift, størrelse og linjehøjde (rod A), den antages ikke
+// - elementet efter fri tekst starter på næste hele trin (det lægger sig selv)
+// - i en række får kasserne en bredde i hele trin, så den næste starter på et trin
+// Margener bliver til Mellemrum-elementer (valg 5): intet har afstand af sig selv, al luft er et element, som Designer kan se.
+// Hvert element, motoren lægger, får en nøgle (data-bn) ud fra sidens sti og placering, eller data-tpid (valg 2: opt-out, ikke en hvidliste).
+// Indmaden i knapper, links, felter og tekst er dele af elementet. Andet, der er en del af et element, markeres data-del.
+// Motoren måler samlet og skriver samlet (to-tre layoutberegninger pr. kørsel), så siden ikke bliver træg.
+const Blod = (() => {
+  const q = new URLSearchParams(location.search).get('blod');
+  if (q === '1' || q === '0') lager.gem('blod', q === '1');
+  const til = !!lager.hent('blod', false);
+  document.documentElement.classList.toggle('blod', til);
+  const MR = [8, 16, 24, 32, 48, 64]; // mellemrummets størrelser
+  const css = v => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(v)) || 0;
+  const mod = (a, m) => ((a % m) + m) % m;
+  const op = (v, m) => { const r = mod(v, m); return r < .5 || r > m - .5 ? Math.round(v / m) * m : Math.ceil(v / m) * m; }; // op til næste hele trin (en halv px er støj)
+  const SKIP = 'script, style, template, br, wbr, #gitter, #tp-pladser, .tp-ark, #toast, #hjaelper, #hjaelper-vis, .h-boble';
+  const KONTROL = 'a, button, input, select, textarea, summary, img, svg, canvas, video, iframe, table, [role=button], [role=link], .knap, .chip, .rund, .fane, .tilbage, .kontakt';
+  const pyntet = cs => cs.backgroundImage !== 'none' || !/^(transparent|rgba\(.*,\s*0\))$/.test(cs.backgroundColor) || parseFloat(cs.borderTopWidth) > 0 || parseFloat(cs.borderBottomWidth) > 0 || cs.boxShadow !== 'none';
+  const pseudo = el => { for (const p of ['::before', '::after']) { const c = getComputedStyle(el, p); if (c.content !== 'none' && c.position === 'absolute' && pyntet(c) && parseFloat(c.width) >= el.offsetWidth * .8) return true; } return false; }; // en flade tegnet med ::before (fx mærker)
+  const tekstNoder = el => [...el.childNodes].some(n => n.nodeType === 3 && n.nodeValue.trim());
+  const ude = cs => cs.position === 'absolute' || cs.position === 'fixed';
+  // Hvilken slags element: kol (beholder, der lægges indeni), boks (pyntet beholder, fx et kort: på trin og lagt indeni), tekst, kasse eller raekke (børnene står side om side). null: ikke i flowet.
+  let husk = new WeakMap(), nyeNoder = true; // slags pr. element: gemmes, til siden får nye elementer eller ny bredde
+  function slags(el, cs) { let v = husk.get(el); if (v === undefined) { v = slags0(el, cs); husk.set(el, v); } return v; }
+  function slags0(el, cs) {
+    if (el.matches(SKIP) || cs.display === 'none' || ude(cs) || !el.getClientRects().length) return null;
+    if (el.classList.contains('mellemrum') || el.classList.contains('plads') || el.matches(KONTROL)) return 'kasse';
+    const enKol = /grid/.test(cs.display) && cs.gridTemplateColumns.trim().split(/\s+/).length === 1; // et gitter med én kolonne er en lodret liste
+    if (/flex|grid/.test(cs.display) && tekstNoder(el)) return pyntet(cs) || pseudo(el) ? 'kasse' : 'tekst'; // ord direkte i en flex-boks: en tekstblok
+    if (/flex|grid/.test(cs.display)) return ((/flex/.test(cs.display) && /column/.test(cs.flexDirection)) || enKol) && !tekstNoder(el) ? (pyntet(cs) ? 'boks' : 'kol') : 'raekke';
+    if (/^inline/.test(cs.display)) return 'kasse';
+    const b = [...el.children].filter(c => !c.matches(SKIP));
+    const tekst = tekstNoder(el) || (b.length && b.every(c => /^inline/.test(getComputedStyle(c).display) || c.matches('svg, img'))); // kun ord og ikoner: en tekstblok
+    if (tekst || !b.length) return pyntet(cs) || !tekst || pseudo(el) ? 'kasse' : 'tekst';
+    return pyntet(cs) ? 'boks' : 'kol';
+  }
+  // Grundlinjen pr. skrift: afstanden fra toppen af en linje til grundlinjen, målt i et usynligt felt uden for siden
+  let maal = null; const base = {};
+  function grundlinje(cs) {
+    const k = cs.fontFamily + '|' + cs.fontSize + '|' + cs.lineHeight + '|' + cs.fontWeight;
+    if (base[k] !== undefined) return base[k];
+    if (!maal) { maal = document.createElement('div'); maal.setAttribute('aria-hidden', 'true'); maal.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;pointer-events:none'; document.documentElement.append(maal); }
+    const d = document.createElement('div'); d.style.cssText = `font-family:${cs.fontFamily};font-size:${cs.fontSize};line-height:${cs.lineHeight};font-weight:${cs.fontWeight};white-space:nowrap;margin:0;padding:0`;
+    d.innerHTML = 'Hg<span style="display:inline-block;width:0;height:0"></span>'; maal.append(d);
+    base[k] = d.lastChild.getBoundingClientRect().top - d.getBoundingClientRect().top; d.remove();
+    return base[k];
+  }
+  // Nøgler ud fra placeringen: fra nærmeste anker (data-tpid eller id) ned til elementet, med klasse og nummer blandt søskende af samme slags
+  const sideNavn = () => (location.hash || '#/').replace(/^#\/?/, '').split('/').filter(Boolean).map(s => /\d/.test(s) ? ':id' : s).join('/') || 'forside'; // samme regel som i tilpas.js
+  const tael = x => !x.classList.contains('mellemrum') && !x.classList.contains('plads');
+  const sig = x => x.tagName.toLowerCase() + (x.classList[0] && !/^(tp-|valgt|aaben|paa)/.test(x.classList[0]) ? '.' + x.classList[0] : '');
+  function sti(el) {
+    const dele = [];
+    for (let x = el; x && x.id !== 'app' && x !== document.body; x = x.parentElement) {
+      if (x !== el && x.dataset.tpid) { dele.unshift(x.dataset.tpid); return dele.join('>'); }
+      if (x !== el && x.id && /^[a-zæøå][\w-]*$/i.test(x.id)) { dele.unshift('#' + x.id); return dele.join('>'); }
+      const s = sig(x), p = x.parentElement;
+      const n = p ? [...p.children].filter(y => tael(y) && sig(y) === s).indexOf(x) : 0;
+      dele.unshift(s + (n > 0 ? ':' + n : ''));
+    }
+    return sideNavn() + '|' + dele.join('>');
+  }
+  const DATA = () => (typeof Tilpas !== 'undefined' && Tilpas.DATA) || '[data-tpdata]';
+  function noegle(el, side) {
+    if (el.dataset.del !== undefined || el.classList.contains('plads') || el.closest(DATA())) { delete el.dataset.bn; return; }
+    const k = el.dataset.tpid || (el.classList.contains('mellemrum') ? 'mr:' : '') + sti(el); // i en liste deler elementerne skabelonens data-tpid
+    if (el.dataset.bn !== k) el.dataset.bn = k;
+  }
+  // Margener bliver til mellemrum (én gang pr. element). Flex lægger margener sammen, blok tager den største.
+  function mellemrum(beh, born, csB) {
+    const flex = /flex/.test(csB.display); let forrige = 0;
+    for (const x of born) {
+      if (x.dataset.b !== undefined) { forrige = 0; continue; }
+      const cs = getComputedStyle(x), mt = Math.max(0, parseFloat(cs.marginTop) || 0), mb = Math.max(0, parseFloat(cs.marginBottom) || 0);
+      const v = flex ? forrige + mt : Math.max(forrige, mt);
+      x._mr = v < 4 ? 0 : MR.reduce((b, m) => Math.abs(m - v) < Math.abs(b - v) ? m : b, MR[0]);
+      forrige = mb;
+    }
+  }
+  // Én kørsel: 1) nye elementer: margener aflæses og bliver til mellemrum, 2) motorens egne mål ryddes, 3) alt måles, 4) alt skrives
+  let iGang = false; const set = new WeakSet(); // elementer, der er tjekket for forskydninger
+  function laeg() {
+    if (!til) return;
+    const t0 = performance.now(); iGang = true;
+    // et eftersyn uden at rydde: det, modellen ikke forudså, rettes med det, der mangler
+    try { laeg0(); if (laeg0(true)) laeg0(true); } finally { vagt.takeRecords(); iGang = false; }
+    sidst = performance.now() - t0; antal++;
+  }
+  let sidst = 0, antal = 0, tider = [];
+  function roedder() {
+    const r = [document.getElementById('app')], a = document.querySelector('#ark .ark-kort');
+    if (a) r.push(a);
+    return r.filter(Boolean);
+  }
+  function laeg0(efter) {
+    const nye0 = !efter && nyeNoder; if (!efter) nyeNoder = false;
+    if (nye0) husk = new WeakMap();
+    const side = sideNavn();
+    // 1) nye elementer i kol-beholdere: aflæs margener (én læsning), indsæt mellemrum (én skrivning)
+    const nye = [];
+    const find = (beh, csB) => {
+      const born = flad(beh);
+      if (/grid/.test(csB.display)) return born.forEach(x => { const cs = getComputedStyle(x), s = slags(x, cs); if (s === 'kol' || s === 'boks') find(x, cs); }); // i et gitter bliver margener og afstand, hvor de er
+      const nyeHer = born.filter(x => x.dataset.b === undefined && !x.classList.contains('mellemrum'));
+      if (nyeHer.length) { mellemrum(beh, born, csB); nye.push(...nyeHer); }
+      for (const x of born) { const cs = getComputedStyle(x), s = slags(x, cs); if (s === 'kol' || s === 'boks') find(x, cs); else if (s === 'raekke') [...x.children].forEach(c => { const cc = getComputedStyle(c), sc = slags(c, cc); if (sc === 'kol' || sc === 'boks') find(c, cc); }); }
+    };
+    // mellemrum, hvis element er fjernet, går med
+    document.querySelectorAll('#app .mellemrum, #ark .mellemrum').forEach(m => { const n = m.nextElementSibling; if (!n || n.classList.contains('mellemrum')) m.remove(); });
+    if (nye0) roedder().forEach(r => find(r, getComputedStyle(r)));
+    // håndsatte forskydninger (position: relative med top) fjernes på alt nyt, så intet står ved siden af sin plads
+    const flyttede = [];
+    // en pyntet beholder (kort, kapsel, søgeblok) får kant + polstring i hele trin foroven og til venstre, så indholdet starter på et trin
+    const pol = [], gap = [];
+    if (nye0) for (const r of roedder()) for (const x of r.querySelectorAll('*')) {
+      if (set.has(x)) continue; set.add(x);
+      const cs = getComputedStyle(x); if (cs.position === 'relative' && parseFloat(cs.top)) flyttede.push(x);
+      if (x.children.length && !/^inline$|contents|none/.test(cs.display) && !x.matches('a, button, svg, .knap, .chip, .rund, .tilbage, .fane') && pyntet(cs)) {
+        const bt = parseFloat(cs.borderTopWidth), pt = parseFloat(cs.paddingTop), bl = parseFloat(cs.borderLeftWidth), pl = parseFloat(cs.paddingLeft), T = 8;
+        const br = parseFloat(cs.borderRightWidth), pr = parseFloat(cs.paddingRight), nt = op(bt + pt, T) - bt, nl = op(bl + pl, T) - bl, nr = op(br + pr, T) - br; // også højre: det, der står ude til højre, starter på et trin
+        if (Math.abs(nt - pt) > .25 || Math.abs(nl - pl) > .25 || Math.abs(nr - pr) > .25) pol.push([x, nt, nl, nr]);
+      }
+      if (/flex|grid/.test(cs.display)) { // afstand mellem børnene i hele trin
+        const g8 = v => { v = parseFloat(v) || 0; return v ? Math.max(8, Math.round(v / 8) * 8) : 0; }, cg = parseFloat(cs.columnGap) || 0, rg = parseFloat(cs.rowGap) || 0;
+        if (g8(cg) !== cg || g8(rg) !== rg) gap.push([x, g8(rg), g8(cg)]);
+      }
+    }
+    flyttede.forEach(x => { x.dataset.btop = ''; });
+    gap.forEach(([x, r, c]) => { x.dataset.bgap = ''; x.style.setProperty('--b-gap', r + 'px ' + c + 'px'); });
+    pol.forEach(([x, t, l, r]) => { x.dataset.bpol = ''; x.style.setProperty('--b-pt', t + 'px'); x.style.setProperty('--b-pl', l + 'px'); x.style.setProperty('--b-pr', r + 'px'); });
+    for (const x of nye) {
+      if (x._mr) { const m = document.createElement('div'); m.className = 'mellemrum'; m.setAttribute('aria-hidden', 'true'); m.dataset.m = x._mr; m.style.setProperty('--mr', x._mr + 'px'); m.dataset.b = ''; x.before(m); }
+      x.dataset.b = ''; delete x._mr;
+    }
+    const t1 = performance.now();
+    // 2) ryd motorens mål
+    if (!efter) document.querySelectorAll('[data-bop], [data-bh], [data-bw], [data-bra]').forEach(x => { delete x.dataset.bop; delete x.dataset.bh; delete x.dataset.bw; delete x.dataset.bra; x.style.removeProperty('--b-op'); x.style.removeProperty('--b-h'); x.style.removeProperty('--b-w'); });
+    if (nye0) husk = new WeakMap(); const t2 = performance.now();
+    // 3) mål og regn: y er positionen nu, S er det, der er lagt til over elementet i denne kørsel
+    const skriv = [], l0 = css('--l0'), R = css('--raekke') || 32, T = css('--trin') || 8;
+    const main = document.getElementById('app'), mr = main.getBoundingClientRect(), mcs = getComputedStyle(main);
+    const top0 = mr.top + scrollY + parseFloat(mcs.paddingTop) + parseFloat(mcs.borderTopWidth);
+    const egenM = (x, cs) => x.dataset.bop !== undefined ? parseFloat(cs.marginTop) || 0 : x.dataset.b === undefined ? parseFloat(cs.marginTop) || 0 : 0; // margen, der ikke er blevet til et mellemrum (fx i et gitter), eller motorens egen fra sidst
+    const ret = (d, m, cur) => efter && d > m / 2 && cur - (m - d) >= 0 ? d - m : d; // i eftersynet må luften også blive mindre
+    const ty = x => { const t = x.style.translate; return t ? parseFloat(t.split(' ')[1]) || 0 : 0; }; // Designers gamle forskydning tælles ikke med
+    // En række: børnene står side om side. Hvert barn får top på et trin (det, der var centreret, lægges på nærmeste trin), højde i hele trin og en bredde i hele trin, så det næste starter på et trin.
+    const rad = (x, cs, r, S, O, linje, fri) => {
+      const grid = /grid/.test(cs.display), linjer = grid || cs.flexWrap !== 'nowrap', born = [...x.children].map(c => [c, getComputedStyle(c)]).filter(([c, cc]) => slags(c, cc));
+      const rk = born.map(([c]) => c.getBoundingClientRect()), indTop = r.top + parseFloat(cs.borderTopWidth) + parseFloat(cs.paddingTop);
+      // linjerne (i et gitter eller en ombrudt række) tages oppefra, og det, en linje vokser, skubber de næste ned
+      const lin = [];
+      born.map((b, i) => i).sort((a, b) => rk[a].top - rk[b].top).forEach(i => { const l = linjer && lin.find(L => Math.abs(rk[L[0]].top - rk[i].top) < 2); if (l) l.push(i); else lin.push([i]); });
+      let A = 0;
+      for (const L of lin) {
+        const top = linjer ? Math.min(...L.map(i => rk[i].top)) : indTop, SL = S + A;
+        let gl = 0, ny = 0; // linjens nederste kant før og efter
+        for (const i of L) {
+          const [c, cc] = born[i], rc = rk[i], sc = slags(c, cc), off = rc.top - top;
+          noegle(c, side);
+          let d = 0, g = 0;
+          if (sc === 'tekst' && fri) { // tekst i en række (fx «Vis hjælperen» ved en kontakt): grundlinjen på linjen
+            const b = rc.top + scrollY - ty(c) + SL + parseFloat(cc.borderTopWidth) + parseFloat(cc.paddingTop) + grundlinje(cc);
+            let dl = mod(linje - b, R); if (dl > R / 2 && off + dl - R >= 0) dl -= R;
+            if (Math.abs(dl) > .25) { d = dl; skriv.push([c, 'ra', off + d]); }
+          } else {
+            const dd = mod(O - (rc.top + scrollY - ty(c) + SL), T), strakt = /stretch|normal/.test(cc.alignSelf === 'auto' ? cs.alignItems : cc.alignSelf) && rc.height >= r.height - 1;
+            if (!strakt && dd > .25 && dd < T - .25) { d = dd; skriv.push([c, 'ra', off + d]); } // et udstrakt barn følger rækken
+            if (sc === 'kol' || sc === 'boks') g = walk(c, SL + d, false, O, linje);
+            else if (sc === 'raekke') g = rad(c, cc, rc, SL + d, O, linje, fri && !pyntet(cc));
+            if (sc !== 'kol') { const h = rc.height + g, hr = op(h, T); if (hr - h > .5 && !c.matches('svg, img')) { skriv.push([c, 'h', hr]); g += hr - h; } }
+            const w = rc.width, wr = op(w, T);
+            if (wr - w > .5 && cc.flexGrow !== '1' && !grid && !c.matches('svg, img')) skriv.push([c, 'w', wr]);
+          }
+          gl = Math.max(gl, rc.bottom); ny = Math.max(ny, rc.bottom + d + g);
+        }
+        A += Math.max(0, ny - gl);
+      }
+      return A; // rækken vokser med det, linjerne vokser
+    };
+    const walk = (beh, S, fri, O, linje) => { // returnerer, hvor meget beholderen vokser
+      let acc = 0;
+      for (const x of flad(beh)) {
+        const cs = getComputedStyle(x), s = slags(x, cs);
+        if (!s) { if (ude(cs) && x.closest('#app, #ark')) noegle(x, side); continue; }
+        noegle(x, side);
+        const r = x.getBoundingClientRect(), y = r.top + scrollY - ty(x) + S + acc;
+        if (s === 'kol') { acc += walk(x, S + acc, fri, O, linje); continue; }
+        if (s === 'tekst' && fri) {
+          const b = y + parseFloat(cs.borderTopWidth) + parseFloat(cs.paddingTop) + grundlinje(cs);
+          const em = egenM(x, cs), d = ret(mod(linje - b, R), R, em);
+          if (Math.abs(d) > .25 && Math.abs(d) < R - .25) { skriv.push([x, 'op', d + em]); acc += d; }
+          continue;
+        }
+        const em = egenM(x, cs), d = ret(mod(O - y, T), T, em), dd = Math.abs(d) > .25 && Math.abs(d) < T - .25 ? d : 0;
+        if (dd) skriv.push([x, 'op', dd + em]);
+        let vokser = 0;
+        if (s === 'raekke') vokser = rad(x, cs, r, S + acc + dd, O, linje, fri && !pyntet(cs));
+        else if (s === 'boks') vokser = walk(x, S + acc + dd, false, O, linje); // et kort o.l.: indholdet lægges inden i
+        const h = r.height + vokser, hr = op(h, T);
+        if (hr - h > .5) skriv.push([x, 'h', hr]);
+        acc += dd + (hr - r.height);
+      }
+      return acc;
+    };
+    const raster = mod(top0, R), linje = mod(raster + l0 - 1, R); // linjen ligger --l0 under rækkens top: grundlinjen står oven på den
+    walk(main, 0, true, mod(top0, T), linje);
+    const ark = document.querySelector('#ark .ark-kort');
+    if (ark) { const ar = ark.getBoundingClientRect(), acs = getComputedStyle(ark); walk(ark, 0, false, mod(ar.top + scrollY + parseFloat(acs.borderTopWidth) + parseFloat(acs.paddingTop), T), 0); }
+    document.querySelectorAll('#nav > *, #nav a, #nav button').forEach(x => noegle(x, side));
+    const t3 = performance.now();
+    // 4) skriv (og tæl, hvad der faktisk ændres: eftersynet stopper, når intet ændres)
+    let aendret = 0;
+    const saet = (x, a, p, v) => { const g = x.dataset[a] !== undefined ? parseFloat(x.style.getPropertyValue(p)) : NaN; if (!(Math.abs(g - v) <= .25)) aendret++; x.dataset[a] = ''; x.style.setProperty(p, v + 'px'); };
+    for (const [x, k, v] of skriv) {
+      if (k === 'op') saet(x, 'bop', '--b-op', v);
+      else if (k === 'h') saet(x, 'bh', '--b-h', v);
+      else if (k === 'ra') saet(x, 'bra', '--b-op', v);
+      else saet(x, 'bw', '--b-w', v);
+    }
+    tider = [t1, t2, t3, performance.now()];
+    return aendret;
+  }
+  // Børnene i flowet. display: contents tæller ikke selv: dens børn står i beholderens flow.
+  const flad = beh => [...beh.children].filter(x => !(beh.tagName === 'DETAILS' && !beh.open && x.tagName !== 'SUMMARY')).flatMap(x => getComputedStyle(x).display === 'contents' ? flad(x) : [x]); // en lukket details viser kun sin summary
+  let plan;
+  const igen = () => { if (!til) return; cancelAnimationFrame(plan); plan = requestAnimationFrame(laeg); };
+  const UDEN = '.mellemrum, .plads, #toast, #ure, #hjaelper, #hjaelper-vis, #gitter, #tp-pladser, .h-boble';
+  const nyt = n => n.nodeType === 1 && !n.matches(UDEN);
+  const vagt = new MutationObserver(recs => { if (iGang) return; if (recs.some(r => [...r.addedNodes, ...r.removedNodes].some(nyt))) { nyeNoder = true; igen(); } });
+  if (til) {
+    vagt.observe(document.body, { childList: true, subtree: true });
+    let rt; addEventListener('resize', () => { nyeNoder = true; igen(); clearTimeout(rt); rt = setTimeout(() => { nyeNoder = true; igen(); }, 300); }); // ny bredde: gitre og rækker kan skifte form, og bjælken lægger sig om lidt efter
+    if (document.fonts) { document.fonts.ready.then(igen); document.fonts.addEventListener('loadingdone', () => { for (const k in base) delete base[k]; nyeNoder = true; igen(); }); }
+    if (window.ResizeObserver) addEventListener('DOMContentLoaded', () => { const ro = new ResizeObserver(igen); ['#app', '.top', '#nav', '#ure'].forEach(q => { const e = document.querySelector(q); if (e) ro.observe(e); }); }); // også det over siden: flytter det sig, flytter linjerne
+  }
+  // Kontakten i Værkstedet: siden genindlæses, så intet fra den anden regel bliver hængende
+  const saet = v => { lager.gem('blod', !!v); const u = new URL(location.href); u.searchParams.delete('blod'); location.replace(u.href); setTimeout(() => location.reload(), 50); };
+  return { til: () => til, igen, laeg, saet, tid: () => sidst, tider: () => tider, antal: () => antal, MR };
+})();
