@@ -84,10 +84,24 @@
   --skrift: "Patrick Hand", "Patrick Hand erstatning", cursive;
   /* Notesbogens net: alt står på rækker à 32 px. Linjen ligger --l0 under rækkens top, lige under teksten.
      Felter (knapper, kort, inputs) har top og bund midt mellem to linjer: margen foroven = --m, polstring foroven = --pt, forneden = --pb. */
-  --kol: 16px; --raekke: 32px; /* gitterets mål: kolonner à 16 px og rækker à 32 px. JS læser dem herfra */
+  --kol: var(--afs-2); --raekke: var(--afs-4); /* gitterets mål: kolonner à 2 trin (16 px) og rækker à 4 trin (32 px). JS læser dem herfra */
   --nav-b: 76px; --nav-l: 0px; /* plads til navigationen: nederst (bjælke) eller til venstre (sidebjælke, skinne). Sættes i afsnittet «Navigation». */
   --kol-x: 34px; /* hvor kolonnen begynder (sættes af app.js). Den røde margen følger den */
-  --l0: 28px; --m: calc(var(--l0) - 16px); --pt: calc(48px - var(--l0)); --pb: var(--m);
+  --l0: 28px; --m: calc(var(--l0) - var(--afs-2)); --pt: calc(var(--afs-6) - var(--l0)); --pb: var(--m);
+  /* ---------- Mål som tokens (opdatering 5, fase 1) ----------
+     To lag som farverne. 1. Rå skalaer: trin, afstande, radier og tryk-mål. 2. Roller: hvad målet er til. Komponenter bruger kun roller.
+     Intet ses ændret: en rolle har dagens værdi. Følger dagens værdi ikke sættet endnu, står det ved rollen, og den rettes i den fase, der er nævnt.
+     Rå mål står som tal i px (ikke calc()), for app.js og tilpas.js læser --trin, --kol, --raekke og --tryk-touch med parseFloat. */
+  --trin: 8px; /* gitteret er 8 × 8 px. Én række = 4 trin, én kolonne = 2 trin */
+  --afs-1: 8px; --afs-2: 16px; --afs-3: 24px; --afs-4: 32px; --afs-6: 48px; --afs-8: 64px; /* afstandsskala: 1, 2, 3, 4, 6 og 8 trin */
+  --r-0: 0; --r-8: 8px; --r-12: 12px; --r-16: 16px; --r-24: 24px; --r-32: 32px; --r-pille: 999px; /* radiussæt */
+  --tryk-min: 44px; --tryk-touch: 48px; /* mindste tryk-mål: projektets regel (44 px) og på touch, hvor der er plads (48 px) */
+  --knap-h: 64px; --knap-px: 18px; --knap-r: var(--r-24); --knap-stor-r: var(--r-32); /* fase 2: 56 px og 28 px */
+  --knap-lille-h: var(--afs-4); --knap-lille-r: var(--r-16); /* mini og felt S */
+  --chip-h: var(--afs-4); --chip-px: var(--afs-2); --chip-r: var(--r-16); /* fase 2: 40 px */
+  --kort-r: 22px; /* sættet siger 24: fase 4 */
+  --felt-r: 10px; /* skrivefelter: sættet siger 8 eller 12: fase 4 */
+  --ark-r: var(--r-32); --nav-r: var(--r-32); /* bundark (kun de øverste hjørner) og navigationsbjælken */
   --streg: rgba(var(--blaek-rgb), .3); --dæk: rgba(var(--papir-rgb), .9);
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -136,9 +150,9 @@ p + p { margin-top: 32px; }
   border-radius: 30px; padding: 4px 8px 4px 22px;
 }
 .top nav { display: flex; gap: 4px; margin-left: auto; }
-.top nav button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; }
+.top nav button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; width: var(--tryk-min); height: var(--tryk-min); display: grid; place-items: center; border-radius: 50%; }
 .top nav button .ikon { width: 26px; height: 26px; }
-.top nav a { font-size: 22px; text-decoration: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; }
+.top nav a { font-size: 22px; text-decoration: none; width: var(--tryk-min); height: var(--tryk-min); display: grid; place-items: center; border-radius: 50%; }
 
 html { overflow-x: hidden; overflow-x: clip; }
 main {
@@ -165,13 +179,13 @@ main > .knap.stor { align-self: stretch; }
   transition: transform .16s var(--ud), box-shadow .16s var(--ud), background-color .16s;
 }
 .knap {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 64px; padding: 0 18px;
-  border-radius: 24px; line-height: 32px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: var(--knap-h); padding: 0 var(--knap-px);
+  border-radius: var(--knap-r); line-height: 32px;
 }
 /* Et kort reagerer kun som helhed, når selve kortet er knappen (link, knap eller opskriftskortet). Et felt, en knap eller tom flade inde i et kort får ikke kortet til at krympe (:active gælder også alle forfædre). */
 .fane:active, :is(a, button, [data-h]).kort:active:not(:has(:is(button, a, input, select, textarea, label, summary, [data-h]):active)), .opskort:has(.opskort-link:active), .favknap:active { transform: scale(.97); }
-.knap.stor { font-size: 24px; padding: 0 24px; border-radius: 32px; }
-.rund { width: 64px; height: 64px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 24px; padding: 0; flex: none; }
+.knap.stor { font-size: 24px; padding: 0 var(--afs-3); border-radius: var(--knap-stor-r); }
+.rund { width: var(--knap-h); height: var(--knap-h); border-radius: 50%; display: inline-grid; place-items: center; font-size: 24px; padding: 0; flex: none; }
 .rakke { display: flex; flex-wrap: wrap; gap: 32px 10px; margin: var(--m) 0 var(--pt); align-items: flex-start; }
 @media (hover: hover) { .knap:hover:not(:disabled), .rund:hover:not(:disabled), .chip:hover:not(.valgt) { background: var(--flade-hover); }}
 
@@ -194,7 +208,7 @@ main > .knap.stor { align-self: stretch; }
 
 /* Kort: små papirlapper */
 .kort {
-  display: block; border-radius: 22px; margin: var(--m) 0 var(--pt); padding: 19px 15px 11px; /* med 1 px ramme: tekst 20 px fra toppen og 16 px fra kanten */
+  display: block; border-radius: var(--kort-r); margin: var(--m) 0 var(--pt); padding: 19px 15px 11px; /* med 1 px ramme: tekst 20 px fra toppen og 16 px fra kanten */
   color: inherit; text-decoration: none; transition: transform .16s var(--ud);
 }
 .kort strong { display: block; font: 26px/32px var(--hoved); font-weight: 400; position: relative; top: -1px; }
@@ -207,7 +221,7 @@ main > .knap.stor { align-self: stretch; }
 /* Små mærker: tekst på linjen, med en pille bag, hvis bund hviler på linjen */
 .chips, .filter { position: relative; top: calc(var(--l0) - 32px); } /* rækkens midte = midt mellem to linjer */
 .chips { display: flex; flex-wrap: wrap; gap: 0 8px; margin: 0; padding: 0; }
-.chips > span, .chip { position: relative; z-index: 0; height: 32px; font-size: 17px; line-height: 32px; color: var(--blaek); }
+.chips > span, .chip { position: relative; z-index: 0; height: var(--chip-h); font-size: 17px; line-height: 32px; color: var(--blaek); }
 .chips > span { padding: 0 12px; }
 .chips > span::before { content: ""; position: absolute; z-index: -1; inset: 3px 0 3px; border-radius: 13px; background: rgba(var(--blaek-rgb), .07); box-shadow: inset 0 1px 0 rgba(var(--lys-rgb), .7); }
 /* Kategori: svag flade og kant i kategoriens farve. Navnet står altid i teksten (ikke farve alene). */
@@ -223,7 +237,7 @@ main > .knap.stor { align-self: stretch; }
 .tekst { white-space: pre-wrap; overflow-wrap: anywhere; }
 .tilbage { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; height: 32px; padding: 0 14px 0 10px; border-radius: 16px; font-size: 18px; color: var(--blaek); line-height: 32px; touch-action: manipulation; top: calc(var(--l0) - 32px); } /* lille felt: kanterne på to linjer */
 /* Tilbage er rund med ‹ (opdatering 4a). «Annuller» øverst på formularen (.fortryd) beholder teksten. */
-.tilbage:not(.fortryd):not(.tf), .rund.rund-s { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; margin: -6px 0; border-radius: 50%; font-size: 18px; flex: none; }
+.tilbage:not(.fortryd):not(.tf), .rund.rund-s { display: inline-grid; place-items: center; width: var(--tryk-min); height: var(--tryk-min); padding: 0; margin: -6px 0; border-radius: 50%; font-size: 18px; flex: none; }
 .rund-s .ikon, .rk-fjern .ikon { width: 24px; height: 24px; }
 .tilbage:not(.fortryd) .ikon { width: 26px; height: 26px; }
 
@@ -231,10 +245,10 @@ main > .knap.stor { align-self: stretch; }
 .filter { display: flex; gap: 8px; overflow-x: auto; padding: 12px 2px; margin: -12px -2px; height: 56px; scrollbar-width: none; }
 .filter::-webkit-scrollbar { display: none; }
 .filter { margin-bottom: -12px; margin-top: -12px; }
-.chip { flex: none; padding: 0 16px; font-size: 20px; line-height: 32px; border: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; white-space: nowrap; }
-.chip::before { content: ""; position: absolute; z-index: -1; inset: 2px 0; border-radius: 16px; background: var(--glas); border: 1px solid var(--glaskant); box-shadow: 0 1px 3px rgba(var(--skyg-rgb), .14), var(--glans); -webkit-backdrop-filter: var(--glasfilter); backdrop-filter: var(--glasfilter); }
+.chip { flex: none; padding: 0 var(--chip-px); font-size: 20px; line-height: 32px; border: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; white-space: nowrap; }
+.chip::before { content: ""; position: absolute; z-index: -1; inset: 2px 0; border-radius: var(--chip-r); background: var(--glas); border: 1px solid var(--glaskant); box-shadow: 0 1px 3px rgba(var(--skyg-rgb), .14), var(--glans); -webkit-backdrop-filter: var(--glasfilter); backdrop-filter: var(--glasfilter); }
 .chip.valgt { color: var(--paa-valgt); }
-.chip::after { content: ""; position: absolute; inset: -6px -3px; } /* tryk-flade på 44 px, selv om chippen er 32 px */
+.chip::after { content: ""; position: absolute; inset: calc((var(--chip-h) - var(--tryk-min)) / 2) -3px; } /* tryk-flade på 44 px (--tryk-min), selv om chippen er 32 px */
 .chip.valgt::before { background: var(--valgt); border-color: rgba(var(--lys-rgb), .35); }
 
 /* Formularer */
@@ -243,7 +257,7 @@ label span { color: var(--blyant); font-size: 17px; line-height: 0; }
 small { display: block; color: var(--blyant); font-size: 17px; line-height: 32px; margin: 0; }
 input[type=text], input[type=password], input[type=number], input[type=search], textarea, select {
   display: block; width: 100%; font: inherit; font-size: 20px; line-height: 32px; color: var(--blaek);
-  margin: var(--m) 0 var(--pt); padding: 14px 12px; border: 2px solid var(--blaek); border-radius: 10px; background: var(--hvid);
+  margin: var(--m) 0 var(--pt); padding: 14px 12px; border: 2px solid var(--blaek); border-radius: var(--felt-r); background: var(--hvid);
   -webkit-appearance: none; appearance: none;
 }
 input[type=text], input[type=password], input[type=number], input[type=search], select { height: 64px; }
@@ -334,7 +348,7 @@ form > .knap.stor, main > .knap.stor { width: 100%; margin: var(--m) 0 var(--pt)
 .rk-tekst { resize: none; overflow: hidden; min-height: 64px; margin: 0; padding-right: 56px; } /* 56 px til højre er forbeholdt «Fjern linjen» */
 .rk[data-niv="1"] .rk-tekst { font-size: 19px; }
 .rk.over .rk-tekst { font: 26px/32px var(--hoved); background: var(--gul-svag); }
-.rk-fjern { position: absolute; right: 6px; top: 10px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--annuller); color: var(--paa-annuller); box-shadow: inset 0 0 0 1.5px var(--annuller-kant); display: grid; place-items: center; font: 24px/1 sans-serif; cursor: pointer; touch-action: manipulation; }
+.rk-fjern { position: absolute; right: 6px; top: 10px; width: var(--tryk-min); height: var(--tryk-min); padding: 0; border: 0; border-radius: 50%; background: var(--annuller); color: var(--paa-annuller); box-shadow: inset 0 0 0 1.5px var(--annuller-kant); display: grid; place-items: center; font: 24px/1 sans-serif; cursor: pointer; touch-action: manipulation; }
 .rk-knap {
   flex: none; width: 56px; height: 64px; padding: 2px 0; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center;
   font: inherit; color: var(--blaek); cursor: pointer; touch-action: manipulation; transition: transform .16s var(--ud), background-color .16s;
@@ -391,7 +405,7 @@ body[data-side=lav] #ure { top: max(8px, env(safe-area-inset-top)); }
 .ark-bag { position: absolute; inset: 0; background: var(--skjold); animation: toning .3s ease-out; }
 .ark-kort {
   position: relative; width: min(100%, 560px); max-height: 88dvh; overflow: auto; background: linear-gradient(rgba(var(--papir-rgb), .9), rgba(var(--papir-rgb), .78));
-  border-radius: 32px 32px 0 0; padding: 20px max(16px, env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  border-radius: var(--ark-r) var(--ark-r) 0 0; padding: 20px max(16px, env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   animation: arkind .42s cubic-bezier(.16, 1, .3, 1);
 }
 .ark-kort h2 { margin-top: 0; }
@@ -666,10 +680,10 @@ body.tilpas [data-flyt] { -webkit-touch-callout: none; -webkit-user-select: none
 #gitter { position: fixed; inset: 0; z-index: 30; pointer-events: none; background-image: radial-gradient(circle, rgba(var(--blaek-rgb), .38) 1.2px, transparent 1.7px); background-size: var(--kol) var(--raekke); }
 
 /* Feltstørrelser: 32 / 64 / 96 px som mærker, knapper og faner. Små felter har kanterne på linjerne, store top og bund midt mellem to linjer. */
-.vaerktoej .knap:not([data-fs]), .knap[data-fs=s], .fane[data-fs=s] { height: 32px; min-height: 0; padding: 0 14px; font-size: 18px; line-height: 32px; border-radius: 16px; gap: 4px; }
+.vaerktoej .knap:not([data-fs]), .knap[data-fs=s], .fane[data-fs=s] { height: var(--knap-lille-h); min-height: 0; padding: 0 14px; font-size: 18px; line-height: 32px; border-radius: var(--knap-lille-r); gap: 4px; }
 .vaerktoej .knap:not([data-fs]), .knap[data-fs=s], .fane[data-fs=s] { position: relative; top: calc(var(--l0) - 12px); } /* margenen foroven er --m: ind på linjen */
-.tilbage[data-fs=s] { height: 32px; padding: 0 14px 0 10px; font-size: 18px; border-radius: 16px; top: calc(var(--l0) - 32px); }
-.knap[data-fs=m], .fane[data-fs=m], .tilbage[data-fs=m] { height: 64px; min-height: 0; padding: 0 18px; font-size: 20px; line-height: 32px; border-radius: 24px; top: 0; }
+.tilbage[data-fs=s] { height: var(--knap-lille-h); padding: 0 14px 0 10px; font-size: 18px; border-radius: var(--knap-lille-r); top: calc(var(--l0) - 32px); }
+.knap[data-fs=m], .fane[data-fs=m], .tilbage[data-fs=m] { height: var(--knap-h); min-height: 0; padding: 0 var(--knap-px); font-size: 20px; line-height: 32px; border-radius: var(--knap-r); top: 0; }
 .knap[data-fs=l], .fane[data-fs=l], .tilbage[data-fs=l] { height: 96px; min-height: 0; padding: 0 22px; font-size: 28px; line-height: 32px; border-radius: 30px; top: 0; }
 .tilbage[data-fs=m], .tilbage[data-fs=l] { margin: var(--m) 0 var(--pt); }
 .fane[data-fs=s] .ikon { width: 20px; height: 20px; } .fane[data-fs=m] .ikon { width: 30px; height: 30px; }
@@ -761,7 +775,7 @@ body.tilpas .tp-afstand { background: repeating-linear-gradient(135deg, rgba(var
 .tp-ikon .ikon { width: 1.2em; height: 1.2em; }
 :is(.knap, .fane, .chip) > .tp-ikon { margin-right: 0; vertical-align: 0; }
 .tp-symboler { display: flex; flex-wrap: wrap; gap: 8px; }
-.tp-sym { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 12px; border: 1px solid var(--glaskant); background: var(--felt-bg); color: var(--blaek); cursor: pointer; }
+.tp-sym { display: inline-grid; place-items: center; width: var(--tryk-min); height: var(--tryk-min); padding: 0; border-radius: 12px; border: 1px solid var(--glaskant); background: var(--felt-bg); color: var(--blaek); cursor: pointer; }
 .tp-sym .ikon { width: 26px; height: 26px; }
 .tp-sym.valgt { box-shadow: 0 0 0 3px var(--gem); }
 .tp-flade { border-radius: 8px; padding-inline: 4px; margin-inline: -4px; } /* tekst med feltfarve: luft til siderne uden at flytte teksten fra nettet */
@@ -851,7 +865,7 @@ input.felt-l, select.felt-l { height: 96px; }
 .felt-knapper .knap, .felt-knapper .knap[data-fs], .felt-knapper .rund { top: 0; margin-top: 0; margin-bottom: 0; }
 .felt-knapper .rund-s { width: 32px; height: 32px; }
 .felt-knapper .rund:disabled { opacity: .35; cursor: default; }
-.knap.mini { height: 32px; min-height: 0; padding: 0 14px; font-size: 18px; line-height: 32px; border-radius: 16px; }
+.knap.mini { height: var(--knap-lille-h); min-height: 0; padding: 0 14px; font-size: 18px; line-height: 32px; border-radius: var(--knap-lille-r); }
 
 /* Rigtig Liquid Glass alle steder: også skrivefelter, vinduer og farvede knapper er gennemsigtige med sløring og lyskant */
 input[type=text], input[type=number], input[type=search], textarea, select {
@@ -1028,7 +1042,7 @@ main { padding-top: calc(32px + env(safe-area-inset-top)); }
 html { scroll-padding-top: 64px; }
 #nav {
   position: fixed; z-index: 36; left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); bottom: calc(8px + env(safe-area-inset-bottom));
-  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; align-items: center; height: 64px; padding: 0 6px; border-radius: 32px; max-width: 640px; margin: 0 auto;
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; align-items: center; height: var(--knap-h); padding: 0 6px; border-radius: var(--nav-r); max-width: 640px; margin: 0 auto;
   background: var(--glas); -webkit-backdrop-filter: var(--glasfilter); backdrop-filter: var(--glasfilter); border: 1px solid var(--glaskant); box-shadow: var(--skygge), var(--glans);
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { #nav { background: var(--flade); } }
@@ -1628,7 +1642,7 @@ input[type=range]:disabled { opacity: .5; cursor: default; }
 /* Fase 9: anmeldelser og Om Kogebogen */
 .pv-anm > li { display: flex; flex-direction: column; }
 .pv-anm details { display: flex; flex-direction: column; }
-.pv-anm summary { min-height: 44px; line-height: 32px; cursor: pointer; }
+.pv-anm summary { min-height: var(--tryk-min); line-height: 32px; cursor: pointer; }
 button.link { all: unset; color: var(--link); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 button.link:focus-visible { outline: 3px solid var(--gryde); outline-offset: 2px; border-radius: 2px; }
 .om-ark { max-height: 60vh; overflow: auto; }

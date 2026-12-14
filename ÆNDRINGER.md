@@ -2,6 +2,14 @@
 
 Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
 
+## 2.50.0 · Gitter og designer, fase 1: tokens
+- **Intet skifter udseende.** Målene står nu som variabler øverst i `style.css`, i to lag som farverne: rå skalaer (`--trin` 8 px, afstandsskala `--afs-1` til `--afs-8` = 8, 16, 24, 32, 48 og 64 px, radiussættet `--r-0` til `--r-32` og `--r-pille`, tryk-mål `--tryk-min` 44 px og `--tryk-touch` 48 px) og roller, der peger på dem (`--knap-h`, `--knap-px`, `--knap-r`, `--knap-stor-r`, `--knap-lille-h`, `--chip-h`, `--chip-px`, `--chip-r`, `--kort-r`, `--felt-r`, `--ark-r`, `--nav-r`).
+- `--kol` (16 px) og `--raekke` (32 px) er nu `--afs-2` og `--afs-4`, og `--m` og `--pt` regnes af skalaen. Knapper, runde knapper, chips (og chippens tryk-flade), kort, skrivefelter, bundark, navigationsbjælken og de rene tryk-mål på 44 px bruger rollerne.
+- **JS:** `app.js` læser `--trin`, `--kol`, `--raekke` og `--tryk-touch` (`TRIN_PX`, `KOL`, `RAEKKE`, `TRYK_TOUCH`). Tallene 16, 32, 48, 64 og 96 om nettet er væk fra `app.js` (rulning af den valgte opskrift, `Tryk.MIN`) og `tilpas.js` (bredder på tredjedel og halv, gitterprikkerne, beholderens indsætning). Tallet 8 står kun som reserve, hvis `style.css` ikke er hentet endnu. Andre 16 og 32 i JS er ikke net (Grydelils flyvning, SVG, zip, bytes).
+- **Bevidst ikke gjort endnu:** roller, hvis dagens værdi ikke er i sættet, har dagens tal og en note (`--kort-r` 22 og `--felt-r` 10: fase 4). Knapper 56 og chips 40 kommer i fase 2, radiusformlen i fase 4. De øvrige radier og margener i `style.css` er ikke omskrevet. De får tokens, når en fase rører dem.
+- **Valg:** de rå mål er tal i px og ikke `calc()`, fordi `parseFloat` i JS ellers ville give `NaN` og falde tilbage på reserven uden fejl.
+- Målt: 171 elementer og deres `::before`/`::after` har samme beregnede stil og samme boks før og efter (390, 340 med 150 % tekst og 1024, lyst og mørkt). Skærmbillederne af Log ind, Om og Privatliv er ens ved 390 og 1024 px, uden konsolfejl.
+
 ## 2.49.1 · Profiler, fase 13: oprydning
 - Favoritter og «Hvordan smagte det?» bruger ikke længere den gamle kolonne `bruger_id` (en id pr. enhed fra før login). En personlig favorit gemmes kun med `profil_id`.
 - Fjernet kode til appen uden login, som ikke kan nås, efter databasen blev låst: `ENHED`, `FAELLES`, stjerner pr. enhed og favoritter uden ejer.

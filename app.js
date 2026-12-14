@@ -6,8 +6,8 @@ let visning = 0; // tæller sider, så et langsomt svar ikke overskriver en nyer
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const enc = encodeURIComponent;
-// Gitterets mål står ét sted: --kol og --raekke i style.css. Her og i tilpas.js læses de derfra.
-const maal = v => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(v)) || 0, KOL = () => maal('--kol') || 16, RAEKKE = () => maal('--raekke') || 32;
+// Gitterets mål står ét sted: --trin, --kol, --raekke og --tryk-touch i style.css. Her og i tilpas.js læses de derfra. Tallet 8 er kun reserven, hvis style.css endnu ikke er hentet.
+const maal = v => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(v)) || 0, TRIN_PX = () => maal('--trin') || 8, KOL = () => maal('--kol') || 2 * TRIN_PX(), RAEKKE = () => maal('--raekke') || 4 * TRIN_PX(), TRYK_TOUCH = () => maal('--tryk-touch') || 6 * TRIN_PX();
 
 // Små ting, der kun gemmes på denne enhed (hjælper til/fra, konti på enheden, kladder)
 // Kladder (tekst, man er i gang med) gemmes pr. konto, så en anden konto på enheden ikke kan se dem (valg 9). Uden login: som før.
@@ -701,8 +701,8 @@ const HENTER = '<p class="tomt henter-sen">Henter…</p>';
 function visValgt() {
   const p = $('#rude-liste'), v = p && p.querySelector('.opskort[aria-current]');
   if (!v) return;
-  const a = v.getBoundingClientRect(), b = p.getBoundingClientRect();
-  if (a.top < b.top + 64) p.scrollTop -= Math.ceil((b.top + 64 - a.top) / 32) * 32; else if (a.bottom > b.bottom - 96) p.scrollTop += Math.ceil((a.bottom - b.bottom + 96) / 32) * 32;
+  const a = v.getBoundingClientRect(), b = p.getBoundingClientRect(), R = RAEKKE(), oppe = 2 * R, nede = 3 * R; // luft over og under den valgte: to og tre rækker
+  if (a.top < b.top + oppe) p.scrollTop -= Math.ceil((b.top + oppe - a.top) / R) * R; else if (a.bottom > b.bottom - nede) p.scrollTop += Math.ceil((a.bottom - b.bottom + nede) / R) * R;
 }
 async function ruderSide(rid) {
   const id = visning;
@@ -1878,17 +1878,18 @@ document.addEventListener('pointerdown', e => {
 // Små knapper og felter (32 px) kan ikke gøres større uden at flytte rækkerne, så et tryk op til (48 − højde) / 2 over eller under dem rammer dem alligevel.
 // Kun lodret, og kun hvis trykket ikke ligger på noget andet, så to naboer aldrig deler et tryk-område. Med mus og tastatur ændres intet.
 const Tryk = {
-  MIN: 48,
+  get MIN() { return TRYK_TOUCH(); },
   KAND: 'a[href], button, [role=button], select, input:not([type=hidden]):not([type=checkbox]):not([type=radio])',
   AKTIV: 'a[href], button, input, select, textarea, label, summary, [role=button]',
   find(x, y) {
     let bedst = null, afst = Infinity, lige = false;
+    const MIN = Tryk.MIN; // læses én gang pr. tryk, ikke pr. element
     for (const el of document.querySelectorAll(Tryk.KAND)) {
       if (el.classList.contains('plads') || el.disabled || (el.checkVisibility && !el.checkVisibility({ visibilityProperty: true }))) continue;
       const r = el.getBoundingClientRect();
-      if (r.height >= Tryk.MIN || r.width === 0 || x < r.left || x > r.right) continue;
+      if (r.height >= MIN || r.width === 0 || x < r.left || x > r.right) continue;
       const d = y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0;
-      if (d <= 0 || d > (Tryk.MIN - r.height) / 2) continue;
+      if (d <= 0 || d > (MIN - r.height) / 2) continue;
       if (d < afst) { bedst = el; afst = d; lige = false; } else if (d === afst) lige = true;
     }
     return lige ? null : bedst;

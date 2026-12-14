@@ -656,7 +656,7 @@ const Tilpas = (() => {
       if (x === el._ph || x.matches('input[type=hidden], input[type=file], [hidden]')) continue;
       const q = x.getBoundingClientRect(); if (q.width < 8 || q.height < 4) continue;
       ud.push({ x0: q.left, x1: q.right, y: q.top + scrollY, efter: '^' + r }, { x0: q.left, x1: q.right, y: q.bottom + scrollY, efter: r });
-      if (x.matches('.tp-beholder')) ud.push({ x0: q.left + 16, x1: q.right - 16, y: q.top + scrollY + 20, efter: 'i:' + r });
+      if (x.matches('.tp-beholder')) ud.push({ x0: q.left + KOL(), x1: q.right - KOL(), y: q.top + scrollY + 20, efter: 'i:' + r });
     }
     return ud;
   }
@@ -699,7 +699,7 @@ const Tilpas = (() => {
     const P = (el._ph || el).parentElement, cs = getComputedStyle(P), W = P.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), K = KOL();
     const gl = BREDDER.find(b => el.classList.contains('tp-b-' + b)); if (gl) el.classList.remove('tp-b-' + gl);
     const egen = el.getBoundingClientRect().width; if (gl) el.classList.add('tp-b-' + gl);
-    return [[null, egen], ['tredjedel', Math.floor((W - 32) / 3 / K) * K], ['halv', Math.floor((W - 16) / 2 / K) * K], ['hel', W]];
+    return [[null, egen], ['tredjedel', Math.floor((W - 2 * K) / 3 / K) * K], ['halv', Math.floor((W - K) / 2 / K) * K], ['hel', W]];
   }
   function pladsKlik(el, k, hvad) {
     const pl = plads(k) || {}, nu = el.getBoundingClientRect();
@@ -791,7 +791,7 @@ const Tilpas = (() => {
     d.stat = getComputedStyle(d.el).position === 'static'; if (d.stat) d.el.style.position = 'relative';
     d.el.classList.add('traekker');
     if (!d.fast) { d.pladser = pladser(d.el); visPladser(d.pladser); if (navigator.vibrate) navigator.vibrate(12); return; } // felter i siden: de gyldige pladser vises som streger, og feltet lander på en af dem
-    gitter().style.backgroundPosition = `${d.nx - 8}px ${(d.fast ? d.natDoc : d.natDoc - scrollY) - 16}px`; // prikkerne står, hvor feltets hjørne kan lande: hele kolonner og rækker fra dets egen plads
+    gitter().style.backgroundPosition = `${d.nx - KOL() / 2}px ${(d.fast ? d.natDoc : d.natDoc - scrollY) - RAEKKE() / 2}px`; // prikkerne står, hvor feltets hjørne kan lande: hele kolonner og rækker fra dets egen plads
     if (navigator.vibrate) navigator.vibrate(12);
   }
   // Et felt må ikke lande oven på tekst, der ikke kan tilpasses (opskrifter, trin, skrivefelter ...)
