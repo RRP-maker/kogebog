@@ -7,7 +7,6 @@ const Tilpas = (() => {
   // Alle faste tekster (4d-2): også mellemoverskrifter, navne over felter, punkter, tabelhoveder og teksterne i appens popupvinduer. Tabeller med data-tpid kan få farve og ramme.
   const TEKSTER = 'main :is(h3, label, li, legend, summary, th, p), .ark-kort :is(h2, h3, p, label, li, small, th, summary), table[data-tpid]';
   const VALG = '.knap, .tilbage, .fane, .logo, main h1, main h2, main p.lille, main p.tomt, main small, .mp-dagfelt, .mp-ret, .mp-rk > span, .hj-fold, .tp-egen, ' + TEKSTER; // tp-egen: dine egne felter. hj-fold: overskrifterne i «Hvad har du derhjemme?» (en liste med skabelon) // de sidste: dagene, retternes felter og tællernes navne på Madplan
-  const NEDE = '#form > button[type=submit]'; // «Gem» nederst i formularer: fast i CSS, uden for tilpasserens flytning
   const FAST = '.opsk, .felt-knapper .knap, .felt-knapper .rund'; // tekster inde i selve opskriften og knapperne under et skrivefelt: kan ændres, men aldrig flyttes
   const KORT = '.kort:not([href^="#/opskrifter"]):not(.koebsforslag)', DELE = '.stepper[data-tpid] .rund, .stepper[data-tpid] input, .filter .chip', TRIN = '.stepper[data-tpid], .filter', TRINFLYT = TRIN.split(', ').map(x => x + '[data-flyt]').join(', '), FLYT = VALG + ', ' + DELE + ', ' + TRIN + ', ' + KORT + ', .opsk-felt'; // opsk-felt: opskriftens dele (datafelter)
   // Tæller på Madplan («−», skrivefelt, «+») og bjælker med mærker (kategorier, køkkener, søgning): delene kan tilpasses hver for sig (DELE), men et tryk-og-træk flytter hele tælleren eller bjælken (TRIN). // opskrifter kan ikke tilpasses
@@ -15,7 +14,7 @@ const Tilpas = (() => {
   const naturligZ = el => el.matches('.fane') ? 'l' : el.matches('.tilbage, .vaerktoej .knap') ? 's' : 'm';
   const standardFast = el => el.matches('.vaerktoej .knap');
   const lavt = () => matchMedia('(max-height: 520px)').matches; // lav højde (telefon på langs): intet sidder fast på skærmen
-  const erFast = (el, k) => !lavt() && !el.closest('.top') && (get(k) && get(k).l !== undefined ? !!get(k).l : standardFast(el));
+  const erFast = (el, k) => !lavt() && !el.closest('.top, .ark-kort') && (get(k) && get(k).l !== undefined ? !!get(k).l : standardFast(el));
   // Fastlåst felt: position: fixed (browseren ruller det selv, så det hakker ikke). En usynlig kopi holder pladsen på siden.
   const fjernFast = el => {
     if (!el._ph) return;
@@ -57,11 +56,21 @@ const Tilpas = (() => {
   // ign: 0 = hele placeringen, 1 = uden den vandrette forskydning, 2 = uden placering (se uheldig)
   // Placeringer, der blev gemt før gitteret (pixels fra det gamle net), vises rundet af til hele kolonner og rækker fra feltets plads. De gemte data røres ikke.
   const paaNet = (v, m) => Math.round(v / m) * m || 0;
+  const NETX = () => BLOD() ? TRIN_PX() : KOL(), NETY = () => BLOD() ? TRIN_PX() : RAEKKE(); // blød regel: låste felter står på trin (8 px)
+  let sikkerEl; // safe areas (notch, hjemmestreg) målt med env() i et usynligt felt
+  const sikker = () => {
+    if (!sikkerEl || !sikkerEl.isConnected) { sikkerEl = document.createElement('div'); sikkerEl.id = 'tp-sikker'; sikkerEl.setAttribute('aria-hidden', 'true'); sikkerEl.style.cssText = 'position:fixed;inset:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'; document.body.append(sikkerEl); }
+    const c = getComputedStyle(sikkerEl); return { t: parseFloat(c.paddingTop) || 0, r: parseFloat(c.paddingRight) || 0, b: parseFloat(c.paddingBottom) || 0, l: parseFloat(c.paddingLeft) || 0 };
+  };
+  function iSkaerm(L, T, w, h) { // et låst felt holdes inden for skærmen, safe areas og over bundbjælken
+    const s = sikker(), vw = document.documentElement.clientWidth, n = document.getElementById('nav'), nr = n && n.getBoundingClientRect(), bund = nr && nr.height && nr.top > innerHeight / 2 ? nr.top : innerHeight - s.b;
+    return [Math.max(s.l + SKAERM, Math.min(L, vw - s.r - SKAERM - w)), Math.max(s.t + SKAERM, Math.min(T, bund - SKAERM - h))];
+  }
   function plac(el, p, fast, ign = 0) {
-    el._dy = !p || ign === 2 ? 0 : paaNet(p[1], RAEKKE());
+    el._dy = !p || ign === 2 ? 0 : paaNet(p[1], NETY());
     if (!fast) {
       fjernFast(el); el.style.translate = ''; el._dx = 0;
-      if (p) { const r0 = el.getBoundingClientRect(); el._dx = ign ? 0 : paaNet(dxAf(p, r0.left, r0.width, !!indeI(el)), KOL()); el.style.translate = `${el._dx}px ${el._dy}px`; }
+      if (p) { const r0 = el.getBoundingClientRect(); el._dx = ign ? 0 : paaNet(dxAf(p, r0.left, r0.width, !!indeI(el)), NETX()); el.style.translate = `${el._dx}px ${el._dy}px`; }
       return;
     }
     let ph = el._ph;
@@ -75,7 +84,9 @@ const Tilpas = (() => {
     if (el.dataset.fs) ph.dataset.fs = el.dataset.fs; else delete ph.dataset.fs;
     ph.style.fontSize = el.style.fontSize; ph.style.display = el.style.display;
     const r = ph.getBoundingClientRect(); if (!r.width) return;
-    Object.assign(el.style, { position: 'fixed', margin: '0', translate: 'none', left: (r.left + (el._dx = ign ? 0 : paaNet(dxAf(p, r.left, r.width, !!indeI(el)), KOL()))) + 'px', top: (r.top + scrollY + el._dy) + 'px', width: r.width + 'px', zIndex: '19' });
+    let L = r.left + (el._dx = ign ? 0 : paaNet(dxAf(p, r.left, r.width, !!indeI(el)), NETX())), T = r.top + scrollY + el._dy;
+    if (BLOD()) [L, T] = iSkaerm(L, T, r.width, el.offsetHeight || r.height);
+    Object.assign(el.style, { position: 'fixed', margin: '0', translate: 'none', left: L + 'px', top: T + 'px', width: r.width + 'px', zIndex: '19' });
   }
   // Felter inde i et felt (retterne i en dag på Madplan): deres placering gemmes som en forskydning, så den passer til alle dage.
   const indeI = el => el.matches('.mp-ret') ? el.parentElement.closest('.mp-dagfelt') : null;
@@ -196,8 +207,21 @@ const Tilpas = (() => {
   const tekstAf = el => noder(el).map(n => n.nodeValue.trim()).join(' ');
   // Kun faste tekster kan ændres: ikke opskrifternes navne, tal og ure
   // Data (navne, beskeder med «», fejl, opskriftens linjer) og tekster med et felt inde i sig kan ikke ændres. Designers egne vinduer har klassen tp-ark.
-  const DATA = '.tp-ark, #tilpas-gruppe, #tilpas-knap, #tilpas-forlad, #tilpas-fortryd, #tilpas-gentag, .titelrakke, .h-boble, .tekst, .ark-tekst, .fejlboks, [data-tpdata], th[scope=row], .opsk-felt :is(p, li, label), .kort[href^="#/opskrifter"], .koebsforslag';
+  const UI = '.tp-ark, #tilpas-gruppe, #tilpas-knap, #tilpas-forlad, #tilpas-fortryd, #tilpas-gentag, #tilpas-ny, #tp-sikker, .h-boble'; // Designers egne vinduer og knapper og Grydelils boble: aldrig et element
+  const INDHOLD = '.titelrakke, .tekst, .ark-tekst, .fejlboks, [data-tpdata], th[scope=row], .opsk-felt :is(p, li, label), .kort[href^="#/opskrifter"], .koebsforslag'; // data
+  const DATA = UI + ', ' + INDHOLD;
   const BLOD = () => typeof Blod !== 'undefined' && Blod.til(); // blød regel (fase 2): motorens nøgle (data-bn) gør ethvert element valgbart
+  // Blød regel, fase 3 (valg 11): alt kan vælges og flyttes. Data og skrivefelter: plads og stil, ikke indholdet.
+  const erIndhold = el => BLOD() && (el.matches('input, textarea, select') || !!el.closest(INDHOLD));
+  const fastNu = el => !BLOD() && el.matches(FAST); // før: opskriftens tekster og knapperne under skrivefelter kunne aldrig flyttes
+  const ensTpid = el => !!el.dataset.tpid && !!el.parentElement && [...el.parentElement.children].some(y => y !== el && y.dataset.tpid === el.dataset.tpid && !y.classList.contains('plads')); // fx opskriftskortene: samme data-tpid side om side
+  const erInst = el => el.dataset.tpinst !== undefined || (BLOD() && (el.dataset.bnl !== undefined || ensTpid(el))); // et element i en liste (data-tpinst, motorens liste af data eller ens data-tpid)
+  // En liste: alle elementerne står i samme beholder, så beholderen flyttes (alle dage flytter sammen). Ellers er elementet en del af en skabelon (fx Hovedret i hver dag) og flyttes i sin egen beholder, ens i alle.
+  function listeAf(el) {
+    const k = el.dataset.tpid || el.dataset.bn, P = (el._ph || el).parentElement; if (!k || !P) return null;
+    const alle = [...document.querySelectorAll(`[data-tpid="${CSS.escape(k)}"], [data-bn="${CSS.escape(k)}"]`)].filter(x => !x.classList.contains('plads'));
+    return alle.every(x => x.parentElement === P) && !forbudt(P) ? P : null;
+  }
   const flytSel = () => BLOD() ? FLYT + ', [data-org]' : FLYT;
   const kunNoegle = el => BLOD() && !el.matches(FLYT) && !el.classList.contains('opsk-felt') && !get(el.dataset.org); // motorens element uden tilpasning: kun nøglen sættes (hurtigt)
   const egnet = (el, k) => k && !/\d/.test(k) && !/[«»]/.test(el.dataset.orgtekst || '') && !el.closest(DATA) && !(el.matches('p, small, h3, label, li, legend, summary, th') && !el.matches('.knap, .tilbage, .fane') && el.firstElementChild);
@@ -232,6 +256,7 @@ const Tilpas = (() => {
     const ryd = []; // beskyttede tekster, der står som skjulte: flaget fjernes
     document.querySelectorAll(VALG + ', ' + DELE + (BLOD() ? ', [data-bn]' : '')).forEach(el => {
       if (el.classList.contains('plads')) return;
+      if (el.classList.contains('mellemrum')) { el.dataset.org = el.dataset.bn; return; } // mellemrum: kun størrelsen (se mrNu)
       if (BLOD() && el.dataset.bn && !el.matches(VALG + ', ' + DELE)) { // kun motorens nøgle: valgbart, men urørt, til det er tilpasset
         const k = el.dataset.org || el.dataset.bn; el.dataset.org = k;
         if (!get(k)) return;
@@ -241,14 +266,14 @@ const Tilpas = (() => {
       let k = el.dataset.org ?? idAf(el, leg);
       if (!egnet(el, el.dataset.tpid ? k : leg)) { if (BLOD() && el.dataset.bn) k = el.dataset.bn; else return; } // blød regel: nøglen fra placeringen
       el.dataset.org = k;
-      if (k !== leg) { arv[k] = leg; arvFelt[k] = el.matches('.knap, .tilbage, .fane'); }
+      if (k !== leg && !erIndhold(el)) { arv[k] = leg; arvFelt[k] = el.matches('.knap, .tilbage, .fane'); } // data arver aldrig fra en gammel tilpasning på samme tekst
       if (el.matches('.knap, .tilbage, .fane') && leg && !feltTekster.has(leg)) { feltTekster.add(leg); lager.gem('tpFeltTekster', [...feltTekster]); }
       if (document.body.dataset.side === 'forside' && !(beskyttet.has(k) && beskyttet.has(leg))) { beskyttet.add(k); beskyttet.add(leg); lager.gem('tpForside', [...beskyttet]); }
       const u = undtag(el), o = { ...(get(k) || {}) }, ny = (!el.dataset.tpinst && o.t) || leg, n = noder(el); // i en liste kommer teksten fra listen, ikke fra skabelonen
       if (u) { if (u.farve) o.f = u.farve; if (u.baggrund) o.b = u.baggrund; } // undtagelse: dette felt har sin egen farve
       el.toggleAttribute('data-tpegen', !!u);
       const skriv = t => { if (tekstAf(el) !== t) { n[0].nodeValue = t; n.slice(1).forEach(x => { x.nodeValue = ''; }); } };
-      if (n.length && !el.dataset.tpinst && o.t) { skriv(o.t); el.dataset.tpsat = ''; } // din tekst
+      if (n.length && !el.dataset.tpinst && o.t && !erIndhold(el)) { skriv(o.t); el.dataset.tpsat = ''; } // din tekst (aldrig i data)
       else if (n.length && el.dataset.tpsat !== undefined) { skriv(leg); delete el.dataset.tpsat; } // din tekst er fjernet (fx fortryd): appens tekst igen
       else if (n.length && !el.dataset.tpinst && tekstAf(el) && tekstAf(el) !== leg) el.dataset.orgtekst = tekstAf(el); // appen har selv skiftet teksten (fx en status): den skrives ikke tilbage
       if (!el.dataset.fs) el.dataset.fs = parseFloat(getComputedStyle(el).fontSize);
@@ -262,37 +287,33 @@ const Tilpas = (() => {
       el.style.background = bgCss(o.b);
       el.classList.toggle('tp-flade', !!o.b && o.b !== 'glas' && !el.matches('.knap, .tilbage, .fane, .rund, .chip, .mp-dagfelt, .mp-ret, table')); // en tekst med feltfarve får runde hjørner
       el.classList.toggle('tp-ramme', !!o.r);
-      if (!el.matches(UDEN_JUST)) { juster(el, o.j); symbol(el, o.i); }
+      if (!el.matches(UDEN_JUST)) { juster(el, o.j); if (!erIndhold(el)) symbol(el, o.i); }
     });
+    if (BLOD()) mrNu();
     if (ryd.length) setTimeout(() => ryd.forEach(k => { if (get(k) && get(k).x) { const ny = { ...get(k) }; delete ny.x; gem(k, ny, true); } }), 0);
     { // rækkefølge, kant og bredde (to gange, så felter, der peger på hinanden, også lander rigtigt)
-      const alle = [...document.querySelectorAll(flytSel() + ', .opsk-felt')].filter(el => !el.classList.contains('plads') && !el.closest('.ark-kort'));
+      const alle = [...document.querySelectorAll(flytSel() + ', .opsk-felt')].filter(el => !el.classList.contains('plads') && !el.classList.contains('mellemrum') && !el.closest(BLOD() ? '.tp-ark' : '.ark-kort'));
       for (let i = 0; i < 2; i++) alle.forEach(el => { if (kunNoegle(el)) return; if (drag && drag.laast && drag.el === el) return; const k = noegle(el); placer(el, k && kanPlaceres(el) ? plads(k) : null); });
       document.querySelectorAll('.opsk-felt, ' + KORT + ', ' + TRIN).forEach(el => { if (el.closest('.ark-kort')) return; const k = noegle(el), o = (k && get(k)) || {}; el.style.color = tCss(o.f) || (FELT_TEKST[o.b] || ''); el.style.background = bgCss(o.b); if (el.matches('.opsk-felt')) el.classList.toggle('tp-ramme', !!(o.r || o.b)); }); // datafelter, kort og bjælker: farve (datafelter også ramme)
     }
     document.querySelectorAll(flytSel()).forEach(el => { // felternes plads
       if (el.classList.contains('plads')) return;
       if (drag && drag.laast && drag.el === el) return;
-      if (kunNoegle(el)) { if (el.dataset.flyt !== el.dataset.org && !el.closest('.ark-kort, .tp-ark')) el.dataset.flyt = el.dataset.org; return; }
-      if (el.closest('.ark-kort')) { if (el.dataset.org && !el.closest('.tp-ark')) { el.dataset.flyt = el.dataset.org; el.setAttribute('data-ikkeflyt', ''); } return; } // felter i popupvinduer: tekst og farver, men de flyttes ikke
-      if (el.matches(NEDE)) { // «Gem» i en formular sidder altid fast nederst på skærmen (CSS). Den kan ikke flyttes eller låses af tilpasseren.
-        fjernFast(el); el.style.translate = ''; el.removeAttribute('data-laast'); el.setAttribute('data-ikkeflyt', '');
-        if (el.dataset.org) el.dataset.flyt = el.dataset.org;
-        return;
-      }
+      if (kunNoegle(el) || el.classList.contains('mellemrum')) { if (el.dataset.flyt !== el.dataset.org && !el.closest(BLOD() ? '.tp-ark' : '.ark-kort, .tp-ark')) el.dataset.flyt = el.dataset.org; return; }
+      if (el.closest('.ark-kort') && !(BLOD() && !el.closest('.tp-ark'))) { if (el.dataset.org && !el.closest('.tp-ark')) { el.dataset.flyt = el.dataset.org; el.setAttribute('data-ikkeflyt', ''); } return; } // felter i popupvinduer: tekst og farver, men de flyttes ikke
       const k = noegle(el);
-      const p = !el.matches(FAST) && k && get(k) && get(k).p;
+      const p = !fastNu(el) && k && get(k) && get(k).p;
       if (k) el.dataset.flyt = k; else delete el.dataset.flyt;
-      const fast = !el.matches(FAST) && !!k && erFast(el, k), o = (k && get(k)) || {};
+      const fast = !fastNu(el) && !!k && erFast(el, k), o = (k && get(k)) || {};
       if (el.matches('.knap, .tilbage, .fane') && o.z) el.dataset.fs = o.z; else delete el.dataset.fs;
       el._ign = 0; plac(el, p, fast);
       el.toggleAttribute('data-laast', fast);
-      el.toggleAttribute('data-ikkeflyt', !!o.m || el.matches(FAST) || !!el.dataset.tpinst); // et element i en liste flytter med listen, aldrig for sig selv
+      el.toggleAttribute('data-ikkeflyt', !!o.m || fastNu(el) || (!BLOD() && !!el.dataset.tpinst)); // et element i en liste flytter med listen, aldrig for sig selv (blød regel: listen eller skabelonen flyttes)
     });
     for (let runde = 0, flere = true; flere && runde < 3; runde++) { flere = false; // først når alle står på plads: ingen må ende uden for skærmen eller oven på et andet felt. Et felt, der flyttes tilbage, kan ramme et andet, så der tjekkes igen.
       document.querySelectorAll('[data-flyt]').forEach(el => {
         if (el.classList.contains('plads') || el.closest('.ark-kort') || (drag && drag.laast && drag.el === el)) return;
-        const p = !el.matches(FAST) && get(el.dataset.flyt) && get(el.dataset.flyt).p;
+        const p = !fastNu(el) && get(el.dataset.flyt) && get(el.dataset.flyt).p;
         if (!p || !uheldig(el)) return;
         const fast = el.hasAttribute('data-laast');
         flere = true; plac(el, p, fast, el._ign ? 2 : 1); el._ign = 1; if (uheldig(el)) plac(el, p, fast, 2);
@@ -300,6 +321,7 @@ const Tilpas = (() => {
     }
     document.querySelectorAll('[data-tom]').forEach(c => { c.style.display = ''; delete c.dataset.tom; });
     if (server) omregnSnart(); // en række med skjulte felter beholder sin plads, så siden ikke kryber sammen
+    tastatur();
     bjaelke();
   }
   // Navigationsbjælken (opdatering 4b): når Designer er i gang, står Fortryd, Gentag, Tilføj og Designer-knappen i bjælken i stedet for navigationen.
@@ -424,21 +446,25 @@ const Tilpas = (() => {
   function aabn(el) {
     const k = el.dataset.org, o = get(k) || {}, felt = el.matches('.knap, .tilbage, .fane'), farvefelt = true, pop = !!el.closest('.ark-kort'), nat = naturligZ(el), std = standardFarver(el);
     const egenO = el.dataset.egen ? obj[el.dataset.egen] : null; let rk = egenO ? Number(egenO.indhold) || 1 : 1, ramme = !!o.r;
-    const opsk = el.matches(FAST), inst = el.dataset.tpinst, u = inst ? undtag(el) : null; let egen = !!u; // inst: feltet er et element i en liste (skabelon)
+    const opsk = fastNu(el), inst = el.dataset.tpinst, u = inst ? undtag(el) : null; let egen = !!u; // inst: feltet er et element i en liste (skabelon)
+    const bnl = !inst && BLOD() && erInst(el), indhold = erIndhold(el); // bnl: et element i en liste uden data-tpinst (blød regel)
+    const liste = BLOD() && (inst || bnl) ? listeAf(el) : null, lk = liste && (liste.dataset.flyt || liste.dataset.bn); // listen flyttes som helhed
+    const udenTekst = indhold || bnl || (BLOD() && !noder(el).length && !el.dataset.orgtekst); // data, skrivefelter og elementer uden egen tekst: intet tekstfelt
     const st0 = o.s ? pxAf(o.s) : naermestStr(parseFloat(el.dataset.fs) || 20); let st = st0, f = o.f || std.f, b = ALIAS[o.b] || o.b || std.b, kanSkjule = !(beskyttet.has(k) || beskyttet.has(el.dataset.orgtekst)), x = !!o.x && kanSkjule, z = o.z || nat, foer = erFast(el, k), l = foer, m = !!o.m;
     const kanJust = !el.matches(UDEN_JUST), lodret = kanJust && !!flexAf(el); let j = o.j || '', ik = o.i || ''; // lodret: kun felter, der er højere end teksten (knapper, faner, mærker)
     const jNu = n => (j[n] && j[n] !== '-' ? j[n] : ''), chipJ = (n, v, t) => `<button class="chip${jNu(n) === v ? ' valgt' : ''}" type="button" data-j${n}="${v}" aria-pressed="${jNu(n) === v}">${t}</button>`;
     const justHtml = !kanJust ? '' : `<label>Teksten i feltet, vandret</label><div class="rakke venstre">${chipJ(0, '', 'Appens egen')}${chipJ(0, 'v', 'Venstre')}${chipJ(0, 'm', 'Midten')}${chipJ(0, 'h', 'Højre')}</div>
       ${lodret ? `<label>Teksten i feltet, lodret</label><div class="rakke venstre">${chipJ(1, '', 'Appens egen')}${chipJ(1, 't', 'Øverst')}${chipJ(1, 'm', 'Midten')}${chipJ(1, 'b', 'Nederst')}</div>` : ''}
-      <label>Symbol foran teksten</label><div class="tp-symboler" role="group" aria-label="Symbol foran teksten">
+      ${erIndhold(el) ? '' : `<label>Symbol foran teksten</label><div class="tp-symboler" role="group" aria-label="Symbol foran teksten">
         <button class="chip${!ik ? ' valgt' : ''}" type="button" data-ik="" aria-pressed="${!ik}">Appens eget</button><button class="chip${ik === '-' ? ' valgt' : ''}" type="button" data-ik="-" aria-pressed="${ik === '-'}">Intet</button>
-        ${Ikoner.navne.map(n => `<button class="tp-sym${ik === n ? ' valgt' : ''}" type="button" data-ik="${n}" aria-pressed="${ik === n}" aria-label="${n}" title="${n}">${Ikoner.svg(n)}</button>`).join('')}</div>`;
+        ${Ikoner.navne.map(n => `<button class="tp-sym${ik === n ? ' valgt' : ''}" type="button" data-ik="${n}" aria-pressed="${ik === n}" aria-label="${n}" title="${n}">${Ikoner.svg(n)}</button>`).join('')}</div>`}`;
     const laasTekst = v => v ? 'Feltet sidder fast på skærmen og følger med, når du ruller.' : 'Feltet bliver liggende på sin plads, når du ruller.';
-    const d = tpArk(`<div class="tp-top"><h2>Designer: feltet</h2><div class="rakke"><button class="knap gem" type="button" data-tp="gem">Gem</button><button class="knap annuller" type="button" data-tp="nulstil">Nulstil</button>${kanSkjule ? `<button class="knap annuller" type="button" data-tp="skjul">${x ? 'Vis igen' : 'Skjul'}</button>` : ''}</div></div>
+    const d = tpArk(`<div class="tp-top"><h2>Designer: feltet</h2><div class="rakke"><button class="knap gem" type="button" data-tp="gem">Gem</button><button class="knap annuller" type="button" data-tp="nulstil">Nulstil</button>${kanSkjule && !indhold ? `<button class="knap annuller" type="button" data-tp="skjul">${x ? 'Vis igen' : 'Skjul'}</button>` : ''}</div></div>
       ${egenO && egenO.type === 'knap' ? linkHtml(egenO) : ''}
       ${egenO && egenO.type === 'billede' ? `<label for="tp-url">Billedets adresse</label><input type="url" id="tp-url" value="${esc(egenO.indhold || '')}" autocomplete="off">` : ''}
-      ${egenO && egenO.type === 'afstand' ? `<label>Hvor meget luft?</label><div class="rakke venstre">${[1, 2].map(n => `<button type="button" class="chip${String(n) === String(egenO.indhold || 1) ? ' valgt' : ''}" data-rk="${n}">${n} ${n === 1 ? 'række' : 'rækker'}</button>`).join('')}</div>` : ''}
-      ${el.matches('.mp-dagfelt, .mp-ret, table') || inst || (egenO && !['tekst', 'knap', 'billede'].includes(egenO.type)) ? '' : `<label for="tp-tekst">${egenO && egenO.type === 'billede' ? 'Hvad viser billedet?' : 'Tekst'}</label>
+      ${egenO && egenO.type === 'afstand' ? `<label>Hvor meget luft?</label><div class="rakke venstre">${luftChips(egenO.indhold, 'rk')}</div>` : ''}
+      ${indhold ? '<p class="lille">Teksten kommer fra dine data og ændres ikke her. Du kan flytte feltet og ændre størrelse og farver.</p>' : ''}
+      ${el.matches('.mp-dagfelt, .mp-ret, table') || inst || udenTekst || (egenO && !['tekst', 'knap', 'billede'].includes(egenO.type)) ? '' : `<label for="tp-tekst">${egenO && egenO.type === 'billede' ? 'Hvad viser billedet?' : 'Tekst'}</label>
       <input type="text" id="tp-tekst" value="${esc(o.t || el.dataset.orgtekst || '')}" maxlength="200" autocomplete="off">`}
       ${justHtml}
       <label>Tekststørrelse</label>
@@ -448,13 +474,14 @@ const Tilpas = (() => {
       <label>Feltets farve</label>${swHtml(FELTGRUPPER, b, 'b', fCss, { glas: true })}
       <p class="lille tp-advarsel" id="tp-kontrast" role="status" hidden>${Ikoner.svg('advarsel') || '⚠'} Teksten er svær at læse på den farve. Prøv en mørkere.</p>
       ${inst ? `<p class="lille" id="tp-listetekst"></p>
-      <div class="rakke venstre"><button class="knap" type="button" data-tp="egen" aria-pressed="${egen}">Egen farve til dette felt</button>${u ? '<button class="knap" type="button" data-tp="foelg">Følg listen igen</button>' : ''}</div>` : `<p class="lille">Ændringen gælder dette felt og de felter, der hænger sammen med det.</p>`}
+      <div class="rakke venstre"><button class="knap" type="button" data-tp="egen" aria-pressed="${egen}">Egen farve til dette felt</button>${u ? '<button class="knap" type="button" data-tp="foelg">Følg listen igen</button>' : ''}</div>` : bnl ? '<p class="lille">Ændringen gælder alle felter i listen.</p>' : `<p class="lille">Ændringen gælder dette felt og de felter, der hænger sammen med det.</p>`}
       ${egenO && egenO.type !== 'knap' && egenO.type !== 'afstand' ? `<div class="rakke venstre"><button class="knap" type="button" data-tp="ramme" aria-pressed="${ramme}">${ramme ? 'Uden ramme' : 'Med ramme'}</button></div>` : ''}
       ${pladsHtml(el, k)}
+      ${lk ? `<p class="lille">Feltet er en del af en liste. Hele listen flyttes sammen.</p>${pladsHtml(liste, lk, true)}` : ''}
       ${egenO ? `<div class="rakke venstre"><button class="knap slet" type="button" data-tp="sletegen">${Ikoner.svg('slet')} Slet feltet</button></div>` : ''}
-      ${inst ? '' : pop ? '<p class="lille">Feltet står i et vindue. Tekst og farver kan ændres, men det kan ikke flyttes.</p>' : opsk ? '<p class="lille">Teksten i opskriften kan ændres, men ikke flyttes.</p>' : `<div class="rakke venstre"><button class="knap" type="button" data-tp="flyt">${m ? 'Kan flyttes igen' : 'Kan ikke flyttes'}</button></div>
+      ${inst || bnl ? '' : pop ? `<p class="lille">${BLOD() ? 'Feltet står i et vindue. Det kan flyttes op og ned i vinduet, men ikke låses på skærmen.' : 'Feltet står i et vindue. Tekst og farver kan ændres, men det kan ikke flyttes.'}</p>` : opsk ? '<p class="lille">Teksten i opskriften kan ændres, men ikke flyttes.</p>' : `<div class="rakke venstre"><button class="knap" type="button" data-tp="flyt">${m ? 'Kan flyttes igen' : 'Kan ikke flyttes'}</button></div>
       <p class="lille" id="tp-flyttekst">${flytTekst(m)}</p>`}
-      ${el.closest('.top') || opsk || inst || pop ? '' : `<div class="rakke venstre"><button class="knap" type="button" data-tp="laas">${Ikoner.svg(l ? 'laasop' : 'laas')} ${l ? 'Lås op' : 'Lås på skærmen'}</button></div>
+      ${el.closest('.top') || opsk || inst || bnl || pop ? '' : `<div class="rakke venstre"><button class="knap" type="button" data-tp="laas">${Ikoner.svg(l ? 'laasop' : 'laas')} ${l ? 'Lås op' : 'Lås på skærmen'}</button></div>
       <p class="lille" id="tp-laastekst">${laasTekst(l)}</p>`}
 `);
     if (u) { f = u.farve || f; b = u.baggrund || b; d.querySelectorAll('.sw').forEach(x => { const v = 'f' in x.dataset ? x.dataset.f === f : x.dataset.b === b; x.classList.toggle('valgt', v); x.setAttribute('aria-pressed', v); }); }
@@ -473,8 +500,8 @@ const Tilpas = (() => {
       if (a && a.dataset.tp === 'laas') { l = !l; a.innerHTML = Ikoner.svg(l ? 'laasop' : 'laas') + (l ? ' Lås op' : ' Lås på skærmen'); $('#tp-laastekst', d).textContent = laasTekst(l); return; }
       if (c) { const n = 'f' in c.dataset ? 'f' : 'b'; if (n === 'f') f = c.dataset.f; else b = c.dataset.b; vaelgSw(d, c, n); kontrastTjek(); return; }
       if (s) { st = Number(s.dataset.st); d.querySelectorAll('[data-st]').forEach(x => x.classList.toggle('valgt', x === s)); kontrastTjek(); return; }
-      const pl = e.target.closest('[data-pl]'); if (pl) { pladsKlik(el, k, pl.dataset.pl); return; }
-      const rr = e.target.closest('[data-rk]'); if (rr) { rk = Number(rr.dataset.rk); d.querySelectorAll('[data-rk]').forEach(x => x.classList.toggle('valgt', x === rr)); return; }
+      const pl = e.target.closest('[data-pl]'); if (pl) { if (pl.dataset.plm) pladsKlik(liste, lk, pl.dataset.pl); else pladsKlik(el, k, pl.dataset.pl); return; }
+      const rr = e.target.closest('[data-rk]'); if (rr) { rk = Number(rr.dataset.rk); d.querySelectorAll('[data-rk]').forEach(x => { x.classList.toggle('valgt', x === rr); x.setAttribute('aria-pressed', x === rr); }); return; }
       if (a && a.dataset.tp === 'ramme') { ramme = !ramme; a.textContent = ramme ? 'Uden ramme' : 'Med ramme'; a.setAttribute('aria-pressed', ramme); return; }
       if (a && a.dataset.tp === 'sletegen') { tpLuk(); sletEgen(el); return; }
       if (a && a.dataset.tp === 'egen') { egen = !egen; a.setAttribute('aria-pressed', egen); listeTekst(); return; }
@@ -551,6 +578,68 @@ const Tilpas = (() => {
     });
   }
 
+  // ---------- Mellemrum, tastatur og afvigelser (blød regel, opdatering 5 fase 3) ----------
+  // Motorens mellemrum (blod.js) har nøglen «mr:» + nøglen på elementet efter det. En ny størrelse gemmes i «objekter» (indhold = px, 0 = intet mellemrum).
+  const mrAf = k => { const o = k && obj[k]; return o && !o.slettet && o.indhold !== undefined && o.indhold !== null && o.indhold !== '' ? Number(o.indhold) : null; };
+  function mrNu() {
+    document.querySelectorAll('#app .mellemrum, #ark .mellemrum, .tp-afstand').forEach(m => {
+      if (m.classList.contains('mellemrum')) {
+        if (m.dataset.m0 === undefined) m.dataset.m0 = m.dataset.m;
+        const v = mrAf(m.dataset.bn) ?? Number(m.dataset.m0);
+        if (String(v) !== m.dataset.m) { m.dataset.m = v; m.style.setProperty('--mr', v + 'px'); }
+      }
+      const P = m.parentElement, cs = P && getComputedStyle(P); // i en række går luften til siden
+      m.classList.toggle('mr-vandret', !!cs && /flex/.test(cs.display) && !/column/.test(cs.flexDirection));
+    });
+  }
+  function aabnMr(el) {
+    const k = el.dataset.flyt, nu = Number(el.dataset.m) || 0, std = Number(el.dataset.m0) || 0;
+    const d = tpArk(`<h2>Mellemrum</h2><p class="lille">Luft mellem felterne. Den går samme vej som siden: nedad, og til siden i en række.</p>
+      <label>Hvor meget luft?</label><div class="rakke venstre">${luftChips(nu, 'mr')}</div>
+      <div class="rakke venstre"><button type="button" class="knap annuller" data-tp="mrfjern">Fjern mellemrummet</button>${mrAf(k) !== null ? `<button type="button" class="knap annuller" data-tp="nulstil">Appens egen: ${std} px</button>` : ''}</div>
+      <div class="rakke">${Ikoner.rund('luk', 'Luk', 'data-tp="luk"')}</div>`);
+    d.addEventListener('click', e => {
+      if (e.target.closest('.ark-bag, [data-tp=luk]')) return tpLuk();
+      const c = e.target.closest('[data-mr]');
+      if (c) { d.querySelectorAll('[data-mr]').forEach(x => { x.classList.toggle('valgt', x === c); x.setAttribute('aria-pressed', x === c); }); husk(); gem(k, null, true, { indhold: c.dataset.mr }); return; }
+      const a = e.target.closest('[data-tp]'); if (!a) return;
+      if (a.dataset.tp === 'mrfjern') { tpLuk(); husk(); gem(k, null, true, { indhold: '0' }); toast('Mellemrummet er fjernet. Et nyt sættes ind med «Tilføj» › Mellemrum.', { fortryd }); }
+      if (a.dataset.tp === 'nulstil') { tpLuk(); fjernObj(k); }
+    });
+  }
+  // I Designer kan alt nås med Tab: elementer, der ikke selv kan få fokus, får tabindex, så længe Designer er i gang
+  const FOKUS = 'a[href], button, input, select, textarea, summary';
+  function tastatur() {
+    const paa = til && aktiv;
+    if (!paa && !document.querySelector('[data-tptab]')) return;
+    document.querySelectorAll(paa ? '[data-flyt]' : '[data-tptab]').forEach(el => {
+      if (el.closest('.tp-ark') || el.classList.contains('plads')) return;
+      const mr = el.classList.contains('mellemrum');
+      if (paa) {
+        if (el.dataset.tptab === undefined && !el.matches(FOKUS) && !el.hasAttribute('tabindex')) { el.dataset.tptab = ''; el.tabIndex = 0; if (mr) { el.removeAttribute('aria-hidden'); el.setAttribute('role', 'button'); } }
+        if (mr && el.getAttribute('aria-label') !== `Mellemrum, ${el.dataset.m} px`) el.setAttribute('aria-label', `Mellemrum, ${el.dataset.m} px`);
+      } else { delete el.dataset.tptab; el.removeAttribute('tabindex'); if (mr) { el.setAttribute('aria-hidden', 'true'); el.removeAttribute('role'); el.removeAttribute('aria-label'); } }
+    });
+  }
+  // «Vis afvigelser»: motoren lægger siden forfra, og gitterscriptet (tjek/gitter.js, valg 4) viser det, der stadig ikke følger reglerne
+  const AFV = { linje: 'Tekst står ikke på linjen', trin: 'Står ikke på gitteret', overlap: 'Ligger oven på noget andet', skaerm: 'Går ud over skærmen', tryk: 'For lille at trykke på', trykoverlap: 'Tryk-flader overlapper', noegle: 'Kan ikke vælges i Designer' };
+  const rydAfvig = () => document.querySelectorAll('[data-afvig]').forEach(x => { delete x.dataset.afvig; });
+  addEventListener('hashchange', rydAfvig);
+  async function afvigelser() {
+    tpLuk(); rydAfvig();
+    if (typeof Gitter === 'undefined') await new Promise(ok => { const sc = document.createElement('script'); sc.src = 'tjek/gitter.js?v=' + KOGEBOG.version; sc.onload = sc.onerror = ok; document.head.append(sc); });
+    if (typeof Gitter === 'undefined') return fejlbesked('Tjekket kunne ikke hentes. Tjek internettet, og prøv igen.');
+    await new Promise(r => setTimeout(r, 300)); // vinduet er lukket
+    Blod.ret();
+    const { tal } = Gitter.tjek(), liste = Gitter.sidst().filter(f => f.el.isConnected);
+    liste.forEach(f => { f.el.dataset.afvig = ((f.el.dataset.afvig || '') + ' ' + f.type).trim(); });
+    const n = new Set(liste.map(f => f.el)).size;
+    const d = tpArk(`<h2>Afvigelser</h2><p class="lille">${n ? `Motoren har rettet det, den kan. ${n === 1 ? 'Ét element' : n + ' elementer'} følger ikke reglerne og har nu en tyk rød ramme.` : 'Alt på siden følger reglerne.'}</p>
+      ${n ? `<ul class="tp-afvig">${Object.entries(tal).filter(([, v]) => v).map(([t, v]) => `<li>${AFV[t] || t}: ${v}</li>`).join('')}</ul>` : ''}
+      <div class="rakke">${n ? '<button type="button" class="knap annuller" data-tp="skjulafvig">Skjul rammerne</button>' : ''}${Ikoner.rund('luk', 'Luk', 'data-tp="luk"')}</div>`);
+    d.addEventListener('click', e => { if (e.target.closest('[data-tp=skjulafvig]')) { rydAfvig(); return tpLuk(); } if (e.target.closest('.ark-bag, [data-tp=luk]')) tpLuk(); });
+  }
+
   // ---------- Plads: rækkefølge, kant og bredde (sidebyggeren, fase 3) ----------
   // Et felt flyttes i koden (DOM) og ikke med CSS, så tastatur og skærmlæser følger det, man ser. Der kan aldrig ligge to felter oven på hinanden.
   // Hvert felt har to pladser: smal (under 744 px) og bred (744 px og op). Har bred ingen plads, bruges smal.
@@ -564,28 +653,32 @@ const Tilpas = (() => {
     return (r.efter && r.efter !== '=') || r.kant === 0 || r.kant === 1 || r.bredde ? r : null;
   }
   const appEl0 = () => document.getElementById('app');
+  const rodAf = el => (BLOD() && (el._ph || el).closest('.ark-kort:not(.tp-ark .ark-kort)')) || appEl0(); // et felt i et vindue flyttes inden for vinduet
   const synlig = x => !!x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden';
   // Nøglen, et andet felt kan bruge til at pege på dette (data-flyt, data-tpid eller id). Kort med tekst som nøgle er for ustabile.
   const refAf = x => { if (!x || x.nodeType !== 1 || x.classList.contains('plads')) return null; const k = x.dataset.flyt || x.dataset.tpid; if (k && !k.startsWith('kort:')) return k; return x.id && /^[a-zæøå][\w-]*$/i.test(x.id) ? '#' + x.id : null; };
   function findRef(el, key) {
-    const q = key[0] === '#' ? `[id="${CSS.escape(key.slice(1))}"]` : `[data-flyt="${CSS.escape(key)}"], [data-tpid="${CSS.escape(key)}"]`, a = appEl0();
-    const ok = x => x !== el && !el.contains(x) && x !== el._ph && !x.classList.contains('plads') && !x.closest('.ark-kort');
+    const q = key[0] === '#' ? `[id="${CSS.escape(key.slice(1))}"]` : `[data-flyt="${CSS.escape(key)}"], [data-tpid="${CSS.escape(key)}"]`, a = rodAf(el);
+    const ok = x => x !== el && !el.contains(x) && x !== el._ph && !x.classList.contains('plads') && (a.matches('.ark-kort') || !x.closest('.ark-kort'));
     for (let sc = el.parentElement, i = 0; sc && i < 5 && a && a.contains(sc); sc = sc.parentElement, i++) { for (const x of sc.querySelectorAll(q)) if (ok(x)) return x; if (sc === a) return null; }
     if (a) for (const x of a.querySelectorAll(q)) if (ok(x)) return x;
     return null;
   }
   const BREDDER = ['tredjedel', 'halv', 'hel'];
   function placer(el, pl) {
-    const node = el._ph || el, e = pl && pl.efter;
-    if ((!e || e === '=') && el._hjem && el._hjem.isConnected && el._hjem.nextSibling !== node) { el._hjem.after(node); if (el._ph) el._ph.after(el); } // pladsen er fjernet (fx fortryd): feltet går hjem
+    const node = el._ph || el, e = pl && pl.efter, p0 = node.previousElementSibling, mr = BLOD() && p0 && p0.classList.contains('mellemrum') ? p0 : null; // feltets mellemrum følger med (blød regel)
+    const medMr = () => { if (mr && node.previousElementSibling !== mr) node.before(mr); };
+    if ((!e || e === '=') && el._hjem && el._hjem.isConnected && el._hjem.nextSibling !== node && el._hjem.nextSibling !== mr) { el._hjem.after(node); if (el._ph) el._ph.after(el); medMr(); } // pladsen er fjernet (fx fortryd): feltet går hjem
     if (e && e !== '=') {
       const ind = e.startsWith('i:'), foer = e[0] === '^', ref = findRef(el, ind ? e.slice(2) : foer ? e.slice(1) : e);
       if (ref && !el._hjem && !el.dataset.egen) { el._hjem = document.createComment('plads'); node.before(el._hjem); } // husker feltets egen plads
       if (ref) {
-        if (ind) { if (ref.firstElementChild !== node) ref.prepend(node); }
-        else if (foer) { const r = ref._ph || ref; if (r.previousElementSibling !== node && r.previousElementSibling !== el) r.before(node); }
-        else if (ref.nextElementSibling !== node) ref.after(node);
+        const r0 = ref._ph || ref, rm = BLOD() && r0.previousElementSibling && r0.previousElementSibling.classList.contains('mellemrum') ? r0.previousElementSibling : r0; // før et felt: også før dets mellemrum
+        if (ind) { if (ref.firstElementChild !== node && ref.firstElementChild !== mr) ref.prepend(node); }
+        else if (foer) { if (rm.previousElementSibling !== node && rm.previousElementSibling !== el) rm.before(node); }
+        else if (ref.nextElementSibling !== node && ref.nextElementSibling !== mr) ref.after(node);
         if (el._ph && el._ph.nextElementSibling !== el) el._ph.after(el);
+        medMr();
       }
     }
     const kt = pl ? pl.kant : null, w = pl ? pl.bredde : null;
@@ -597,7 +690,11 @@ const Tilpas = (() => {
     else if (!blok && el._dispSat) { el.style.display = ''; el._dispSat = false; }
   }
   // Dine egne felter: tekst, knap, billede, afstand og beholder. De står på den side, de blev lavet på.
-  const EGNE = [['tekst', 'Tekst', 'Et stykke tekst'], ['knap', 'Knap', 'Fører til en side, en adresse eller et popupvindue'], ['billede', 'Billede', 'Fra en adresse på nettet'], ['afstand', 'Afstand', 'Luft mellem felterne'], ['beholder', 'Beholder', 'En ramme, du kan flytte felter ind i']];
+  const EGNE0 = [['tekst', 'Tekst', 'Et stykke tekst'], ['knap', 'Knap', 'Fører til en side, en adresse eller et popupvindue'], ['billede', 'Billede', 'Fra en adresse på nettet'], ['afstand', 'Afstand', 'Luft mellem felterne'], ['beholder', 'Beholder', 'En ramme, du kan flytte felter ind i']];
+  const EGNE = () => BLOD() ? EGNE0.map(x => x[0] === 'afstand' ? ['afstand', 'Mellemrum', 'Luft mellem felterne, den vej siden går'] : x) : EGNE0; // blød regel: afstanden er et mellemrum med seks størrelser
+  // Luft: med blød regel 8-64 px (valg 5), ellers 1 eller 2 rækker. Gemt som tal: under 8 er rækker (fra før), 8 og op er px.
+  const luftChips = (v, n) => { const nu = Number(v) || (BLOD() ? 16 : 1); return (BLOD() ? Blod.MR.map(x => [x, x + ' px']) : [[1, '1 række'], [2, '2 rækker']]).map(([x, t]) => `<button type="button" class="chip${x === nu ? ' valgt' : ''}" data-${n}="${x}" aria-pressed="${x === nu}">${t}</button>`).join(''); };
+  const luftPx = v => { const n = Number(v) || 1; return n >= 8 ? n : Math.min(4, n) * RAEKKE(); };
   const STEDER = [['#/', 'Forsiden'], ['#/opskrifter', 'Opskrifter'], ['#/tips', 'Tips'], ['#/forslag/madplan', 'Madplan'], ['#/profil', 'Profil']];
   const sikkerUrl = u => /^https:\/\/\S+$/i.test(String(u || '').trim());
   // Hvor en knap fører hen: en side i appen, en adresse eller et popupvindue med egen overskrift og tekst (4d-2). Bruges, når knappen laves, og når den tilpasses.
@@ -641,7 +738,7 @@ const Tilpas = (() => {
     }
     else if (o.type === 'knap') { const l = o.link || '#/'; el.removeAttribute('role'); el.href = l; if (sikkerUrl(l)) { el.target = '_blank'; el.rel = 'noopener'; } else { el.removeAttribute('target'); el.removeAttribute('rel'); } if (!el.firstChild) el.textContent = o.tekst || 'Knap'; }
     else if (o.type === 'billede') { const i = el.querySelector('img'); if (i.getAttribute('src') !== o.indhold) i.src = sikkerUrl(o.indhold) ? o.indhold : ''; i.alt = o.tekst || ''; }
-    else if (o.type === 'afstand') el.style.height = `calc(${Math.max(1, Math.min(4, Number(o.indhold) || 1))} * var(--raekke))`;
+    else if (o.type === 'afstand') { const px = luftPx(o.indhold); el.style.height = BLOD() ? '' : px + 'px'; el.style.setProperty('--mr', px + 'px'); el.dataset.m = px; }
     else if (o.type === 'tekst' && !el.firstChild) el.textContent = o.tekst || '';
   }
   function egne() {
@@ -692,11 +789,12 @@ const Tilpas = (() => {
     if (besked) toast(besked);
     await skrivObj(k, true);
   }
-  const forbudt = x => !x || x.matches('#app, main, .ruder, .rude-liste, .rude-indhold') || !appEl0() || !appEl0().contains(x) || x === appEl0();
+  const forbudt = x => { if (BLOD() && x && x.closest('.ark-kort')) return x.matches('.ark-kort') || !!x.closest('.tp-ark'); return !x || x.matches('#app, main, .ruder, .rude-liste, .rude-indhold') || !appEl0() || !appEl0().contains(x) || x === appEl0(); };
   const foerRef = n => { const r = refAf(n); if (r) return '^' + r; const p = n.previousElementSibling, pr = refAf(p); return pr ? pr : null; };
   const efterRef = n => { const r = refAf(n); if (r) return r; const x = n.nextElementSibling, xr = refAf(x); return xr ? '^' + xr : null; };
   function naboSted(el, ret) { // ret −1: op, 1: ned. Giver den nye «efter», eller null
-    const node = el._ph || el, spring = x => x && (x === el || x === el._ph || x.classList.contains('plads') || x.matches('#ark, script, template, [hidden], input[type=hidden], input[type=file]') || !synlig(x));
+    const syn = x => synlig(x) || (!!gemtArk && gemtArk.contains(x) && !x.hidden && getComputedStyle(x).display !== 'none'); // et vindue, der er gemt væk, mens feltet tilpasses
+    const node = el._ph || el, spring = x => x && (x === el || x === el._ph || x.classList.contains('plads') || x.classList.contains('mellemrum') || x.matches('#ark, script, template, [hidden], input[type=hidden], input[type=file]') || !syn(x));
     let x = ret < 0 ? node.previousElementSibling : node.nextElementSibling;
     while (spring(x)) x = ret < 0 ? x.previousElementSibling : x.nextElementSibling;
     if (x) return ret < 0 ? foerRef(x) : efterRef(x);
@@ -724,11 +822,14 @@ const Tilpas = (() => {
     if (hvad === 'kant') { const P = (el._ph || el).parentElement.getBoundingClientRect(), hoejre = pl.kant === 1 || (pl.kant !== 0 && nu.left + nu.width / 2 > P.left + P.width / 2 + 4); return saetPlads(el, k, { kant: hoejre ? 0 : 1 }, hoejre ? 'Til venstre' : 'Til højre'); }
     if (hvad === 'egenplads') { obj[k] = { ...(obj[k] || {}), omregnet: 'begge' }; return saetPlads(el, k, { efter: null, kant: null, bredde: null }, 'Feltet står på sin egen plads igen'); }
   }
-  const kanPlaceres = el => !el.dataset.tpinst && !el.matches(FAST) && !el.closest('.top, .ark-kort');
-  const pladsHtml = (el, k) => kanPlaceres(el) && !(get(k) || {}).m ? `<label>Plads <small>(gælder ${BREDSK.matches ? 'brede skærme: iPad og Mac' : 'smalle skærme: iPhone'})</small></label>
-      <div class="rakke venstre tp-plads"><button class="knap mini" type="button" data-pl="op">↑ Flyt op</button><button class="knap mini" type="button" data-pl="ned">↓ Flyt ned</button>
-      <button class="knap mini" type="button" data-pl="smallere">Smallere</button><button class="knap mini" type="button" data-pl="bredere">Bredere</button>
-      <button class="knap mini" type="button" data-pl="kant">Til den anden side</button><button class="knap mini" type="button" data-pl="egenplads">Egen plads</button></div>` : '';
+  // Blød regel: en del af en skabelon (fx Hovedret i hver dag) og felter i et vindue kan også placeres. En liste placeres gennem sin beholder.
+  const kanPlaceres = el => (!erInst(el) || (BLOD() && !listeAf(el))) && !fastNu(el) && !el.closest('.top') && (!el.closest('.ark-kort') || (BLOD() && !el.closest('.tp-ark')));
+  const pladsHtml = (el, k, hele) => {
+    if (!el || !kanPlaceres(el) || (get(k) || {}).m) return '';
+    const v = !!el.closest('.ark-kort'), m = hele ? ' data-plm="liste"' : '', b = (n, t) => `<button class="knap mini" type="button" data-pl="${n}"${m}>${t}</button>`; // i et vindue: kun op og ned
+    return `<label>${hele ? 'Hele listens plads' : 'Plads'} <small>(gælder ${BREDSK.matches ? 'brede skærme: iPad og Mac' : 'smalle skærme: iPhone'})</small></label>
+      <div class="rakke venstre tp-plads">${b('op', '↑ Flyt op')}${b('ned', '↓ Flyt ned')}${v ? '' : b('smallere', 'Smallere') + b('bredere', 'Bredere') + b('kant', 'Til den anden side')}${b('egenplads', 'Egen plads')}</div>`;
+  };
   // «Tilføj felt»: en palet med tekst, knap, billede, afstand og beholder
   const bogstaver = n => Array.from({ length: n }, () => 'abcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random() * 26)]).join('');
   function forankring() { // feltet kommer lige før det første felt, man kan se
@@ -737,31 +838,33 @@ const Tilpas = (() => {
   }
   function palette() {
     const d = tpArk(`<h2>Tilføj felt</h2><p class="lille">Feltet kommer øverst på det, du kan se. Bagefter kan du flytte det.</p>
-      <div class="tp-palette">${EGNE.map(([t, n, f]) => `<button type="button" class="knap" data-ny="${t}"><strong>${n}</strong><small>${f}</small></button>`).join('')}</div>
+      <div class="tp-palette">${EGNE().map(([t, n, f]) => `<button type="button" class="knap" data-ny="${t}"><strong>${n}</strong><small>${f}</small></button>`).join('')}</div>
+      ${BLOD() ? '<h3>Tjek siden</h3><p class="lille">Motoren lægger alt på gitteret. Her ser du det, den ikke kunne rette.</p><div class="rakke venstre"><button type="button" class="knap" data-tp="afvig">Vis afvigelser</button></div>' : ''}
       <div class="rakke">${Ikoner.rund('luk', 'Luk', 'data-tp="luk"')}</div>`);
     d.addEventListener('click', e => {
       if (e.target.closest('.ark-bag') || e.target.closest('[data-tp=luk]')) return tpLuk();
+      if (e.target.closest('[data-tp=afvig]')) return afvigelser();
       const b = e.target.closest('[data-ny]'); if (b) nytFelt(b.dataset.ny);
     });
   }
   function nytFelt(type) {
-    const navn = EGNE.find(x => x[0] === type)[1];
+    const navn = EGNE().find(x => x[0] === type)[1];
     const d = tpArk(`<h2>Tilføj ${navn.toLowerCase()}</h2>
       ${type === 'tekst' ? '<label for="tp-ny-tekst">Teksten</label><textarea id="tp-ny-tekst" rows="3" maxlength="2000"></textarea>' : ''}
       ${type === 'knap' ? `<label for="tp-ny-tekst">Teksten på knappen</label><input type="text" id="tp-ny-tekst" maxlength="60" autocomplete="off">
         ${linkHtml({ link: '#/' })}` : ''}
       ${type === 'billede' ? `<label for="tp-ny-url">Billedets adresse</label><input type="url" id="tp-ny-url" placeholder="https://…" autocomplete="off">
         <label for="tp-ny-tekst">Hvad viser billedet?</label><input type="text" id="tp-ny-tekst" maxlength="200" autocomplete="off"><p class="lille">Teksten læses op for dem, der ikke kan se billedet.</p>` : ''}
-      ${type === 'afstand' ? `<label>Hvor meget luft?</label><div class="rakke venstre"><button type="button" class="chip valgt" data-r="1">1 række</button><button type="button" class="chip" data-r="2">2 rækker</button></div>` : ''}
+      ${type === 'afstand' ? `<label>Hvor meget luft?</label><div class="rakke venstre">${luftChips(null, 'r')}</div>` : ''}
       ${type === 'beholder' ? '<p class="lille">Beholderen er en ramme. Flyt felter ind i den ved at trække dem.</p>' : ''}
       <p class="lille tp-advarsel" id="tp-ny-fejl" role="alert" hidden></p>
       <div class="rakke"><button class="tilbage" type="button" data-tp="tilbage" aria-label="Tilbage" title="Tilbage">${Ikoner.svg('tilbage')}</button><button class="knap gem" type="button" data-tp="tilfoej">Tilføj</button></div>`);
-    let rk = 1;
+    let rk = BLOD() ? 16 : 1;
     const fejl = t => { const f = $('#tp-ny-fejl', d); f.textContent = t; f.hidden = false; };
     linkSkift(d);
     d.addEventListener('click', e => {
       if (e.target.closest('.ark-bag')) return tpLuk();
-      const c = e.target.closest('[data-r]'); if (c) { rk = Number(c.dataset.r); d.querySelectorAll('[data-r]').forEach(x => x.classList.toggle('valgt', x === c)); return; }
+      const c = e.target.closest('[data-r]'); if (c) { rk = Number(c.dataset.r); d.querySelectorAll('[data-r]').forEach(x => { x.classList.toggle('valgt', x === c); x.setAttribute('aria-pressed', x === c); }); return; }
       const a = e.target.closest('[data-tp]'); if (!a) return;
       if (a.dataset.tp === 'tilbage') return palette();
       const tekst = ($('#tp-ny-tekst', d) || {}).value, url = (($('#tp-ny-url', d) || {}).value || '').trim();
@@ -781,7 +884,7 @@ const Tilpas = (() => {
     setTimeout(() => { const f = d.querySelector('input:not([hidden]), textarea'); if (f) f.focus(); }, 80);
   }
   function sletEgen(el) {
-    const id = el.dataset.egen, navn = (EGNE.find(x => x[0] === (obj[id] || {}).type) || ['', 'Feltet'])[1];
+    const id = el.dataset.egen, navn = (EGNE().find(x => x[0] === (obj[id] || {}).type) || ['', 'Feltet'])[1];
     husk(); obj[id] = { ...obj[id], slettet: true }; lager.gem('objekter', obj); anvend();
     toast(`${navn} er slettet`, { fortryd }); skrivObj(id, true);
   }
@@ -799,7 +902,7 @@ const Tilpas = (() => {
     d.stat = getComputedStyle(d.el).position === 'static'; if (d.stat) d.el.style.position = 'relative';
     d.el.classList.add('traekker');
     if (!d.fast) { d.pladser = pladser(d.el); visPladser(d.pladser); if (navigator.vibrate) navigator.vibrate(12); return; } // felter i siden: de gyldige pladser vises som streger, og feltet lander på en af dem
-    gitter().style.backgroundPosition = `${d.nx - KOL() / 2}px ${(d.fast ? d.natDoc : d.natDoc - scrollY) - RAEKKE() / 2}px`; // prikkerne står, hvor feltets hjørne kan lande: hele kolonner og rækker fra dets egen plads
+    gitter().style.backgroundPosition = `${d.nx - NETX() / 2}px ${(d.fast ? d.natDoc : d.natDoc - scrollY) - NETY() / 2}px`; // prikkerne står, hvor feltets hjørne kan lande: hele kolonner og rækker fra dets egen plads
     if (navigator.vibrate) navigator.vibrate(12);
   }
   // Et felt må ikke lande oven på tekst, der ikke kan tilpasses (opskrifter, trin, skrivefelter ...)
@@ -826,7 +929,7 @@ const Tilpas = (() => {
       if (e.clientY < 60) scrollBy(0, -12); else if (e.clientY > innerHeight - 90) scrollBy(0, 12); // ruller med, når feltet trækkes mod kanten
       return;
     }
-    const K = KOL(), R = RAEKKE(), tx = d.nx + d.dx0 + e.clientX - d.x0, ty = d.top0 + e.clientY - d.y0 + (d.fast ? 0 : scrollY);
+    const K = NETX(), R = NETY(), tx = d.nx + d.dx0 + e.clientX - d.x0, ty = d.top0 + e.clientY - d.y0 + (d.fast ? 0 : scrollY);
     d.p = [Math.round((tx - d.nx) / K) * K, Math.round((ty - d.natDoc) / R) * R]; // hele kolonner og rækker fra feltets egen plads, som står på nettet
     if (d.fast) { d.el.style.left = (d.nx + d.p[0]) + 'px'; d.el.style.top = (d.natDoc + d.p[1]) + 'px'; }
     else d.el.style.translate = `${d.p[0]}px ${d.p[1]}px`;
@@ -855,7 +958,8 @@ const Tilpas = (() => {
   document.addEventListener('pointerdown', e => {
     if (!til || !aktiv || e.button > 0) return;
     let el = e.target.closest('[data-flyt]'); if (el && el.matches(DELE)) el = el.closest(TRINFLYT) || el; // træk i en del af tælleren flytter hele tælleren
-    if (!el || el.closest('.ark-kort') || (get(el.dataset.flyt) || {}).m || el.matches(FAST) || el.dataset.tpinst) return;
+    if (el && BLOD() && erInst(el)) { const L = listeAf(el); el = L && L.dataset.flyt ? L : null; } // en liste trækkes som helhed. En del af en skabelon flyttes med knapperne
+    if (!el || el.closest('.ark-kort') || el.classList.contains('mellemrum') || (get(el.dataset.flyt) || {}).m || fastNu(el) || el.dataset.tpinst) return;
     const d = drag = { el, x0: e.clientX, y0: e.clientY, p0: (get(el.dataset.flyt) || {}).p || [0, 0], laast: false };
     d.t = setTimeout(() => startTraek(d), 300);
   }, true);
@@ -874,7 +978,15 @@ const Tilpas = (() => {
     if (Date.now() - sidstTrukket < 400) { e.preventDefault(); e.stopPropagation(); return; } // slip efter træk er ikke et tryk
     const el = e.target.closest('[data-flyt]');
     if (!el || el.closest('.tp-ark')) return;
-    e.preventDefault(); e.stopPropagation(); el.dataset.org ? aabn(el) : aabnKort(el);
+    e.preventDefault(); e.stopPropagation(); aabnEl(el);
+  }, true);
+  const aabnEl = el => el.classList.contains('mellemrum') ? aabnMr(el) : el.dataset.org ? aabn(el) : aabnKort(el);
+  // Tastatur: i Designer kan alle elementer nås med Tab og åbnes med Enter eller mellemrumstasten (knapper og links giver selv et klik)
+  document.addEventListener('keydown', e => {
+    if (!til || !aktiv || (e.key !== 'Enter' && e.key !== ' ') || !e.target.closest) return;
+    const el = e.target.closest('[data-flyt]');
+    if (!el || el !== e.target || el.closest('.tp-ark') || el.matches('a[href], button, summary') || (el.matches('input, textarea, select') && e.key !== 'Enter')) return;
+    e.preventDefault(); e.stopPropagation(); aabnEl(el);
   }, true);
   function noegle(el) {
     if (el.matches('.kort')) return el.closest('#ark') ? null : el.dataset.tpid || (BLOD() && el.dataset.bn) || 'kort:' + (el.getAttribute('href') || el.textContent.trim().slice(0, 40)); // felter med data-tpid bruger det
@@ -886,7 +998,7 @@ const Tilpas = (() => {
   if (window.ResizeObserver) new ResizeObserver(igen).observe(document.querySelector('main')); // indholdet kan lægge sig om uden at DOM'en ændres (skrifttyper, billeder): placeringerne sættes igen
   if (document.fonts) document.fonts.ready.then(igen);
   // Tilpasseren kører kun, når siden faktisk har fået nyt indhold: ikke ved beskeder, ure, Grydelil eller dens egne ændringer (pladsholdere, flytninger)
-  const UDEN = '.mellemrum, #toast, #ure, #hjaelper, #hjaelper-vis, #gitter, #tp-pladser, .h-boble, #tilpas-fortryd, #tilpas-gentag, #tilpas-ny, #nav';
+  const UDEN = '.mellemrum, #tp-sikker, #toast, #ure, #hjaelper, #hjaelper-vis, #gitter, #tp-pladser, .h-boble, #tilpas-fortryd, #tilpas-gentag, #tilpas-ny, #nav';
   const nyt = n => n.nodeType === 1 && !n.classList.contains('plads') && !n.matches(UDEN) && !n.closest(UDEN);
   const vagt = new MutationObserver(recs => {
     if (iGang) return;
@@ -948,7 +1060,7 @@ const Tilpas = (() => {
   document.addEventListener('visibilitychange', hentIgen); addEventListener('focus', hentIgen);
   // Skifter skærmen mellem smal og bred, tegnes siden forfra, så felterne står på deres plads for den bredde
   BREDSK.addEventListener('change', () => { if (Object.values(obj).some(o => o.efter || o.efter_bred || o.type) && typeof route === 'function') route(); });
-  return { DATA, saet, klar: () => foersteHent || Promise.resolve(), til: () => til, tipIgen: () => { lager.gem('tilpasTipSet', false); toast('Tippet vises næste gang, du åbner Designer.'); }, async nulstil() {
+  return { DATA, UI, INDHOLD, mrAf, igen, saet, klar: () => foersteHent || Promise.resolve(), til: () => til, tipIgen: () => { lager.gem('tilpasTipSet', false); toast('Tippet vises næste gang, du åbner Designer.'); }, async nulstil() {
     husk(); data = {}; obj = {}; lager.gem('tilpas', data); lager.gem('objekter', obj); anvend();
     try { await api('tilpasning?noegle=not.is.null', { method: 'DELETE' }); } catch (err) { console.error(err); }
     if (objTabel) try { await api('objekter?id=not.is.null', { method: 'DELETE' }); } catch (err) { console.error(err); }

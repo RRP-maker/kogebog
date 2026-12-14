@@ -1689,6 +1689,13 @@ button.link:focus-visible { outline: 3px solid var(--gryde); outline-offset: 2px
 .blod [data-bra] { align-self: flex-start !important; margin-top: var(--b-op) !important; margin-bottom: 0 !important; } /* i en række: på nærmeste trin i stedet for centreret */
 .mellemrum { display: none; }
 .blod .mellemrum { display: block; flex: none; height: var(--mr); margin: 0; pointer-events: none; }
+.blod .tp-afstand { height: var(--mr, 16px); }
+.blod :is(.mellemrum, .tp-afstand).mr-vandret { height: auto; width: var(--mr); align-self: stretch; } /* i en række går luften til siden */
+/* Designer med blød regel (fase 3): mellemrum kan ses og vælges, afvigelser får en tyk rød ramme, og gitterets prikker står på trin */
+.blod body.tilpas .mellemrum[data-flyt] { pointer-events: auto; cursor: pointer; outline-offset: -1px; background: repeating-linear-gradient(135deg, rgba(var(--blaek-rgb), .14) 0 4px, transparent 4px 8px); }
+body.tilpas [data-afvig] { outline: 3px solid var(--advarsel) !important; outline-offset: 2px !important; }
+.tp-afvig { margin: 0; padding-left: 20px; }
+.blod #gitter { background-size: var(--trin) var(--trin); }
 .blod :is(.chips, .filter, .filter-gruppe, .rakke, .katvalg) { gap: var(--afs-1); }
 .blod .filter-gruppe { height: auto; }
 .blod :is(.chip, .chips > span, .katvalg .chip) { height: var(--chip-h); line-height: var(--chip-h); }

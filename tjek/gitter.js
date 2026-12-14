@@ -7,8 +7,8 @@
 //   skaerm      noget går ud over skærmen (vandret), uden for en række, der scrolles
 //   tryk        tryk-mål under 44 × 44 px (inkl. ::after-flader). Links inde i løbende tekst er undtaget
 //   trykoverlap to tryk-flader overlapper
-//   noegle      et element, Designer ikke kan vælge (ingen data-flyt eller data-bn, ikke en del af et andet element, ikke data)
-// Gitter.tjek({ trin: 8 }) giver { tal: { linje: n, ... }, fund: [{ type, hvor, tekst, v }] }.
+//   noegle      et element, Designer ikke kan vælge (ingen data-flyt eller data-bn, ikke en del af et andet element). Fra fase 3 har også data en nøgle
+// Gitter.tjek({ trin: 8 }) giver { tal: { linje: n, ... }, fund: [{ type, hvor, tekst, v }] }. Gitter.sidst() giver de samme fund med elementet (Designers «Vis afvigelser»).
 const Gitter = (() => {
   const TOL = .6, TOLB = 1.5;
   const mod = (a, m) => ((a % m) + m) % m, af = (v, m) => Math.min(mod(v, m), m - mod(v, m));
@@ -42,13 +42,14 @@ const Gitter = (() => {
     return f;
   }
   const ind = (a, b) => Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 1;
+  let sidst = [];
   function tjek({ trin = 8 } = {}) {
-    const fund = [], tal = { linje: 0, trin: 0, overlap: 0, skaerm: 0, tryk: 0, trykoverlap: 0, noegle: 0 };
-    const ny = (type, el, v) => { tal[type]++; fund.push({ type, hvor: hvor(el), tekst: kort(el.textContent), v }); };
+    const fund = [], tal = { linje: 0, trin: 0, overlap: 0, skaerm: 0, tryk: 0, trykoverlap: 0, noegle: 0 }; sidst = [];
+    const ny = (type, el, v) => { tal[type]++; fund.push({ type, hvor: hvor(el), tekst: kort(el.textContent), v }); sidst.push({ type, el, v }); };
     const main = document.getElementById('app'), mr = main.getBoundingClientRect(), mcs = getComputedStyle(main);
     const top0 = mr.top + scrollY + parseFloat(mcs.paddingTop), ven0 = mr.left + parseFloat(mcs.paddingLeft);
     const R = var_('--raekke') || 32, linje = mod(mod(top0, R) + var_('--l0') - 1, R);
-    const vw = document.documentElement.clientWidth, data = (typeof Tilpas !== 'undefined' && Tilpas.DATA) || '[data-tpdata]';
+    const vw = document.documentElement.clientWidth, data = (typeof Tilpas !== 'undefined' && Tilpas.UI) || '.tp-ark'; // kun Designers egne vinduer og knapper er undtaget
     const elementer = [], trykEl = [];
     const gaa = (el, iKasse, rod) => {
       for (const x of el.children) {
@@ -62,7 +63,7 @@ const Gitter = (() => {
         const kasse = kontrol || pyntet(cs) || pseudo(x), tekst = !kasse && tekstNoder(x);
         if (!fri && cs.position !== 'absolute') {
           elementer.push(x);
-          if (!x.closest('[data-flyt], [data-bn], [data-del]') && !x.closest(data) && !(x.parentElement && x.parentElement.closest(KONTROL))) ny('noegle', x);
+          if (!x.dataset.flyt && !x.dataset.bn && !x.closest('[data-del]') && !x.closest(data) && !(x.parentElement && x.parentElement.closest(KONTROL))) ny('noegle', x); // elementet selv skal have en nøgle (fase 3), ikke kun en beholder om det
           if (kasse) {
             const t = r.top + scrollY - rod.y, l = r.left - rod.x;
             const v = [af(t, trin) > TOL && 'top ' + mod(t, trin).toFixed(1), af(l, trin) > TOL && 'venstre ' + mod(l, trin).toFixed(1), af(r.height, trin) > TOL && 'højde ' + r.height.toFixed(1)].filter(Boolean);
@@ -99,5 +100,5 @@ const Gitter = (() => {
     }
     return { tal, fund };
   }
-  return { tjek };
+  return { tjek, sidst: () => sidst };
 })();

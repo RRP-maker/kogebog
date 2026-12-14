@@ -52,24 +52,39 @@ const Blod = (() => {
   // Nøgler ud fra placeringen: fra nærmeste anker (data-tpid eller id) ned til elementet, med klasse og nummer blandt søskende af samme slags
   const sideNavn = () => (location.hash || '#/').replace(/^#\/?/, '').split('/').filter(Boolean).map(s => /\d/.test(s) ? ':id' : s).join('/') || 'forside'; // samme regel som i tilpas.js
   const tael = x => !x.classList.contains('mellemrum') && !x.classList.contains('plads');
+  const slugA = t => String(t || '').toLowerCase().replace(/[^a-zæøå]+/g, '-').replace(/^-|-$/g, '');
+  const INDHOLD = () => (typeof Tilpas !== 'undefined' && Tilpas.INDHOLD) || '[data-tpdata]';
+  // En liste af data (fx opskriftskort): ens søskende, der viser data. De deler én nøgle (skabelonen) og flyttes som listen (valg 11).
+  let listeHusk = new WeakMap(); // pr. kørsel: svaret pr. element
+  const iListe = (x, s, p) => {
+    if (!p) return false; let v = listeHusk.get(x); if (v !== undefined) return v;
+    v = [...p.children].some(y => y !== x && tael(y) && sig(y) === s) && (x.matches(INDHOLD()) || !!x.querySelector(INDHOLD()));
+    listeHusk.set(x, v); return v;
+  };
   const sig = x => x.tagName.toLowerCase() + (x.classList[0] && !/^(tp-|valgt|aaben|paa)/.test(x.classList[0]) ? '.' + x.classList[0] : '');
   function sti(el) {
     const dele = [];
     for (let x = el; x && x.id !== 'app' && x !== document.body; x = x.parentElement) {
       if (x !== el && x.dataset.tpid) { dele.unshift(x.dataset.tpid); return dele.join('>'); }
+      if (x.classList.contains('ark-kort')) { const h = x.querySelector('h2, h3'); dele.unshift('vindue:' + (slugA(h && (h.dataset.orgtekst || h.textContent)) || 'vindue')); return dele.join('>'); } // et popupvindue: samme vindue har samme nøgler på alle sider
       if (x !== el && x.id && /^[a-zæøå][\w-]*$/i.test(x.id)) { dele.unshift('#' + x.id); return dele.join('>'); }
       const s = sig(x), p = x.parentElement;
+      if (iListe(x, s, p)) { if (x === el) el.dataset.bnl = ''; dele.unshift(s + ':*'); continue; } // et element i en liste af data: skabelonens nøgle
+      if (x === el) delete el.dataset.bnl;
       const n = p ? [...p.children].filter(y => tael(y) && sig(y) === s).indexOf(x) : 0;
       dele.unshift(s + (n > 0 ? ':' + n : ''));
     }
     return sideNavn() + '|' + dele.join('>');
   }
-  const DATA = () => (typeof Tilpas !== 'undefined' && Tilpas.DATA) || '[data-tpdata]';
+  const UI = () => (typeof Tilpas !== 'undefined' && Tilpas.UI) || '.tp-ark';
   function noegle(el, side) {
-    if (el.dataset.del !== undefined || el.classList.contains('plads') || el.closest(DATA())) { delete el.dataset.bn; return; }
-    const k = el.dataset.tpid || (el.classList.contains('mellemrum') ? 'mr:' : '') + sti(el); // i en liste deler elementerne skabelonens data-tpid
-    if (el.dataset.bn !== k) el.dataset.bn = k;
+    if (el.dataset.del !== undefined || el.classList.contains('plads') || el.closest(UI())) { delete el.dataset.bn; return; } // Designers egne vinduer og knapper. Data får en nøgle (fase 3): plads og stil kan ændres, indholdet ikke
+    let k;
+    if (el.classList.contains('mellemrum')) { let n = el.nextElementSibling; while (n && n.classList.contains('plads')) n = n.nextElementSibling; if (!n) return; k = 'mr:' + (n.dataset.tpid || sti(n)); } // mellemrummet hører til elementet efter det
+    else k = el.dataset.tpid || sti(el); // i en liste deler elementerne skabelonens data-tpid
+    if (el.dataset.bn !== k) { el.dataset.bn = k; nyBn = true; }
   }
+  let nyBn = false; // nye nøgler: Designer skal se dem (data-flyt sættes i tilpas.js)
   // Margener bliver til mellemrum (én gang pr. element). Flex lægger margener sammen, blok tager den største.
   function mellemrum(beh, born, csB) {
     const flex = /flex/.test(csB.display); let forrige = 0;
@@ -85,9 +100,11 @@ const Blod = (() => {
   let iGang = false; const set = new WeakSet(); // elementer, der er tjekket for forskydninger
   function laeg() {
     if (!til) return;
-    const t0 = performance.now(); iGang = true;
+    const t0 = performance.now(); iGang = true; listeHusk = new WeakMap();
     // et eftersyn uden at rydde: det, modellen ikke forudså, rettes med det, der mangler
+    nyBn = false;
     try { laeg0(); if (laeg0(true)) laeg0(true); } finally { vagt.takeRecords(); iGang = false; }
+    if (nyBn && typeof Tilpas !== 'undefined' && Tilpas.igen) Tilpas.igen();
     sidst = performance.now() - t0; antal++;
   }
   let sidst = 0, antal = 0, tider = [];
@@ -133,7 +150,11 @@ const Blod = (() => {
     gap.forEach(([x, r, c]) => { x.dataset.bgap = ''; x.style.setProperty('--b-gap', r + 'px ' + c + 'px'); });
     pol.forEach(([x, t, l, r]) => { x.dataset.bpol = ''; x.style.setProperty('--b-pt', t + 'px'); x.style.setProperty('--b-pl', l + 'px'); x.style.setProperty('--b-pr', r + 'px'); });
     for (const x of nye) {
-      if (x._mr) { const m = document.createElement('div'); m.className = 'mellemrum'; m.setAttribute('aria-hidden', 'true'); m.dataset.m = x._mr; m.style.setProperty('--mr', x._mr + 'px'); m.dataset.b = ''; x.before(m); }
+      if (x._mr) {
+        const m = document.createElement('div'); m.className = 'mellemrum'; m.setAttribute('aria-hidden', 'true'); m.dataset.m = m.dataset.m0 = x._mr; m.style.setProperty('--mr', x._mr + 'px'); m.dataset.b = ''; x.before(m);
+        noegle(m, side); const v = typeof Tilpas !== 'undefined' && Tilpas.mrAf ? Tilpas.mrAf(m.dataset.bn) : null; // størrelsen, der er valgt i Designer (fase 3)
+        if (v !== null && v !== undefined) { m.dataset.m = v; m.style.setProperty('--mr', v + 'px'); }
+      }
       x.dataset.b = ''; delete x._mr;
     }
     const t1 = performance.now();
@@ -189,6 +210,7 @@ const Blod = (() => {
         noegle(x, side);
         const r = x.getBoundingClientRect(), y = r.top + scrollY - ty(x) + S + acc;
         if (s === 'kol') { acc += walk(x, S + acc, fri, O, linje); continue; }
+        if (s === 'tekst') noegleIndeni(x); // også mærker og lister inde i en tekstblok kan vælges i Designer (fase 3)
         if (s === 'tekst' && fri) {
           const b = y + parseFloat(cs.borderTopWidth) + parseFloat(cs.paddingTop) + grundlinje(cs);
           const em = egenM(x, cs), d = ret(mod(linje - b, R), R, em);
@@ -206,6 +228,7 @@ const Blod = (() => {
       }
       return acc;
     };
+    const noegleIndeni = x => { for (const c of x.children) { if (c.matches(SKIP) || c.matches('svg, img')) continue; const d = getComputedStyle(c).display; if (d !== 'inline' && d !== 'none' && d !== 'contents') noegle(c, side); noegleIndeni(c); } };
     const raster = mod(top0, R), linje = mod(raster + l0 - 1, R); // linjen ligger --l0 under rækkens top: grundlinjen står oven på den
     walk(main, 0, true, mod(top0, T), linje);
     const ark = document.querySelector('#ark .ark-kort');
@@ -228,7 +251,7 @@ const Blod = (() => {
   const flad = beh => [...beh.children].filter(x => !(beh.tagName === 'DETAILS' && !beh.open && x.tagName !== 'SUMMARY')).flatMap(x => getComputedStyle(x).display === 'contents' ? flad(x) : [x]); // en lukket details viser kun sin summary
   let plan;
   const igen = () => { if (!til) return; cancelAnimationFrame(plan); plan = requestAnimationFrame(laeg); };
-  const UDEN = '.mellemrum, .plads, #toast, #ure, #hjaelper, #hjaelper-vis, #gitter, #tp-pladser, .h-boble';
+  const UDEN = '.mellemrum, .plads, #tp-sikker, #toast, #ure, #hjaelper, #hjaelper-vis, #gitter, #tp-pladser, .h-boble';
   const nyt = n => n.nodeType === 1 && !n.matches(UDEN);
   const vagt = new MutationObserver(recs => { if (iGang) return; if (recs.some(r => [...r.addedNodes, ...r.removedNodes].some(nyt))) { nyeNoder = true; igen(); } });
   if (til) {
@@ -239,5 +262,6 @@ const Blod = (() => {
   }
   // Kontakten i Værkstedet: siden genindlæses, så intet fra den anden regel bliver hængende
   const saet = v => { lager.gem('blod', !!v); const u = new URL(location.href); u.searchParams.delete('blod'); location.replace(u.href); setTimeout(() => location.reload(), 50); };
-  return { til: () => til, igen, laeg, saet, tid: () => sidst, tider: () => tider, antal: () => antal, MR };
+  const ret = () => { if (!til) return; nyeNoder = true; laeg(); }; // Designer: «Vis afvigelser» lægger hele siden forfra først
+  return { til: () => til, igen, laeg, ret, saet, tid: () => sidst, tider: () => tider, antal: () => antal, MR };
 })();
