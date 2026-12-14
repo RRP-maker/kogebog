@@ -99,7 +99,7 @@ const TYPER = {
       { n: 'fremgangsmaade', l: 'Trin', t: 'trin', hint: 'Ét trin i hvert felt. Tryk på «deltrin» for at lave små skridt under et trin, og på «overskrift» for at dele trinene op, fx i sovs og kød. Skriv tiden med, fx «Kog i 10 minutter», så kan man starte et ur.' },
       { n: 'noter', l: 'Dine noter', t: 'textarea', rows: 3, hint: 'Dine egne råd til retten, fx «Halv portion chili til børnene». De følger med, når du deler opskriften.' },
       { n: 'kilde_url', l: 'Link til kilden', t: 'url', hint: 'Hvor opskriften kommer fra, fx en hjemmeside. Deler du en importeret opskrift uden for husstanden, ser de linket i stedet for trinene.' },
-      { n: 'skjul_forslag', l: 'Foreslå ikke denne ret i madplanen', t: 'tjek', hint: 'Sæt kryds, hvis retten ikke skal dukke op som forslag.' }
+      { n: 'skjul_forslag', l: 'Foreslå ikke denne ret i madplanen', t: 'tjek', hint: 'Sæt kryds, hvis retten ikke skal dukke op som forslag. Det gælder kun husstandens madplan.' } // gemmes i tabellen skjul_forslag pr. husstand, ikke på opskriften
     ]
   },
   tips: {
@@ -1241,6 +1241,14 @@ async function formular(type, rid) {
   if (id !== visning) return;
   const tilbage = rid && type !== 'tips' ? `#/${type}/${rid}` : `#/${type}`;
   await Profil.klar;
+  // «Foreslå ikke» (2.55.1): gælder husstanden, retten hører til, ellers den husstand, man arbejder i. Uden husstand vises feltet ikke.
+  const forslagHus = type === 'opskrifter' ? (rad.husstand_id && Profil.viste().includes(rad.husstand_id) ? rad.husstand_id : Profil.arbejdsHus()) : null;
+  if (forslagHus && rid) {
+    try { rad.skjul_forslag = (await api(`skjul_forslag?husstand_id=eq.${enc(forslagHus)}&opskrift_id=eq.${enc(rid)}&select=opskrift_id`)).length > 0; } catch (e) { console.error(e); }
+    if (id !== visning) return;
+  } else rad.skjul_forslag = false;
+  const felter = T.felter.filter(f => f.n !== 'skjul_forslag' || forslagHus).map(f => f.n === 'skjul_forslag' && Profil.flere()
+    ? { ...f, hint: `Sæt kryds, hvis retten ikke skal dukke op som forslag i madplanen for ${esc(Profil.husNavn(forslagHus))}.` } : f);
   // «Hvem kan se den?» (punkt 37 og 44): kun for en ny opskrift og for ejeren. Husstanden er den viste. I «Alle husstande» er intet valgt, og man skal vælge.
   const hvem = type === 'opskrifter' && Konto.aktivId() && (!rid || rad.ejer === Konto.aktivId());
   const hvemNu = rid ? (rad.husstand_id || 'privat') : Profil.husstandId() || (Profil.viste().length ? '' : 'privat');
@@ -1251,7 +1259,7 @@ async function formular(type, rid) {
       <label class="skift"><input type="radio" name="hvem" value="privat"${hvemNu === 'privat' ? ' checked' : ''}> <span>Privat, kun dig</span></label></fieldset>` : '';
   app.innerHTML = `<h1>${rid ? T.rediger : T.ny}</h1>
     <form id="form" novalidate>
-      ${T.felter.map(f => felt(f, rad, ekstra) + (type === 'opskrifter' && f.n === 'titel' ? '<section id="bil-ed" class="edfelt bil-ed" data-tpid="ed-billeder" aria-labelledby="bil-h"></section>' + hvemFelt : '')).join('')}
+      ${felter.map(f => felt(f, rad, ekstra) + (type === 'opskrifter' && f.n === 'titel' ? '<section id="bil-ed" class="edfelt bil-ed" data-tpid="ed-billeder" aria-labelledby="bil-h"></section>' + hvemFelt : '')).join('')}
       <div id="formfejl"></div>
     </form>`; // Billederne står under Navn, men uden for Fortryd (se navTilpas). Gem, Annuller, Tilføj tip, Fortryd og Gentag står i navigationsbjælken (opdatering 4b)
   const hist = navTilpas({ tilbage, tip: type === 'opskrifter' });
@@ -1293,8 +1301,9 @@ async function formular(type, rid) {
   const visFejl = tekst => { $('#formfejl').innerHTML = `<div class="fejlboks">${tekst}</div>`; };
   form.addEventListener('submit', async e => {
     e.preventDefault();
-    const data = laesFelter(form, T.felter, visFejl);
+    const data = laesFelter(form, felter, visFejl);
     if (!data) return;
+    const skjul = data.skjul_forslag; delete data.skjul_forslag;
     if (hvem) {
       const v = form.elements.hvem && form.elements.hvem.value;
       const hf = $('#hvem-fejl');
@@ -1322,6 +1331,11 @@ async function formular(type, rid) {
         ? await api(`${type}?id=eq.${enc(ret)}`, { method: 'PATCH', body: data })
         : await api(type, { method: 'POST', body: type === 'opskrifter' && !hvem ? { ...data, ...Profil.husstandFelt() } : data }); // husstanden kommer fra «Hvem kan se den?»
       if (!ret) ret = res[0].id; // gik billederne galt, rettes opskriften ved næste «Gem» i stedet for at blive lavet igen
+      if (forslagHus && skjul !== undefined && skjul !== !!rad.skjul_forslag) {
+        await api(skjul ? 'skjul_forslag?on_conflict=husstand_id,opskrift_id' : `skjul_forslag?husstand_id=eq.${enc(forslagHus)}&opskrift_id=eq.${enc(ret)}`,
+          skjul ? { method: 'POST', flet: 'ignorer', body: { husstand_id: forslagHus, opskrift_id: ret } } : { method: 'DELETE' });
+        rad.skjul_forslag = skjul;
+      }
       if (bil && bil.aendret()) {
         kt.textContent = 'Gemmer billeder…';
         try { await Billeder.gem(bil, ret, trinAf({ fremgangsmaade: data.fremgangsmaade }).map(t => t.t)); }

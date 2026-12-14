@@ -165,12 +165,12 @@ const Madplan = (() => {
     }
     Profil.saetArbejdsHus(HUS); Hjemme.saetHus(HUS);
     const mig = Konto.aktivId(), opQ = HUS ? `&or=(husstand_id.eq.${HUS},ejer.eq.${mig})` : '';
-    const [opsk, hj, rk, bil] = await Promise.all([api(`opskrifter?select=id,titel,kategori,svaerhed,tid_minutter,ingredienser,skjul_forslag${opQ}&order=titel`), api(`hjemme?select=ingrediens_id${HUS ? `&husstand_id=eq.${HUS}` : ''}`),
+    const [opsk, skjult, hj, rk, bil] = await Promise.all([api(`opskrifter?select=id,titel,kategori,svaerhed,tid_minutter,ingredienser${opQ}&order=titel`), api(`skjul_forslag?husstand_id=eq.${HUS}&select=opskrift_id`), api(`hjemme?select=ingrediens_id${HUS ? `&husstand_id=eq.${HUS}` : ''}`),
       api(HUS ? `madplan?husstand_id=eq.${HUS}&select=id,data` : `madplan?id=eq.${RAEKKE}&select=data`).catch(e => { console.error(e); return []; }), Katalog.sikr(), Billeder.hentForsider()]);
     if (id !== visning) return;
     if (HUS) RAEKKE = (rk[0] && rk[0].id) || 'h:' + HUS; // Hjemme har den gamle række «faelles», nye husstande «h:<id>»
     BILL = bil || {};
-    F = opsk.filter(r => !r.skjul_forslag); har = new Set(hj.map(h => h.ingrediens_id));
+    const ikke = new Set(skjult.map(s => s.opskrift_id)); F = opsk.filter(r => !ikke.has(r.id)); // «Foreslå ikke» gælder pr. husstand (2.55.1) har = new Set(hj.map(h => h.ingrediens_id));
     ST = { ...STD, ...(rk[0] && rk[0].data) };
     ST.plan = normPlan(ST.plan);
     if (!ST.plan || !ST.plan.length) ST.plan = Array.from({ length: vaerdi('dage') }, () => tomDag(STANDARDDAG));

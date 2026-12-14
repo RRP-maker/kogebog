@@ -2,6 +2,13 @@
 
 Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
 
+## 2.55.1 · Fase 6: «Foreslå ikke» pr. husstand
+- **Afgjort af Rasmus 14. dec.:** «Foreslå ikke retten i madplanen» gælder nu pr. husstand, ikke pr. opskrift. Ny tabel `skjul_forslag` (husstand, opskrift), migration `profiler_15_skjul_forslag` (`supabase/profiler/15-skjul-forslag.sql`). Alle i husstanden kan se og ændre den for en ret, de kan se. Den slettes med retten eller husstanden. Ingen personens id, så `slet_data` er uændret. `min_eksport()` viser husstandens skjulte retter under `foreslaa_ikke`.
+- **Flyttet:** den ene ret, der var skjult (`opskrifter.skjul_forslag`), er skjult i sin husstand. Kolonnen bruges ikke mere og er ikke slettet (sletning er destruktiv og venter på et ja).
+- **Appen:** Madplan læser `skjul_forslag` for husstanden. I formularen gælder fluebenet retten husstand, ellers den husstand, man arbejder i (`Profil.arbejdsHus`). Med flere husstande står husstandens navn i hjælpeteksten. Uden husstand vises feltet ikke. Ændringen gemmes efter selve opskriften.
+- **Testmatrix** (`15-testmatrix.sql`): 14 ok, 0 fejl. `get_advisors`: intet nyt.
+- **Ikke prøvet i browser:** formularen og Madplan kræver login.
+
 ## 2.55.0 · Fase 6: brugernavn og personsøgning
 - **Brugernavn** (`profiler.brugernavn`, migration `profiler_14_brugernavn`, `supabase/profiler/14-brugernavn.sql`): valgfrit og unikt, 3-20 tegn, a-z, tal, punktum og bundstreg, starter med et bogstav. Gemmes med små bogstaver og uden @, så «@Mette.K» bliver `mette.k`. Vagten `adgang.profil_vagt` giver én kort dansk fejl pr. regel. `brugernavn_tjek(navn)` svarer på det samme til feltet (når feltet forlades). Ti navne er reserveret (bl.a. kogebog, grydelil, rasmus, support). Ingen kan sætte en andens brugernavn (RLS).
 - **Afgjort af Rasmus 14. dec. (afviger fra planen):** børn kan også få et brugernavn, og et barn kan stadig findes ved søgning, når en voksen giver lov (som i dag). Planens «kun for voksne» og briefens «børn kan ikke findes» gælder derfor ikke.
@@ -9,7 +16,7 @@ Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrive
 - **Sletning:** `adgang.slet_data` frigiver brugernavnet med det samme. `min_eksport()` er uændret: brugernavnet kommer med under `profil`.
 - **Privatlivsteksten og samtykketeksten** nævner brugernavnet. `SAMTYKKE_VERSION` er nu 2026-12-14. `Om.VERSION` er ikke skiftet: et valgfrit felt mere er ikke en væsentlig ændring, så voksne skal ikke acceptere igen (vurdering, ikke juridisk rådgivning).
 - **Testmatrix** (`14-testmatrix.sql`) kørt efter migrationen: 47 ok, 0 fejl. `get_advisors` (security): kun det kendte mønster (`brugernavn_tjek` kan kaldes af loggede ind, ikke af anon).
-- **Ikke i denne version:** feltet til at vælge brugernavn kommer på Din profil (fase 7) og Opret konto (fase 11). «Foreslå ikke retten i madplanen» venter på et svar (se 2.55.1).
+- **Ikke i denne version:** feltet til at vælge brugernavn kommer på Din profil (fase 7) og Opret konto (fase 11). «Foreslå ikke» kom i 2.55.1.
 
 ## 2.54.0 · Gitter og designer, fase 5: omregning og blød regel for alle
 - **Blød regel for alle** (valg 13): layoutmotoren kører altid. `?blod=0`/`?blod=1` og kontakten «Blød regel (prøve)» i Værkstedet › Designer er fjernet (afgjort af Rasmus: kun én vej). En gammel indstilling på enheden ignoreres.
