@@ -1684,6 +1684,7 @@ button.link:focus-visible { outline: 3px solid var(--gryde); outline-offset: 2px
 .blod .kat-maerke { vertical-align: top; } /* mærket i en tekstlinje står på linjens top (24 px = 3 trin) */
 .blod .kapsel .chip { height: var(--chip-h); line-height: var(--chip-h); } /* motoren fjerner håndsatte forskydninger (position: relative med top) */
 .blod [data-bop] { margin-top: var(--b-op) !important; } /* motorens luft over: fri tekst på linjen, kasser på trin */
+.blod legend[data-bop] { margin-top: 0 !important; padding-top: var(--b-op) !important; } /* Safari ser bort fra margen på en legend i et fieldset */
 .blod [data-bh] { min-height: var(--b-h) !important; } /* højde i hele trin */
 .blod [data-bw] { min-width: var(--b-w) !important; } /* bredde i hele trin i en række */
 .blod [data-bra] { align-self: flex-start !important; margin-top: var(--b-op) !important; margin-bottom: 0 !important; } /* i en række: på nærmeste trin i stedet for centreret */
@@ -1693,6 +1694,9 @@ button.link:focus-visible { outline: 3px solid var(--gryde); outline-offset: 2px
 .blod :is(.mellemrum, .tp-afstand).mr-vandret { height: auto; width: var(--mr); align-self: stretch; } /* i en række går luften til siden */
 /* Designer med blød regel (fase 3): mellemrum kan ses og vælges, afvigelser får en tyk rød ramme, og gitterets prikker står på trin */
 .blod body.tilpas .mellemrum[data-flyt] { pointer-events: auto; cursor: pointer; outline-offset: -1px; background: repeating-linear-gradient(135deg, rgba(var(--blaek-rgb), .14) 0 4px, transparent 4px 8px); }
+.blod body.tilpas .mellemrum[data-flyt] { position: relative; z-index: 2; }
+.blod body.tilpas .mellemrum[data-flyt]::after { content: ""; position: absolute; inset: -8px 0; } /* tryk-flade på mindst 24 px, også når mellemrummet er 8 px */
+.blod body.tilpas .mellemrum.mr-vandret[data-flyt]::after { inset: 0 -8px; }
 body.tilpas [data-afvig] { outline: 3px solid var(--advarsel) !important; outline-offset: 2px !important; }
 .tp-afvig { margin: 0; padding-left: 20px; }
 .blod #gitter { background-size: var(--trin) var(--trin); }

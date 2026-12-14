@@ -220,7 +220,11 @@ const Tilpas = (() => {
   function listeAf(el) {
     const k = el.dataset.tpid || el.dataset.bn, P = (el._ph || el).parentElement; if (!k || !P) return null;
     const alle = [...document.querySelectorAll(`[data-tpid="${CSS.escape(k)}"], [data-bn="${CSS.escape(k)}"]`)].filter(x => !x.classList.contains('plads'));
-    return alle.every(x => x.parentElement === P) && !forbudt(P) ? P : null;
+    return alle.every(x => x.parentElement === P) && !forbudt(P) && !erInst(P) ? P : null; // står de i et element i en anden liste (fx retterne i én dag), er de en skabelon
+  }
+  function listeOver(el) { // listen, elementet selv eller en af dets beholdere står i (fx en ret i en dag: dagene)
+    for (let x = el; x && x.id !== 'app' && x !== document.body; x = x.parentElement) if (erInst(x)) { const L = listeAf(x); if (L) return L; }
+    return null;
   }
   const flytSel = () => BLOD() ? FLYT + ', [data-org]' : FLYT;
   const kunNoegle = el => BLOD() && !el.matches(FLYT) && !el.classList.contains('opsk-felt') && !get(el.dataset.org); // motorens element uden tilpasning: kun nøglen sættes (hurtigt)
@@ -448,7 +452,8 @@ const Tilpas = (() => {
     const egenO = el.dataset.egen ? obj[el.dataset.egen] : null; let rk = egenO ? Number(egenO.indhold) || 1 : 1, ramme = !!o.r;
     const opsk = fastNu(el), inst = el.dataset.tpinst, u = inst ? undtag(el) : null; let egen = !!u; // inst: feltet er et element i en liste (skabelon)
     const bnl = !inst && BLOD() && erInst(el), indhold = erIndhold(el); // bnl: et element i en liste uden data-tpinst (blød regel)
-    const liste = BLOD() && (inst || bnl) ? listeAf(el) : null, lk = liste && (liste.dataset.flyt || liste.dataset.bn); // listen flyttes som helhed
+    const liste = BLOD() ? listeOver(el) : null, lk = liste && (liste.dataset.flyt || liste.dataset.bn); // listen flyttes som helhed, også fra et felt inde i et element i listen
+    const p0 = (el._ph || el).previousElementSibling, mrFoer = BLOD() && p0 && p0.classList.contains('mellemrum') && p0.dataset.flyt ? p0 : null; // luften over feltet
     const udenTekst = indhold || bnl || (BLOD() && !noder(el).length && !el.dataset.orgtekst); // data, skrivefelter og elementer uden egen tekst: intet tekstfelt
     const st0 = o.s ? pxAf(o.s) : naermestStr(parseFloat(el.dataset.fs) || 20); let st = st0, f = o.f || std.f, b = ALIAS[o.b] || o.b || std.b, kanSkjule = !(beskyttet.has(k) || beskyttet.has(el.dataset.orgtekst)), x = !!o.x && kanSkjule, z = o.z || nat, foer = erFast(el, k), l = foer, m = !!o.m;
     const kanJust = !el.matches(UDEN_JUST), lodret = kanJust && !!flexAf(el); let j = o.j || '', ik = o.i || ''; // lodret: kun felter, der er højere end teksten (knapper, faner, mærker)
@@ -477,7 +482,8 @@ const Tilpas = (() => {
       <div class="rakke venstre"><button class="knap" type="button" data-tp="egen" aria-pressed="${egen}">Egen farve til dette felt</button>${u ? '<button class="knap" type="button" data-tp="foelg">Følg listen igen</button>' : ''}</div>` : bnl ? '<p class="lille">Ændringen gælder alle felter i listen.</p>' : `<p class="lille">Ændringen gælder dette felt og de felter, der hænger sammen med det.</p>`}
       ${egenO && egenO.type !== 'knap' && egenO.type !== 'afstand' ? `<div class="rakke venstre"><button class="knap" type="button" data-tp="ramme" aria-pressed="${ramme}">${ramme ? 'Uden ramme' : 'Med ramme'}</button></div>` : ''}
       ${pladsHtml(el, k)}
-      ${lk ? `<p class="lille">Feltet er en del af en liste. Hele listen flyttes sammen.</p>${pladsHtml(liste, lk, true)}` : ''}
+      ${lk ? `<p class="lille">${inst || bnl ? 'Feltet er en del af en liste.' : 'Feltet står i en liste.'} Hele listen flyttes sammen.</p>${pladsHtml(liste, lk, true)}` : ''}
+      ${mrFoer ? `<label>Luft over feltet</label><div class="rakke venstre">${luftChips(mrFoer.dataset.m, 'mrf')}</div>` : ''}
       ${egenO ? `<div class="rakke venstre"><button class="knap slet" type="button" data-tp="sletegen">${Ikoner.svg('slet')} Slet feltet</button></div>` : ''}
       ${inst || bnl ? '' : pop ? `<p class="lille">${BLOD() ? 'Feltet står i et vindue. Det kan flyttes op og ned i vinduet, men ikke låses på skærmen.' : 'Feltet står i et vindue. Tekst og farver kan ændres, men det kan ikke flyttes.'}</p>` : opsk ? '<p class="lille">Teksten i opskriften kan ændres, men ikke flyttes.</p>' : `<div class="rakke venstre"><button class="knap" type="button" data-tp="flyt">${m ? 'Kan flyttes igen' : 'Kan ikke flyttes'}</button></div>
       <p class="lille" id="tp-flyttekst">${flytTekst(m)}</p>`}
@@ -501,6 +507,7 @@ const Tilpas = (() => {
       if (c) { const n = 'f' in c.dataset ? 'f' : 'b'; if (n === 'f') f = c.dataset.f; else b = c.dataset.b; vaelgSw(d, c, n); kontrastTjek(); return; }
       if (s) { st = Number(s.dataset.st); d.querySelectorAll('[data-st]').forEach(x => x.classList.toggle('valgt', x === s)); kontrastTjek(); return; }
       const pl = e.target.closest('[data-pl]'); if (pl) { if (pl.dataset.plm) pladsKlik(liste, lk, pl.dataset.pl); else pladsKlik(el, k, pl.dataset.pl); return; }
+      const mf = e.target.closest('[data-mrf]'); if (mf) { d.querySelectorAll('[data-mrf]').forEach(x => { x.classList.toggle('valgt', x === mf); x.setAttribute('aria-pressed', x === mf); }); husk(); gem(mrFoer.dataset.flyt, null, true, { indhold: mf.dataset.mrf }); return; }
       const rr = e.target.closest('[data-rk]'); if (rr) { rk = Number(rr.dataset.rk); d.querySelectorAll('[data-rk]').forEach(x => { x.classList.toggle('valgt', x === rr); x.setAttribute('aria-pressed', x === rr); }); return; }
       if (a && a.dataset.tp === 'ramme') { ramme = !ramme; a.textContent = ramme ? 'Uden ramme' : 'Med ramme'; a.setAttribute('aria-pressed', ramme); return; }
       if (a && a.dataset.tp === 'sletegen') { tpLuk(); sletEgen(el); return; }
@@ -658,7 +665,7 @@ const Tilpas = (() => {
   // Nøglen, et andet felt kan bruge til at pege på dette (data-flyt, data-tpid eller id). Kort med tekst som nøgle er for ustabile.
   const refAf = x => { if (!x || x.nodeType !== 1 || x.classList.contains('plads')) return null; const k = x.dataset.flyt || x.dataset.tpid; if (k && !k.startsWith('kort:')) return k; return x.id && /^[a-zæøå][\w-]*$/i.test(x.id) ? '#' + x.id : null; };
   function findRef(el, key) {
-    const q = key[0] === '#' ? `[id="${CSS.escape(key.slice(1))}"]` : `[data-flyt="${CSS.escape(key)}"], [data-tpid="${CSS.escape(key)}"]`, a = rodAf(el);
+    const q = /^#[a-zæøå][\w-]*$/i.test(key) ? `[id="${CSS.escape(key.slice(1))}"]` : `[data-flyt="${CSS.escape(key)}"], [data-tpid="${CSS.escape(key)}"]`, a = rodAf(el);
     const ok = x => x !== el && !el.contains(x) && x !== el._ph && !x.classList.contains('plads') && (a.matches('.ark-kort') || !x.closest('.ark-kort'));
     for (let sc = el.parentElement, i = 0; sc && i < 5 && a && a.contains(sc); sc = sc.parentElement, i++) { for (const x of sc.querySelectorAll(q)) if (ok(x)) return x; if (sc === a) return null; }
     if (a) for (const x of a.querySelectorAll(q)) if (ok(x)) return x;
@@ -757,7 +764,7 @@ const Tilpas = (() => {
   function pladser(el) {
     const a = appEl0(), ud = []; if (!a) return ud;
     for (const x of a.querySelectorAll('[data-flyt], [data-tpid], [id]')) {
-      const r = refAf(x); if (!r || x === el || el.contains(x) || x.matches(IKKEIND) || x.closest('[data-tpinst], .hj-gruppe, #ark') || (x.parentElement && x.parentElement.closest('.opsk-felt')) || !synlig(x)) continue;
+      const r = refAf(x); if (!r || x === el || el.contains(x) || x.classList.contains('mellemrum') || x.matches(IKKEIND) || x.closest('[data-tpinst], .hj-gruppe, #ark') || (x.parentElement && x.parentElement.closest('.opsk-felt')) || !synlig(x)) continue;
       if (x === el._ph || x.matches('input[type=hidden], input[type=file], [hidden]')) continue;
       const q = x.getBoundingClientRect(); if (q.width < 8 || q.height < 4) continue;
       ud.push({ x0: q.left, x1: q.right, y: q.top + scrollY, efter: '^' + r }, { x0: q.left, x1: q.right, y: q.bottom + scrollY, efter: r });
@@ -958,7 +965,7 @@ const Tilpas = (() => {
   document.addEventListener('pointerdown', e => {
     if (!til || !aktiv || e.button > 0) return;
     let el = e.target.closest('[data-flyt]'); if (el && el.matches(DELE)) el = el.closest(TRINFLYT) || el; // træk i en del af tælleren flytter hele tælleren
-    if (el && BLOD() && erInst(el)) { const L = listeAf(el); el = L && L.dataset.flyt ? L : null; } // en liste trækkes som helhed. En del af en skabelon flyttes med knapperne
+    if (el && BLOD()) { const L = listeOver(el); if (L) el = L.dataset.flyt ? L : null; else if (erInst(el)) el = null; } // i en liste trækkes hele listen (fx dagene, også fra en ret i en dag). En del af en skabelon uden liste flyttes med knapperne
     if (!el || el.closest('.ark-kort') || el.classList.contains('mellemrum') || (get(el.dataset.flyt) || {}).m || fastNu(el) || el.dataset.tpinst) return;
     const d = drag = { el, x0: e.clientX, y0: e.clientY, p0: (get(el.dataset.flyt) || {}).p || [0, 0], laast: false };
     d.t = setTimeout(() => startTraek(d), 300);
@@ -1060,7 +1067,7 @@ const Tilpas = (() => {
   document.addEventListener('visibilitychange', hentIgen); addEventListener('focus', hentIgen);
   // Skifter skærmen mellem smal og bred, tegnes siden forfra, så felterne står på deres plads for den bredde
   BREDSK.addEventListener('change', () => { if (Object.values(obj).some(o => o.efter || o.efter_bred || o.type) && typeof route === 'function') route(); });
-  return { DATA, UI, INDHOLD, mrAf, igen, saet, klar: () => foersteHent || Promise.resolve(), til: () => til, tipIgen: () => { lager.gem('tilpasTipSet', false); toast('Tippet vises næste gang, du åbner Designer.'); }, async nulstil() {
+  return { DATA, UI, INDHOLD, mrAf, igen, traek: () => !!(drag && drag.laast), saet, klar: () => foersteHent || Promise.resolve(), til: () => til, tipIgen: () => { lager.gem('tilpasTipSet', false); toast('Tippet vises næste gang, du åbner Designer.'); }, async nulstil() {
     husk(); data = {}; obj = {}; lager.gem('tilpas', data); lager.gem('objekter', obj); anvend();
     try { await api('tilpasning?noegle=not.is.null', { method: 'DELETE' }); } catch (err) { console.error(err); }
     if (objTabel) try { await api('objekter?id=not.is.null', { method: 'DELETE' }); } catch (err) { console.error(err); }

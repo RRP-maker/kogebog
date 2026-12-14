@@ -2,6 +2,13 @@
 
 Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
 
+## 2.52.1 · Fase 3: rettelser efter prøven på iPhone
+- **Dagene kan flyttes:** et tryk på noget inde i en dag (overskriften, en ret) viser «Hele listens plads», og et træk derinde trækker alle dagene. Det samme gælder opskriftskortene. Fejlen bag: en nøgle, der starter med «#» (fx `#mp-plan>div.kort`), blev læst som et id, så en plads ved den slet ikke blev sat. Nu er kun et rent id (`#mp-plan`) et id. En enkelt dag regnes ikke længere som en liste for sine egne retter.
+- **Mellemrum er lettere at ramme:** tryk-fladen er mindst 24 px høj (8 px ud over hver side) i Designer, og vinduet for hvert felt har «Luft over feltet» med de seks størrelser. Et mellemrum bruges ikke længere som anker, når et felt slippes (det lægger sig før feltet og dets mellemrum).
+- **Tekst på linjen i Safari:** motoren laver eftersyn, til intet ændres (højst seks), i stedet for to. Safari lægger kasser om i flere trin, så overskriften og teksten under «Det skal du købe» stod 16 px skævt. En `legend` (fx «Hvor kommer opskriften fra?») flyttes med polstring, fordi Safari ser bort fra dens margen. Målt i WebKit (WebKitGTK i skyen, 393 px): Madplan 2 → 0 linjefund, Ny opskrift 27 → 0 linje og 47 → 0 trin. Chrome: Ny opskrift 19 → 0.
+- **Motoren står stille, mens et felt trækkes** i Designer, og lægger siden igen, når det slippes. Før kunne den lægge siden om midt i trækket, så stregerne ikke passede.
+- **Rest:** deltrin i en opskrifts fremgangsmåde står 2 px skævt (7 linjer i én opskrift, i begge browsere). Prøvet i WebKitGTK, ikke på en rigtig iPhone.
+
 ## 2.52.0 · Gitter og designer, fase 3: Designer
 - **Kun med blød regel** (`?blod=1` eller kontakten i Værkstedet › Designer). Uden den virker Designer som før, bortset fra tastaturet (se nedenfor).
 - **Alt kan vælges** (valg 11, succeskriterie 3): data (opskriftens titel og tekst, opskriftskort, navne), skrivefelter, mærker og lister inde i en tekst og felter i popupvinduer har nu en nøgle. Gitterscriptets `noegle` kræver, at elementet selv har en nøgle (før var en beholder nok), og data er ikke længere undtaget: 0 på 8 sider ved 390 og 1024 px, og alle elementer med en nøgle kan vælges i Designer.

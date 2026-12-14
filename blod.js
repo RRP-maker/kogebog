@@ -99,11 +99,11 @@ const Blod = (() => {
   // Én kørsel: 1) nye elementer: margener aflæses og bliver til mellemrum, 2) motorens egne mål ryddes, 3) alt måles, 4) alt skrives
   let iGang = false; const set = new WeakSet(); // elementer, der er tjekket for forskydninger
   function laeg() {
-    if (!til) return;
+    if (!til || (typeof Tilpas !== 'undefined' && Tilpas.traek && Tilpas.traek())) return; // mens et felt trækkes i Designer, står siden stille (den lægges igen, når feltet slippes)
     const t0 = performance.now(); iGang = true; listeHusk = new WeakMap();
     // et eftersyn uden at rydde: det, modellen ikke forudså, rettes med det, der mangler
     nyBn = false;
-    try { laeg0(); if (laeg0(true)) laeg0(true); } finally { vagt.takeRecords(); iGang = false; }
+    try { laeg0(); for (let i = 0; i < 6 && laeg0(true); i++); } finally { vagt.takeRecords(); iGang = false; } // eftersyn, til intet ændres (Safari lægger kasser om i flere trin og har brug for flere end to)
     if (nyBn && typeof Tilpas !== 'undefined' && Tilpas.igen) Tilpas.igen();
     sidst = performance.now() - t0; antal++;
   }
@@ -165,7 +165,7 @@ const Blod = (() => {
     const skriv = [], l0 = css('--l0'), R = css('--raekke') || 32, T = css('--trin') || 8;
     const main = document.getElementById('app'), mr = main.getBoundingClientRect(), mcs = getComputedStyle(main);
     const top0 = mr.top + scrollY + parseFloat(mcs.paddingTop) + parseFloat(mcs.borderTopWidth);
-    const egenM = (x, cs) => x.dataset.bop !== undefined ? parseFloat(cs.marginTop) || 0 : x.dataset.b === undefined ? parseFloat(cs.marginTop) || 0 : 0; // margen, der ikke er blevet til et mellemrum (fx i et gitter), eller motorens egen fra sidst
+    const egenM = (x, cs) => x.tagName === 'LEGEND' ? (x.dataset.bop !== undefined ? parseFloat(cs.paddingTop) || 0 : 0) : x.dataset.bop !== undefined ? parseFloat(cs.marginTop) || 0 : x.dataset.b === undefined ? parseFloat(cs.marginTop) || 0 : 0; // margen, der ikke er blevet til et mellemrum (fx i et gitter), eller motorens egen fra sidst. En legend flyttes med polstring (Safari ser bort fra dens margen)
     const ret = (d, m, cur) => efter && d > m / 2 && cur - (m - d) >= 0 ? d - m : d; // i eftersynet må luften også blive mindre
     const ty = x => { const t = x.style.translate; return t ? parseFloat(t.split(' ')[1]) || 0 : 0; }; // Designers gamle forskydning tælles ikke med
     // En række: børnene står side om side. Hvert barn får top på et trin (det, der var centreret, lægges på nærmeste trin), højde i hele trin og en bredde i hele trin, så det næste starter på et trin.
