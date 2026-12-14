@@ -13,8 +13,6 @@ const Vaerksted = (() => {
       <h2>Designer</h2>
       <label class="skift"><input type="checkbox" id="tilpastil" ${Tilpas.til() ? 'checked' : ''}> <span>Åbn Designer</span></label>
       <p class="lille">Designer flytter, tilføjer og skjuler felter og skifter tekst og farver. Ændringerne gælder alle, der bruger kogebogen.</p>
-      <label class="skift"><input type="checkbox" id="blodtil" ${Blod.til() ? 'checked' : ''}> <span>Blød regel (prøve)</span></label>
-      <p class="lille">Alt lægges på gitteret af appen selv, knapper bliver 56 px og mærker 40 px. Kun på denne enhed. Siden genindlæses.</p>
       <button type="button" class="knap" id="tilpastip">Vis tippet om Designer igen</button>
       <button class="knap annuller" id="tilpasnul">Nulstil alle tekster</button>
       <p class="lille" data-tpid="mere|hvor-højt-vinduet-til-at-tilpasse-et-felt-må-blive-i-procent-af-skærmen">Hvor højt Designers vindue må blive, i procent af skærmen.</p>
@@ -60,7 +58,6 @@ const Vaerksted = (() => {
     $('#bil-tjek').addEventListener('click', bilTjek);
     Farver.start(app);
     $('#tilpastil').addEventListener('change', e => Tilpas.saet(e.target.checked));
-    $('#blodtil').addEventListener('change', e => Blod.saet(e.target.checked));
     $('#tilpastip').addEventListener('click', () => Tilpas.tipIgen());
     const saetHoejde = n => { const v = Math.max(20, Math.min(90, Math.round(Number(n)) || 33)); lager.gem('tilpasHoejde', v); $('#tphoejde').value = v; };
     $('#tphned').addEventListener('click', () => saetHoejde(tilpasHoejde() - 5));

@@ -2,7 +2,7 @@
 // tilføje egne felter (tekst, knap, billede, afstand, beholder) og slette dem igen. Felterne flyttes i rækkefølge, så de aldrig ligger oven på hinanden.
 // Felter, der er låst på skærmen, svæver over siden og flyttes med pixels.
 // Alt gemmes i Supabase i tabellen «objekter» (eller i «tilpasning» under «obj|nøgle», til tabellen findes) og dermed på alle enheder.
-// De gamle tilpasninger fra før opdatering 2 (tabellen «tilpasning», pixelplaceringer) gælder, til de er regnet om (fase 5, se omregn).
+// De gamle pixelplaceringer i «tilpasning» er regnet om én gang i 2.54.0 (supabase/rettelser/omregning-2026-12-14.sql). Kun låste felter har en forskydning.
 const Tilpas = (() => {
   // Alle faste tekster (4d-2): også mellemoverskrifter, navne over felter, punkter, tabelhoveder og teksterne i appens popupvinduer. Tabeller med data-tpid kan få farve og ramme.
   const TEKSTER = 'main :is(h3, label, li, legend, summary, th, p), .ark-kort :is(h2, h3, p, label, li, small, th, summary), table[data-tpid]';
@@ -188,14 +188,12 @@ const Tilpas = (() => {
   const get = k => {
     const o = obj[k];
     if (!o || o.undtagelse_for) return gammel(k);
-    const r = stilAf(o), g = gammel(k) || {};
-    if (!r.p && g.p && !omregnet(k)) r.p = g.p; // en gammel pixelplacering gælder, til den er regnet om (fase 5)
-    else if (!r.p && omregnet(k) && (stdAf(k) || {}).p) r.p = stdAf(k).p; // appens egne standardplaceringer gælder altid
+    const r = stilAf(o);
+    if (!r.p && (stdAf(k) || {}).p) r.p = stdAf(k).p; // appens egne standardplaceringer gælder altid
     if (plads(k) && !o.pos) delete r.p; // en ny plads (rækkefølge, kant, bredde) afløser pixelplaceringen. Kun felter, der er låst på skærmen, har en forskydning.
     return r;
   };
-  const NULPLADS = { efter: null, efter_bred: null, kant: null, kant_bred: null, bredde: null, bredde_bred: null, omregnet: 'begge' }; // «Nulstil»: tilbage til feltets egen plads
-  const omregnet = k => { const v = obj[k] && obj[k].omregnet; return v === true || v === 'begge' || v === (matchMedia('(min-width: 744px)').matches ? 'bred' : 'smal'); }; // den gamle pixelplacering er regnet om for den skærm, man bruger nu
+  const NULPLADS = { efter: null, efter_bred: null, kant: null, kant_bred: null, bredde: null, bredde_bred: null }; // «Nulstil»: tilbage til feltets egen plads
   const undtag = el => el.dataset.tpinst ? obj[el.dataset.org + '#' + el.dataset.tpinst] : null;
 
   const slug = s => String(s).toLowerCase().replace(/[^a-zæøå]+/g, '-').replace(/^-|-$/g, '');
@@ -324,7 +322,6 @@ const Tilpas = (() => {
       });
     }
     document.querySelectorAll('[data-tom]').forEach(c => { c.style.display = ''; delete c.dataset.tom; });
-    if (server) omregnSnart(); // en række med skjulte felter beholder sin plads, så siden ikke kryber sammen
     tastatur();
     bjaelke();
   }
@@ -377,7 +374,7 @@ const Tilpas = (() => {
       if (!stille) toast('Gemt');
     } catch (err) { console.error(err); fejlbesked('Ændringen er kun gemt på denne enhed. Der er ikke forbindelse til databasen. Prøv igen senere.'); }
   }
-  const KOLONNER = ['side', 'efter', 'efter_bred', 'kant', 'kant_bred', 'bredde', 'bredde_bred', 'type', 'indhold', 'link', 'tekst', 'stoerrelse', 'farve', 'baggrund', 'felt', 'ramme', 'laast', 'ikkeflyt', 'skjult', 'pos', 'skabelon_for', 'undtagelse_for', 'omregnet', 'justering', 'ikon'];
+  const KOLONNER = ['side', 'efter', 'efter_bred', 'kant', 'kant_bred', 'bredde', 'bredde_bred', 'type', 'indhold', 'link', 'tekst', 'stoerrelse', 'farve', 'baggrund', 'felt', 'ramme', 'laast', 'ikkeflyt', 'skjult', 'pos', 'skabelon_for', 'undtagelse_for', 'justering', 'ikon'];
   const STILNOEGLER = ['tekst', 'stoerrelse', 'farve', 'baggrund', 'skjult', 'felt', 'laast', 'ikkeflyt', 'pos'];
   const tilRaekke = ny => ({ tekst: ny.t || null, stoerrelse: ny.s || null, farve: ny.f || null, baggrund: ny.b || null, skjult: !!ny.x, felt: ny.z || null, laast: ny.l === undefined ? null : !!ny.l, ikkeflyt: !!ny.m, pos: ny.p && ny.l ? ny.p.join(',') : null, justering: ny.j || null, ikon: ny.i || null });
   // ny: feltets stil i den korte form (t, s, f, b, x, z, l, m, p, j = tekstens placering, i = symbol). Pladsen (rækkefølge, kant, bredde) beholdes.
@@ -701,7 +698,7 @@ const Tilpas = (() => {
   const EGNE = () => BLOD() ? EGNE0.map(x => x[0] === 'afstand' ? ['afstand', 'Mellemrum', 'Luft mellem felterne, den vej siden går'] : x) : EGNE0; // blød regel: afstanden er et mellemrum med seks størrelser
   // Luft: med blød regel 8-64 px (valg 5), ellers 1 eller 2 rækker. Gemt som tal: under 8 er rækker (fra før), 8 og op er px.
   const luftChips = (v, n) => { const nu = Number(v) || (BLOD() ? 16 : 1); return (BLOD() ? Blod.MR.map(x => [x, x + ' px']) : [[1, '1 række'], [2, '2 rækker']]).map(([x, t]) => `<button type="button" class="chip${x === nu ? ' valgt' : ''}" data-${n}="${x}" aria-pressed="${x === nu}">${t}</button>`).join(''); };
-  const luftPx = v => { const n = Number(v) || 1; return n >= 8 ? n : Math.min(4, n) * RAEKKE(); };
+  const luftPx = v => Number(v) || 16; // px (8-64). Gamle afstande i rækker er regnet om i 2.54.0
   const STEDER = [['#/', 'Forsiden'], ['#/opskrifter', 'Opskrifter'], ['#/tips', 'Tips'], ['#/forslag/madplan', 'Madplan'], ['#/profil', 'Profil']];
   const sikkerUrl = u => /^https:\/\/\S+$/i.test(String(u || '').trim());
   // Hvor en knap fører hen: en side i appen, en adresse eller et popupvindue med egen overskrift og tekst (4d-2). Bruges, når knappen laves, og når den tilpasses.
@@ -827,7 +824,7 @@ const Tilpas = (() => {
       return saetPlads(el, k, { bredde: liste[0][0] }, hvad === 'bredere' ? 'Bredere' : 'Smallere');
     }
     if (hvad === 'kant') { const P = (el._ph || el).parentElement.getBoundingClientRect(), hoejre = pl.kant === 1 || (pl.kant !== 0 && nu.left + nu.width / 2 > P.left + P.width / 2 + 4); return saetPlads(el, k, { kant: hoejre ? 0 : 1 }, hoejre ? 'Til venstre' : 'Til højre'); }
-    if (hvad === 'egenplads') { obj[k] = { ...(obj[k] || {}), omregnet: 'begge' }; return saetPlads(el, k, { efter: null, kant: null, bredde: null }, 'Feltet står på sin egen plads igen'); }
+    if (hvad === 'egenplads') return saetPlads(el, k, { efter: null, kant: null, bredde: null }, 'Feltet står på sin egen plads igen');
   }
   // Blød regel: en del af en skabelon (fx Hovedret i hver dag) og felter i et vindue kan også placeres. En liste placeres gennem sin beholder.
   const kanPlaceres = el => (!erInst(el) || (BLOD() && !listeAf(el))) && !fastNu(el) && !el.closest('.top') && (!el.closest('.ark-kort') || (BLOD() && !el.closest('.tp-ark')));
@@ -1019,45 +1016,6 @@ const Tilpas = (() => {
   addEventListener('resize', omlaeg); addEventListener('orientationchange', omlaeg);  document.addEventListener('DOMContentLoaded', () => { anvend(); foersteHent = hent(); });
 
   // ---------- Omregning af de gamle placeringer (sidebyggeren, fase 5) ----------
-  // Før opdatering 2 blev en placering gemt som pixels fra feltets egen plads. Første gang en side vises på en smal eller bred skærm,
-  // regnes dine gamle placeringer om: hvor feltet står nu (efter beskyttelsen mod overlap), bliver til en rækkefølge og en kant. Stilen (tekst, farver ...) følger med.
-  // Felter, der er låst på skærmen, beholder deres forskydning. Tabellen «tilpasning» røres ikke (sikkerhedskopi i supabase/sikkerhedskopi).
-  const lagNavn = () => BREDSK.matches ? 'bred' : 'smal';
-  let omregnTimer;
-  const omregnSnart = () => { clearTimeout(omregnTimer); omregnTimer = setTimeout(omregn, 700); };
-  function ordenNu(el) { // hvor feltet står blandt sine naboer lige nu. null = på sin egen plads
-    const node = el._ph || el, P = node.parentElement; if (!P) return null;
-    const cs = getComputedStyle(P), raekke = /flex/.test(cs.display) && !/column/.test(cs.flexDirection), r = el.getBoundingClientRect(), midt = q => raekke ? q.left + q.width / 2 : q.top + q.height / 2;
-    const naboer = [...P.children].filter(x => x !== el && x !== el._ph && !x.classList.contains('plads') && synlig(x) && refAf(x));
-    if (!naboer.length) return null;
-    let foer = null; for (const x of naboer) if (midt(x.getBoundingClientRect()) < midt(r)) foer = x;
-    let nat = node.previousElementSibling; while (nat && !naboer.includes(nat)) nat = nat.previousElementSibling;
-    if (foer === nat) return null;
-    return foer ? refAf(foer) : '^' + refAf(naboer[0]);
-  }
-  function omregn() {
-    if (!server || IGNORER_GEMTE || (drag && drag.laast) || document.getElementById('ark') || !appEl0() || !appEl0().firstElementChild) return;
-    const ln = lagNavn(), s0 = lag(), gjort = [];
-    for (const el of document.querySelectorAll('[data-flyt]')) {
-      const k = el.dataset.flyt;
-      if (!k || gjort.includes(k) || el.classList.contains('plads') || el.dataset.tpinst || el.dataset.egen || omregnet(k)) continue;
-      const egne = gammel(k, x => data[x]); if (!egne) continue; // kun dine egne gamle tilpasninger
-      const g = gammel(k) || {}, o = obj[k] ? { ...obj[k] } : tilRaekke(g);
-      const fast = erFast(el, k);
-      if (fast && g.p && !o.pos) o.pos = g.p.join(','); // låst på skærmen: forskydningen bliver
-      if (!fast && g.p && (el._dx || el._dy) && kanPlaceres(el)) {
-        const e = ordenNu(el), rp = e && plads(e.replace(/^\^|^i:/, ''));
-        if (e && o['efter' + s0] == null && !(rp && rp.efter && rp.efter.replace(/^\^|^i:/, '') === k)) o['efter' + s0] = e; // aldrig to felter, der peger på hinanden
-        const P = (el._ph || el).parentElement, q = el.getBoundingClientRect(), pq = P.getBoundingClientRect();
-        if (el._dx && !/flex|grid/.test(getComputedStyle(P).display) && q.left + q.width / 2 > pq.left + pq.width / 2 && o['kant' + s0] == null) o['kant' + s0] = 1;
-      }
-      o.omregnet = o.omregnet && o.omregnet !== ln ? 'begge' : ln;
-      obj[k] = o; gjort.push(k);
-    }
-    if (!gjort.length) return;
-    lager.gem('objekter', obj); anvend();
-    gjort.forEach(k => skrivObj(k, true));
-  }
   // Henter igen, når appen får fokus (fx efter at have været på en anden enhed), og siger til, hvis noget er ændret
   let sidstHentet = Date.now();
   const hentIgen = async () => {

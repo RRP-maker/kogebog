@@ -1,4 +1,4 @@
-// Blød regel (opdatering 5, fase 2): layoutmotoren. Slås til med ?blod=1 i adressen eller kontakten i Værkstedet › Designer (valg 13), og fra med ?blod=0.
+// Blød regel (opdatering 5): layoutmotoren. Slået til for alle fra 2.54.0 (valg 13). Der er ingen anden vej.
 // Motoren lægger alt i <main> og i arket på 8 px-gitteret (valg 3), så det ikke afhænger af, at nogen husker en klasse:
 // - kasser (kort, felter, knapper, rækker) får top og højde i hele trin (8 px), regnet fra linjerne
 // - fri tekst (uden for kasser) får luft over sig (0-31 px), så grundlinjen står på linjen. Grundlinjen måles pr. skrift, størrelse og linjehøjde (rod A), den antages ikke
@@ -9,10 +9,7 @@
 // Indmaden i knapper, links, felter og tekst er dele af elementet. Andet, der er en del af et element, markeres data-del.
 // Motoren måler samlet og skriver samlet (to-tre layoutberegninger pr. kørsel), så siden ikke bliver træg.
 const Blod = (() => {
-  const q = new URLSearchParams(location.search).get('blod');
-  if (q === '1' || q === '0') lager.gem('blod', q === '1');
-  const til = !!lager.hent('blod', false);
-  document.documentElement.classList.toggle('blod', til);
+  document.documentElement.classList.add('blod');
   const MR = [8, 16, 24, 32, 48, 64]; // mellemrummets størrelser
   const css = v => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(v)) || 0;
   const mod = (a, m) => ((a % m) + m) % m;
@@ -127,7 +124,7 @@ const Blod = (() => {
   // Én kørsel: 1) nye elementer: margener aflæses og bliver til mellemrum, 2) motorens egne mål ryddes, 3) alt måles, 4) alt skrives
   let iGang = false; const set = new WeakSet(); // elementer, der er tjekket for forskydninger
   function laeg() {
-    if (!til || (typeof Tilpas !== 'undefined' && Tilpas.traek && Tilpas.traek())) return; // mens et felt trækkes i Designer, står siden stille (den lægges igen, når feltet slippes)
+    if ((typeof Tilpas !== 'undefined' && Tilpas.traek && Tilpas.traek())) return; // mens et felt trækkes i Designer, står siden stille (den lægges igen, når feltet slippes)
     const t0 = performance.now(); iGang = true; listeHusk = new WeakMap();
     // et eftersyn uden at rydde: det, modellen ikke forudså, rettes med det, der mangler
     nyBn = false;
@@ -282,18 +279,16 @@ const Blod = (() => {
   // Børnene i flowet. display: contents tæller ikke selv: dens børn står i beholderens flow.
   const flad = beh => [...beh.children].filter(x => !(beh.tagName === 'DETAILS' && !beh.open && x.tagName !== 'SUMMARY')).flatMap(x => getComputedStyle(x).display === 'contents' ? flad(x) : [x]); // en lukket details viser kun sin summary
   let plan;
-  const igen = () => { if (!til) return; cancelAnimationFrame(plan); plan = requestAnimationFrame(laeg); };
+  const igen = () => { cancelAnimationFrame(plan); plan = requestAnimationFrame(laeg); };
   const UDEN = '.mellemrum, .plads, .rk-pil, #tp-sikker, #toast, #ure, #hjaelper, #hjaelper-vis, #gitter, #tp-pladser, .h-boble';
   const nyt = n => n.nodeType === 1 && !n.matches(UDEN);
   const vagt = new MutationObserver(recs => { if (iGang) return; if (recs.some(r => [...r.addedNodes, ...r.removedNodes].some(nyt))) { nyeNoder = true; igen(); } });
-  if (til) {
+  {
     vagt.observe(document.body, { childList: true, subtree: true });
     let rt; addEventListener('resize', () => { nyeNoder = true; igen(); clearTimeout(rt); rt = setTimeout(() => { nyeNoder = true; igen(); }, 300); }); // ny bredde: gitre og rækker kan skifte form, og bjælken lægger sig om lidt efter
     if (document.fonts) { document.fonts.ready.then(igen); document.fonts.addEventListener('loadingdone', () => { for (const k in base) delete base[k]; nyeNoder = true; igen(); }); }
     if (window.ResizeObserver) addEventListener('DOMContentLoaded', () => { const ro = new ResizeObserver(igen); ['#app', '.top', '#nav', '#ure'].forEach(q => { const e = document.querySelector(q); if (e) ro.observe(e); }); }); // også det over siden: flytter det sig, flytter linjerne
   }
-  // Kontakten i Værkstedet: siden genindlæses, så intet fra den anden regel bliver hængende
-  const saet = v => { lager.gem('blod', !!v); const u = new URL(location.href); u.searchParams.delete('blod'); location.replace(u.href); setTimeout(() => location.reload(), 50); };
-  const ret = () => { if (!til) return; nyeNoder = true; laeg(); }; // Designer: «Vis afvigelser» lægger hele siden forfra først
-  return { til: () => til, igen, laeg, ret, saet, tid: () => sidst, tider: () => tider, antal: () => antal, MR };
+  const ret = () => { nyeNoder = true; laeg(); }; // Designer: «Vis afvigelser» lægger hele siden forfra først
+  return { til: () => true, igen, laeg, ret, tid: () => sidst, tider: () => tider, antal: () => antal, MR };
 })();
