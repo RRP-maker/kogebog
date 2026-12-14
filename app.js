@@ -79,6 +79,7 @@ async function api(sti, { method = 'GET', body, flet } = {}, igen = false) {
 // ---------- Typer ----------
 const OPSKRIFT_KAT = ['Hovedret', 'Forret', 'Salat', 'Dessert', 'Tilbehør', 'Drikke']; // faste forslag til opskrifters kategori. Man kan altid skrive en ny.
 // Kategoriens farve (style.css, --kat-…). Egne kategorier får «andet». Navnet står altid ved siden af farven.
+const katIkon = k => ({ hovedret: 'gryde', forret: 'tomat', salat: 'skaal', dessert: 'kage', 'tilbehør': 'broed', drikke: 'kande' }[String(k || '').trim().toLowerCase()] || 'gryde'); // ikonet i en ret uden billede (udkast 2)
 const katKl = k => 'kat kat-' + ({ hovedret: 'hovedret', forret: 'forret', salat: 'salat', dessert: 'dessert', 'tilbehør': 'tilbehoer', drikke: 'drikke' }[String(k || '').trim().toLowerCase()] || 'andet');
 const OPSKRIFT_KOEKKEN = ['Dansk', 'Italiensk', 'Asiatisk', 'Spansk', 'Mexicansk', 'Fransk', 'Indisk', 'Amerikansk', 'Græsk', 'Mellemøstlig']; // faste forslag til køkken. Man kan altid skrive et nyt.
 const TYPER = {
@@ -591,6 +592,7 @@ async function route() {
       if (b === 'privatliv') return await (c === 'slet' ? Privatliv.slet() : Privatliv.side());
       if (b === 'beskeder') return await Privatliv.beskeder();
       if (b === 'venner') return await Deling.venner();
+      if (b === 'person' && c) return await Deling.personSide(c);
       if (b === 'boern') return await (c ? Boern.barn(c) : Boern.liste());
       location.replace('#/profil'); return;
     }
@@ -619,38 +621,61 @@ async function route() {
 window.addEventListener('hashchange', route);
 
 // ---------- Forside ----------
+// Udkast 2 (2.56.0): ugens madplan øverst og fire fliser med samme farve som bjælkens punkter. Favoritterne står i Opskrifter (stjernen).
+const flise = (href, bf, ikon, titel, under, tpid, ekstra = '') => `<a class="kort flise" style="--bf:var(${bf})" data-tpid="${tpid}" href="${href}"${ekstra}>${ik(ikon)}<strong>${titel}</strong><small id="${tpid}-u" data-tpdata>${under}</small></a>`;
 async function forside() {
   const id = visning;
   app.innerHTML = `<h1 class="forsidetitel">Hvad skal vi lave?</h1>
-    <nav class="faner">
-      <a class="fane f1" href="#/opskrifter"><span aria-hidden="true">${ik('gryde')}</span>Opskrifter</a>
-      <a class="fane f3" href="#/tips"><span aria-hidden="true">${ik('paere')}</span>Tips</a>
-    </nav>
-    <div id="fs-beskeder"></div>
-    <h2>Favoritter</h2>
-    <div id="favoritter"><p class="lille henter-sen">Henter…</p></div>`;
+    <a class="kort fs-uge" id="fs-uge" data-tpid="fs-uge" href="#/forslag/madplan"><span class="fs-uge-hoved"><span>Madplan · denne uge</span><span class="fs-se">Se alle</span></span><span class="lille henter-sen">Henter…</span></a>
+    <div class="fliser" data-tpid="fs-fliser">
+      ${flise('#/opskrifter', '--ik-gryde', 'gryde', 'Opskrifter', '&nbsp;', 'fs-opskrifter')}
+      ${flise('#/forslag/madplan', '--ik-mynte', 'kalender', 'Madplan', '&nbsp;', 'fs-madplan')}
+      ${flise('#/tips', '--ik-smoer', 'paere', 'Tips', 'Fra husstanden', 'fs-tips')}
+      ${flise('#/forslag/madplan', '--ik-rosa', 'kurv', 'Indkøb', '&nbsp;', 'fs-indkoeb', ' data-mp="koeb"')}
+    </div>
+    <div id="fs-beskeder"></div>`;
   Hjaelper.side([
-    { tekst: 'Se her! Tryk på Opskrifter, når du vil finde en ret.', maal: 'forside|opskrifter', bev: 'salto' },
-    { tekst: 'Her er Tips. Det er små råd til køkkenet.', maal: 'forside|tips', bev: 'skridt' },
-    { tekst: 'Dine favoritter står her. Tryk på stjernen i en opskrift.', maal: 'forside|favoritter', bev: 'rul' }]);;
+    { tekst: 'Her er ugens madplan. Tryk for at se hele planen.', maal: 'fs-uge', bev: 'skridt' },
+    { tekst: 'Tryk på Opskrifter, når du vil finde en ret.', maal: 'fs-opskrifter', bev: 'salto' },
+    { tekst: 'Her er Tips. Det er små råd til køkkenet.', maal: 'fs-tips', bev: 'skridt' },
+    { tekst: 'Indkøb viser, hvad du mangler at købe til madplanen.', maal: 'fs-indkoeb', bev: 'hop' }]);
   tilfoejTilHjem();
   if (Konto.aktivId()) beskedKort(id);
-  const [fav, ops, bil] = await Promise.all([Profil.favoritter(), api('opskrifter?select=id,titel,kategori,koekken,svaerhed,tid_minutter&order=titel'), Billeder.hentForsider()]);
+  await Profil.klar;
+  const hus = Profil.viste()[0] || null, saet = (tpid, t) => { const e = $(`#${tpid}-u`); if (e) e.textContent = t; };
+  api('opskrifter?select=id').then(r => { if (id === visning) saet('fs-opskrifter', r.length ? `${r.length} ${r.length === 1 ? 'ret' : 'retter'}` : 'Ingen endnu'); }).catch(e => console.error(e)); // hurtigt, mens madplanen regnes ud
+  let st = null, fejl = false;
+  try { st = hus ? await Madplan.status(hus) : null; } catch (e) { console.error(e); fejl = true; }
   if (id !== visning) return;
-  // «Mine favoritter» og en gruppe pr. vist husstand (med navnet, når man er i flere).
-  const af = rader => { const s = new Set(rader.map(f => f.opskrift_id)); return ops.filter(o => s.has(o.id)); };
-  const alleFav = new Set(fav.map(f => f.opskrift_id)), kort = liste => liste.map(r => opskriftKort(r, { fav: alleFav.has(r.id), bil: bil[r.id] })).join('');
-  const m = af(fav.filter(Profil.erMin));
-  const grupper = Profil.viste().map(h => [h, af(fav.filter(f => f.husstand_id === h))]).filter(([, l]) => l.length);
-  $('#favoritter').innerHTML = (m.length ? `<h3>Mine favoritter</h3>${kort(m)}` : '') + grupper.map(([h, l]) => `<h3>Husstandens favoritter${Profil.flere() ? ` · <span data-tpdata>${esc(Profil.husNavn(h))}</span>` : ''}</h3>${kort(l)}`).join('')
-    || '<p class="tomt">Du har ingen favoritter endnu. Tryk på «Min favorit» eller «Husstandens favorit» i en opskrift.</p>';
+  saet('fs-madplan', !hus ? 'Kræver en husstand' : !st ? '' : st.planlagt ? `${st.planlagt} ${st.planlagt === 1 ? 'dag' : 'dage'} planlagt` : 'Ingen dage planlagt');
+  saet('fs-indkoeb', !st ? '' : st.mangler ? `${st.mangler} ${st.mangler === 1 ? 'vare mangler' : 'varer mangler'}` : 'Intet at købe');
+  const uge = $('#fs-uge'); if (!uge) return;
+  const titel = hus && Profil.flere() ? `Madplan · <span data-tpdata>${esc(Profil.husNavn(hus))}</span>` : 'Madplan · denne uge';
+  let krop;
+  if (!hus) { uge.href = '#/profil/husstande'; krop = '<span class="fs-i-dag">Madplanen hører til en husstand. Tryk for at oprette eller finde din.</span>'; }
+  else if (!st) krop = `<span class="fs-i-dag">${fejl ? 'Madplanen kunne ikke hentes. Tryk for at prøve igen.' : ''}</span>`;
+  else {
+    const fra = st.iDag > 0 ? Math.min(st.iDag - 1, Math.max(0, st.dage.length - 5)) : 0, vis = st.dage.slice(fra, fra + 5);
+    const dag = (d, i) => `<span class="fs-dag${i === st.iDag ? ' i-dag' : ''}"${i === st.iDag ? ' aria-current="date"' : ''}>${i === st.iDag ? '<span class="boble" aria-hidden="true"></span>' : ''}<small>${d.dato ? d.dato.toLocaleDateString('da-DK', { weekday: 'short' }).slice(0, 3) : 'dag'}</small><b>${d.dato ? d.dato.getDate() : i + 1}</b></span>`;
+    const idag = st.iDag >= 0 ? st.dage[st.iDag] : null, f = st.dage[0];
+    const tekst = !st.planlagt ? 'Ingen retter endnu. Tryk for at lave en madplan.'
+      : idag ? (idag.retter.length ? `I dag: ${esc(idag.retter.join(' og '))}` : 'I dag: ingen ret')
+      : f.dato && f.dato > new Date() ? `Planen starter ${esc(f.dato.toLocaleDateString('da-DK', { weekday: 'long', day: 'numeric', month: 'long' }))}.`
+      : f.dato ? 'Madplanen er slut. Tryk for at lave en ny.' : f.retter.length ? `Dag 1: ${esc(f.retter.join(' og '))}` : 'Tryk for at se madplanen.';
+    krop = (st.planlagt ? `<span class="fs-dage">${vis.map((d, j) => dag(d, fra + j)).join('')}</span>` : '') + `<span class="fs-i-dag" data-tpdata>${tekst}</span>`;
+  }
+  uge.innerHTML = `<span class="fs-uge-hoved"><span>${titel}</span><span class="fs-se">Se alle</span></span>${krop}`;
 }
+// Flisen «Mine opskrifter» (Profil) åbner Opskrifter med filteret «Mine»
+document.addEventListener('click', e => { const v = e.target.closest && e.target.closest('a[data-vis]'); if (v) FIL = { vis: v.dataset.vis }; }, true);
+// Kortet «Beskeder» (udkast 2): på Profil altid, på forsiden kun når noget venter på ens svar
+const beskedLink = (under, tpid) => `<a class="kort pr-besked" data-tpid="${tpid}" href="#/profil/beskeder">${ik('brev')}<span class="pr-besked-t"><strong>Beskeder</strong><small data-tpdata>${esc(under)}</small></span><span class="pil" aria-hidden="true">${ik('frem')}</span></a>`;
 // Kortet «Beskeder» på forsiden (sidekort S6): kun når noget venter på ens svar (venneanmodninger og tilbud om opskrifter). Intet tal på fanen.
 async function beskedKort(id) {
   const [t, v] = await Promise.all([Privatliv.tilbud().catch(() => []), Deling.hentVenner().catch(() => null)]);
   const n = t.length + (v ? v.til_mig.length : 0), el = $('#fs-beskeder');
   if (id !== visning || !el || !n) return;
-  el.innerHTML = `<a class="knap pr-link fs-beskeder" data-tpid="forside-beskeder" href="#/profil/beskeder"><span class="pr-link-i">${ik('gryde')}</span><span class="pr-link-t">Beskeder<small data-tpdata>${n === 1 ? 'Noget venter på dit svar' : `${n} ting venter på dit svar`}</small></span></a>`;
+  el.innerHTML = beskedLink(n === 1 ? 'Noget venter på dit svar' : `${n} ting venter på dit svar`, 'forside-beskeder');
 }
 // iPhone/iPad i en browser (ikke som app på hjemmeskærmen): Hjælperen viser, hvordan man lægger Kogebog på hjemmeskærmen. Én gang pr. gang siden åbnes.
 let hjemVist = false;

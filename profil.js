@@ -91,12 +91,12 @@ const Profil = (() => {
     if (!id) { klarOK(); return; }
     const hent = (async () => {
       const [pr, ko, ro] = await Promise.all([
-        api(`profiler?id=eq.${enc(id)}&select=navn,ikon,oprettet`), api(`konti?id=eq.${enc(id)}&select=indstillinger,status,voksen_fra,pause_fra`),
+        api(`profiler?id=eq.${enc(id)}&select=navn,ikon,oprettet,brugernavn`), api(`konti?id=eq.${enc(id)}&select=indstillinger,status,voksen_fra,pause_fra`),
         api('roller?select=rolle'), hentHusstande()]);
       P.rolle = ro.some(r => r.rolle === 'udvikler') ? 'udvikler' : null;
       if (ko[0]) P.konto = { status: ko[0].status, voksen_fra: ko[0].voksen_fra, pause_fra: ko[0].pause_fra, oprettet: pr[0] && pr[0].oprettet };
       if (pr[0]) {
-        P.navn = pr[0].navn; P.ikon = pr[0].ikon; navne[id] = pr[0].navn;
+        P.navn = pr[0].navn; P.ikon = pr[0].ikon; P.brugernavn = pr[0].brugernavn || ''; navne[id] = pr[0].navn;
         const k = Konto.aktiv();
         if (k && (k.navn !== pr[0].navn || k.ikon !== pr[0].ikon)) { Konto.gemProfil(pr[0]); navIkon(); }
       }
@@ -152,30 +152,34 @@ const Profil = (() => {
     if (k) await Promise.all([Privatliv.tilbud().then(t => { tilbud = t; }), Anmeld.hent().then(m => { anm = m; }), Deling.hentVenner().then(v => { ven = v; }),
       TipForslag.svar().then(s => { svar = s; }), erVoksen() ? Boern.hent().then(b => { boern = b; }) : Promise.resolve()].map(p => p.catch(e => console.error(e))));
     const n = tilbud.length + (ven ? ven.til_mig.length : 0);
-    const venter = n ? (n === 1 ? 'Noget venter på dit svar' : `${n} ting venter på dit svar`) : Anmeld.antal(anm) || svar.length ? 'Svar og afgørelser' : '';
-    const venTekst = !ven ? '' : !ven.maa_venner ? 'Kræver lov fra en forælder' : ven.venner.length ? `${ven.venner.length} ${ven.venner.length === 1 ? 'ven' : 'venner'}` : 'Find venner, og del opskrifter';
-    const v = valgt(), husnavne = flere() ? `Viser ${v === 'alle' ? 'alle husstande' : husNavn(v)}` : P.husstande.map(h => h.navn).join(', ');
+    const venter = n ? `${n} venter på dit svar` : Anmeld.antal(anm) || svar.length ? 'Svar og afgørelser' : 'Ingen venter på dit svar';
+    const venTekst = !ven ? '' : !ven.maa_venner ? 'Kræver lov' : ven.venner.length ? `${ven.venner.length} ${ven.venner.length === 1 ? 'ven' : 'venner'}` : 'Find venner';
+    const v = valgt(), husTekst = !P.husstande.length ? 'Ingen endnu' : flere() ? (v === 'alle' ? 'Alle husstande' : husNavn(v)) : P.husstande[0].navn;
+    const rk = (href, ikon, tekst, under, tpid) => `<a class="pr-rk" data-tpid="${tpid}" href="${href}">${ik(ikon)}<span class="pr-rk-t"><span>${esc(tekst)}</span>${under ? `<small>${esc(under)}</small>` : ''}</span><span class="pil" aria-hidden="true">${ik('frem')}</span></a>`;
     app.innerHTML = `${Ikoner.tilbage('#/')}
-      <h2>Profil</h2>
+      <h1>Profil</h1>
       ${k ? `<section class="kort pr-kort" data-tpid="pr-kort">
-          <div class="pr-top"><span class="pr-ikon" aria-hidden="true">${ik(ikon)}</span>
-            <div class="pr-navn"><strong data-tpdata>${esc(navn || 'Ny konto')}</strong><span class="lille" id="pr-mail" data-tpdata>&nbsp;</span></div></div>
+          <div class="pr-top"><span class="avatar" aria-hidden="true">${ik(ikon)}</span>
+            <div class="pr-navn"><strong class="pr-navnet" data-tpdata>${esc(navn || 'Ny konto')}</strong>${P.brugernavn ? `<small data-tpdata>@${esc(P.brugernavn)}</small>` : ''}<small id="pr-mail" data-tpdata>&nbsp;</small></div></div>
+          <p class="lille">Din mail ses kun af dig.${erVoksen() ? '' : ' Du er under 15 år, så din forælder kan se dine opskrifter. <a href="#/om/boern">Læs mere</a>.'}</p>
           <button type="button" class="knap tilpas" data-tpid="pr-tilpas" data-h="profilTilpas">${ik('blyant')} Tilpas navn og ikon</button>
         </section>
-        <p class="lille">Din mail ses kun af dig.${erVoksen() ? '' : ' Du er under 15 år, så din forælder kan se dine opskrifter. <a href="#/om/boern">Læs mere</a>.'}</p>
-        <a class="knap" data-tpid="pr-skift" href="#/profil/konti">${ik('person')} Skift konto</a>`
+        ${beskedLink(venter, 'pr-beskeder')}
+        <div class="fliser" data-tpid="pr-fliser">
+          ${flise('#/profil/husstande', '--ik-mynte', 'hus', 'Husstande', esc(husTekst), 'pr-husstande')}
+          ${flise('#/profil/venner', '--ik-himmel', 'venner', 'Venner', esc(venTekst), 'pr-venner')}
+          ${flise('#/opskrifter', '--ik-gryde', 'gryde', 'Mine opskrifter', 'Private og delte', 'pr-mine', ' data-vis="mine"')}
+          ${flise('#/profil/konti', '--ik-rosa', 'laas', 'Konti', 'På denne enhed', 'pr-konti')}
+        </div>`
       : `<p class="lille">Du er ikke logget ind. Kogebogen kræver en konto.</p>
         <a class="knap hoved" data-tpid="pr-log-ind" href="#/log-ind">${ik('laasop')} Log ind</a>`}
-      <div class="pr-liste">
-        ${venter ? link('#/profil/beskeder', 'gryde', 'Beskeder', venter, 'pr-beskeder') : ''}
-        ${k ? link('#/profil/husstande', 'hus', 'Husstande', husnavne || 'Du er ikke med i en husstand endnu', 'pr-husstande') : ''}
-        ${k ? link('#/profil/venner', 'person', 'Venner', venTekst, 'pr-venner') : ''}
-        ${boern.length ? link('#/profil/boern', 'hoene', 'Børn', Boern.underTekst(boern), 'pr-boern') : ''}
-        ${link('#/profil/konti', 'laas', 'Konti på denne enhed', '', 'pr-konti')}
-        ${link('#/profil/indstillinger', 'tandhjul', 'Indstillinger', 'Udseende, lyde og hjælperen', 'pr-indstillinger')}
-        ${k ? link('#/profil/privatliv', 'hent', 'Privatliv og data', 'Hent dine data, slet konto', 'pr-privatliv') : ''}
-        ${k && erUdvikler() ? link('#/vaerksted', 'designer', 'Værkstedet', 'Designer og anmeldelser', 'pr-vaerksted') : ''}
-        ${link('#/om', 'hjaelp', 'Om Kogebogen', 'Vilkår, privatliv og kontakt', 'pr-om')}
+      <div class="kort pr-rk-liste" data-tpid="pr-liste">
+        ${boern.length ? rk('#/profil/boern', 'hoene', 'Børn', Boern.underTekst(boern), 'pr-boern') : ''}
+        ${k ? '' : rk('#/profil/konti', 'laas', 'Konti på denne enhed', '', 'pr-konti')}
+        ${rk('#/profil/indstillinger', 'tandhjul', 'Indstillinger', 'Udseende, lyde og hjælperen', 'pr-indstillinger')}
+        ${k ? rk('#/profil/privatliv', 'hent', 'Privatliv og data', 'Hent dine data, slet konto', 'pr-privatliv') : ''}
+        ${k && erUdvikler() ? rk('#/vaerksted', 'designer', 'Værkstedet', 'Designer og anmeldelser', 'pr-vaerksted') : ''}
+        ${rk('#/om', 'hjaelp', 'Om Kogebogen', 'Vilkår, privatliv og kontakt', 'pr-om')}
       </div>`;
     if (k) Konto.bruger().then(u => { const e = $('#pr-mail'); if (e && u && u.email) e.textContent = u.email; }).catch(() => {});
   }
@@ -188,23 +192,33 @@ const Profil = (() => {
         <p class="fejlboks" id="pr-fejl" role="alert" hidden></p>
         <label for="pr-navn">Navn</label><small id="pr-navn-hint">Din husstand og dine venner ser navnet og ikonet.</small>
         <input id="pr-navn" type="text" autocomplete="nickname" autocapitalize="words" maxlength="40" value="${esc(P.navn || k.navn || '')}" aria-describedby="pr-navn-hint">
+        <label for="pr-bn">Brugernavn (valgfrit)</label><small id="pr-bn-hint">Så kan andre finde netop dig, fx @mette.k. 3-20 tegn: små bogstaver, tal, punktum og bundstreg.</small>
+        <p class="fejlboks" id="pr-bn-fejl" role="alert" hidden></p>
+        <input id="pr-bn" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="21" value="${P.brugernavn ? '@' + esc(P.brugernavn) : ''}" aria-describedby="pr-bn-hint pr-bn-fejl">
         ${ikonValg(P.ikon || k.ikon)}
         <div class="rakke"><button class="knap annuller" type="button" data-tpid="fortryd" data-h="lukArk">Annuller</button><button class="knap gem" data-tpid="gem" type="submit">${ik('tjek')} Gem</button></div>
       </form>`);
     $('.ark-bag', d).addEventListener('click', lukArk);
-    const felt = $('#pr-navn', d), fejlBoks = $('#pr-fejl', d);
+    const felt = $('#pr-navn', d), fejlBoks = $('#pr-fejl', d), bn = $('#pr-bn', d), bnFejl = $('#pr-bn-fejl', d);
+    const bnNorm = () => bn.value.trim().replace(/^@/, '').toLowerCase();
+    const bnVis = t => { bnFejl.textContent = t || ''; bnFejl.hidden = !t; if (t) bn.setAttribute('aria-invalid', 'true'); else bn.removeAttribute('aria-invalid'); };
+    const bnTjek = async () => { const v = bnNorm(); if (!v || v === P.brugernavn) { bnVis(''); return true; } // tjekkes, når feltet forlades (2.55.0: brugernavn_tjek)
+      try { const t = await api('rpc/brugernavn_tjek', { method: 'POST', body: { navn: v } }); bnVis(t || ''); return !t; } catch (e) { console.error(e); return true; } };
+    bn.addEventListener('blur', bnTjek);
     const fejl = t => { fejlBoks.textContent = t; fejlBoks.hidden = false; felt.setAttribute('aria-invalid', 'true'); felt.focus(); };
     $('#pr-form', d).addEventListener('submit', async e => {
       e.preventDefault(); fejlBoks.hidden = true; felt.removeAttribute('aria-invalid');
       const navn = felt.value.trim().replace(/\s+/g, ' '), ikon = ($('input[name=ikon]:checked', d) || {}).value;
       if (!navn) return fejl('Skriv dit navn.');
       if (!ikon) return fejl('Vælg et ikon.');
+      if (!(await bnTjek())) { bn.focus(); return; }
+      const brugernavn = bnNorm() || null;
       const knap = e.submitter || $('[type=submit]', d); knap.disabled = true;
       try {
-        await api(`profiler?id=eq.${enc(Konto.aktivId())}`, { method: 'PATCH', body: { navn, ikon } });
-        P.navn = navn; P.ikon = ikon; navne[Konto.aktivId()] = navn; Konto.gemProfil({ navn, ikon }); navIkon();
+        await api(`profiler?id=eq.${enc(Konto.aktivId())}`, { method: 'PATCH', body: { navn, ikon, brugernavn } });
+        P.navn = navn; P.ikon = ikon; P.brugernavn = brugernavn || ''; navne[Konto.aktivId()] = navn; Konto.gemProfil({ navn, ikon }); navIkon();
         lukArk(); toast('Gemt'); if (location.hash === '#/profil') side();
-      } catch (err) { console.error(err); knap.disabled = false; fejl(ingenNet(err) ? 'Ingen forbindelse. Tjek nettet, og prøv igen.' : 'Det blev ikke gemt. Prøv igen om lidt.'); }
+      } catch (err) { console.error(err); knap.disabled = false; if (/brugernavn/i.test(err.message || '')) { bnVis(Deling.svarTekst(err)); bn.focus(); return; } fejl(ingenNet(err) ? 'Ingen forbindelse. Tjek nettet, og prøv igen.' : 'Det blev ikke gemt. Prøv igen om lidt.'); }
     });
   }
 

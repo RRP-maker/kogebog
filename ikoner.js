@@ -40,6 +40,17 @@ const Ikoner = (() => {
     fuldskaerm: `<path d="M4.5 9.5v-5h5M14.5 4.5h5v5M19.5 14.5v5h-5M9.5 19.5h-5v-5" stroke-width="2"/>`,
     lilleskaerm: `<path d="M9.5 4.5v5h-5M19.5 9.5h-5v-5M14.5 19.5v-5h5M4.5 14.5h5v5" stroke-width="2"/>`,
     deltrin:`<path d="M6 5v8a2 2 0 0 0 2 2h10M14.5 11.5 18 15l-3.5 3.5"/>`,
+    // Nye sider (udkast 2, fase 7 i 2.56.0): godkendt af Rasmus 14. dec.
+    brev: `<rect x="3.5" y="6" width="17" height="12.5" rx="2.5" fill="var(--i1,var(--ik-smoer))"/><path d="M4.5 7.5l7.5 5.8 7.5-5.8"/>`,
+    byt: `<path d="M5 9h13M15 6l3 3-3 3M19 15H6M9 12l-3 3 3 3"/>`,
+    gitter: `<rect x="4" y="4" width="7" height="7" rx="2" fill="var(--i1,var(--ik-gryde))"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2" fill="var(--i1,var(--ik-gryde))"/>`,
+    hylder: `<rect x="3.5" y="4.5" width="5" height="6" rx="1.5" fill="var(--i1,var(--ik-gryde))"/><rect x="9.5" y="4.5" width="5" height="6" rx="1.5"/><path d="M15.5 4.5h3a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-3"/><rect x="3.5" y="13.5" width="5" height="6" rx="1.5"/><rect x="9.5" y="13.5" width="5" height="6" rx="1.5" fill="var(--i1,var(--ik-gryde))"/><path d="M15.5 13.5h3a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-3"/>`,
+    link: `<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>`,
+    liste: `<path d="M8 6.5h12M8 12h12M8 17.5h12"/><circle cx="4.5" cy="6.5" r="1.2" fill="currentColor"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor"/><circle cx="4.5" cy="17.5" r="1.2" fill="currentColor"/>`,
+    skaal: `<path d="M3.5 11.5h17a8.5 7.5 0 0 1-17 0z" fill="var(--i1,var(--ik-mynte))"/><path d="M8 11.5q-.5-4 3-5.5M12.5 11.5q1-3.8 4.5-4"/><path d="M9 19.5h6"/>`,
+    soeg: `<circle cx="10.5" cy="10.5" r="6" fill="var(--i1,var(--ik-himmel))"/><path d="M15 15l5 5"/>`,
+    venner: `<circle cx="15.5" cy="8" r="2.8" fill="var(--i2,var(--ik-mynte))"/><path d="M13.5 13.6c.6-.2 1.3-.3 2-.3 3 0 5 1.8 5.5 5.2"/><circle cx="9" cy="9" r="3.4" fill="var(--i1,var(--ik-himmel))"/><path d="M3 20c.5-3.8 2.9-5.6 6-5.6s5.5 1.8 6 5.6z" fill="var(--i1,var(--ik-himmel))"/>`,
+    verden: `<circle cx="12" cy="12" r="8.5" fill="var(--i1,var(--ik-himmel))"/><path d="M3.5 12h17M12 3.5c-3 3-3 14 0 17M12 3.5c3 3 3 14 0 17"/>`,
     // Profilikoner (profiler og husstande, fase 5): farm, køkken og bageri. Alle har et navn i PROFIL nedenfor.
     person: `<circle cx="12" cy="8.5" r="3.6" fill="var(--i1,var(--ik-himmel))"/><path d="M5 20c.6-4 3.4-6 7-6s6.400 2 7 6z" fill="var(--i1,var(--ik-himmel))"/>`,
     kage: `<path d="M5 12h14v6.500a1.500 1.500 0 0 1-1.500 1.500h-11A1.500 1.500 0 0 1 5 18.500z" fill="var(--i1,var(--ik-rosa))"/><path d="M5 12q1.750-2.200 3.500 0t3.500 0 3.500 0 3.500 0" fill="var(--i2,var(--ik-papir))"/><path d="M12 9.500V6.500"/><path d="M12 6.200q-1.300-1.200 0-2.600 1.300 1.400 0 2.600z" fill="var(--ik-smoer)"/>`,

@@ -11,7 +11,7 @@ const Deling = (() => {
     try { const j = JSON.parse(String(e.message).replace(/^\d+ /, '')); if (j && j.message && /^(42501|P0001)$/.test(j.code)) return j.message; } catch (x) { /* ikke JSON */ }
     return std;
   }
-  const person = (p, hoejre = '', tpid = 've-person') => `<li class="ko-top" data-tpid="${tpid}" data-tpinst="${esc(p.id)}"><span class="ko-ikon" aria-hidden="true">${ik(p.ikon || 'person')}</span><span class="pr-medlem-t"><strong data-tpdata>${esc(p.navn)}</strong>${p.brugernavn ? `<small data-tpdata>@${esc(p.brugernavn)}</small>` : ''}</span>${hoejre}</li>`;
+  const person = (p, hoejre = '', tpid = 've-person') => `<li class="ko-top" data-tpid="${tpid}" data-tpinst="${esc(p.id)}"><span class="ko-ikon" aria-hidden="true">${ik(p.ikon || 'person')}</span><span class="pr-medlem-t"><a class="pe-link" href="#/profil/person/${enc(p.id)}"><strong data-tpdata>${esc(p.navn)}</strong></a>${p.brugernavn ? `<small data-tpdata>@${esc(p.brugernavn)}</small>` : ''}</span>${hoejre}</li>`;
   const miniKnap = (h, v, tekst, kl = '', navn = '') => `<button type="button" class="knap mini${kl ? ' ' + kl : ''}" data-h="${h}" data-v="${esc(v)}"${navn ? ` aria-label="${esc(navn)}"` : ''}>${tekst}</button>`;
 
   // ---------- Et link med QR-kode og «Del» (invitation, venne-link, «Send til en person») ----------
@@ -90,9 +90,52 @@ ${tom ? find + mine : mine + find}`}`;
         : V.fra_mig.some(x => x.id === p.id) ? '<span class="lille">Venter på svar</span>'
         : V.til_mig.some(x => x.id === p.id) ? miniKnap('venSvar', 'ja:' + p.id, 'Ja tak', 'hoved', 'Ja tak til ' + p.navn)
         : miniKnap('venAnmod', p.id, 'Send anmodning', 'hoved', 'Send venneanmodning til ' + p.navn);
+      r.forEach(p => fundne.set(p.id, p));
       ud.innerHTML = r.length ? `<ul class="ko-liste pr-medlemmer">${r.map(p => person(p, status(p), 've-fundet')).join('')}</ul>`
         : '<p class="tomt">Ingen passer. Personen har måske ikke slået «Kan findes ved søgning» til. Send dit venne-link i stedet.</p>';
     });
+  }
+
+  // ---------- En andens profil (#/profil/person/<id>, udkast 2: «Mettes profil») ----------
+  // Tre tilstande: ikke venner, venner og i samme husstand. Kun personer, man må se (profilens RLS: kan_se_profil), eller som lige er fundet ved søgning.
+  const fundne = new Map(); // id -> { navn, ikon, brugernavn } fra den seneste søgning (en fremmed kan ikke hentes på id)
+  async function personSide(pid) {
+    const id = visning;
+    if (pid === mig()) { location.replace('#/profil'); return; }
+    henter();
+    let p, v, ops, delt;
+    try {
+      [p, v, ops, delt] = await Promise.all([api(`profiler?id=eq.${enc(pid)}&select=id,navn,ikon,brugernavn`).then(r => r[0] || fundne.get(pid) || null), hentVenner(),
+        api(`opskrifter?ejer=eq.${enc(pid)}&select=id,titel,kategori,koekken,husstand_id&order=titel`).catch(() => []), delte()]);
+    } catch (e) { console.error(e); if (id === visning) app.innerHTML = `${Ikoner.tilbage('#/profil/venner')}<p class="tekst">${svarTekst(e, 'Profilen kunne ikke hentes. Prøv igen om lidt.')}</p>`; return; }
+    if (id !== visning) return;
+    if (!p) { app.innerHTML = `${Ikoner.tilbage('#/profil/venner')}<h1>Profil</h1><p class="tekst">Du kan ikke se den her profil. Find personen under Venner, eller bed om et venne-link.</p><a class="knap" href="#/profil/venner">${ik('venner')} Venner</a>`; return; }
+    const navn = esc(p.navn), ven = v.venner.some(x => x.id === pid), venter = v.fra_mig.some(x => x.id === pid), spoerger = v.til_mig.some(x => x.id === pid);
+    const hus = Profil.alleHus().filter(h => (h.medlemmer || []).some(m => m.id === pid && m.godkendt)), styrer = Profil.alleHus().filter(h => h.styrer && !hus.includes(h));
+    const venskab = ven ? `<span class="ok">${ik('tjek')}I er venner</span>`
+      : venter ? `<span class="ok vent">${ik('ur')}Venter på svar</span>`
+      : spoerger ? `<button type="button" class="knap hoved" data-tpid="pe-ja" data-h="venSvar" data-v="ja:${esc(pid)}">${ik('tjek')} Ja tak</button><p class="lille">${navn} vil være venner med dig.</p>`
+      : v.maa_venner ? `<button type="button" class="knap hoved" data-tpid="pe-anmod" data-h="venAnmod" data-v="${esc(pid)}">Send anmodning</button>`
+      : '<p class="lille">Din forælder skal give lov, før du kan få venner.</p>';
+    const husstand = hus.length ? `<span class="ok">${ik('tjek')}I bor sammen</span><p class="lille" data-tpdata>${esc(hus.map(h => h.navn).join(', '))}</p>`
+      : styrer.length ? `${styrer.map(h => `<button type="button" class="knap" data-tpid="pe-inviter" data-h="profilInviter" data-v="${esc(h.id)}">Invitér til ${styrer.length > 1 ? esc(h.navn) : 'min husstand'}</button>`).join('')}<p class="lille">Du får et link, som du sender til ${navn}.</p>`
+      : '<p class="lille">Kun voksne i en husstand kan invitere.</p>';
+    const alle = new Map(hus.length ? [] : ops.map(o => [o.id, o])); // i samme husstand ser I alle hinandens opskrifter i Opskrifter: her står kun det, der er delt uden for husstanden
+    delt.filter(o => o.ejer === pid && !alle.has(o.id)).forEach(o => alle.set(o.id, { ...o, laast: o.begraenset }));
+    const ret = o => `<a class="pe-ret" data-tpid="pe-ret" href="#/opskrifter/${o.id}"><span class="thumb ${o.kategori ? katKl(o.kategori) : 'kat kat-andet'}" aria-hidden="true">${ik(katIkon(o.kategori))}</span>
+      <span class="ret-t"><span data-tpdata>${esc(o.titel || 'Uden titel')}</span>${o.kategori ? `<small class="kt" data-tpdata>${esc([o.kategori, o.koekken].filter(Boolean).join(' · '))}</small>` : ''}</span>
+      <span class="pil" aria-hidden="true">${ik(o.laast ? 'laas' : 'frem')}</span></a>`;
+    app.innerHTML = `${Ikoner.tilbage('#/profil/venner')}
+      <section class="kort pr-kort" data-tpid="pe-kort"><div class="pr-top"><span class="avatar" aria-hidden="true">${ik(p.ikon || 'person')}</span>
+        <div class="pr-navn"><h1 class="pr-navnet" data-tpdata>${navn}</h1>${p.brugernavn ? `<small data-tpdata>@${esc(p.brugernavn)}</small>` : ''}</div></div></section>
+      <div class="par" data-tpid="pe-par">
+        <div class="kort flise" style="--bf:var(--ik-himmel)" data-tpid="pe-venskab"><span class="fl-hoved">${ik('venner')}<strong>Venskab</strong></span>${venskab}</div>
+        <div class="kort flise" style="--bf:var(--ik-mynte)" data-tpid="pe-husstand"><span class="fl-hoved">${ik('hus')}<strong>Husstand</strong></span>${husstand}</div>
+      </div>
+      <h2>Opskrifter</h2>
+      ${hus.length ? `<p class="lille">I bor sammen, så I ser alle hinandens opskrifter under <a href="#/opskrifter">Opskrifter</a>.</p>` : ''}
+      ${alle.size ? `<p class="lille">Delt med dig</p><div class="kort pe-liste" data-tpid="pe-liste">${[...alle.values()].map(ret).join('')}</div>`
+        : hus.length ? '' : `<p class="tomt">${navn} har ikke delt opskrifter med dig endnu.</p>`}`;
   }
 
   // ---------- Landingssider for links (#/ven/<token>, #/del/<token>) ----------
@@ -297,7 +340,7 @@ ${tom ? find + mine : mine + find}`}`;
       try {
         const s = await api('rpc/ven_anmod', { method: 'POST', body: { profil: el.dataset.v } });
         await hentVenner();
-        el.outerHTML = `<span class="lille">${s === 'venner' ? 'Ven' : 'Venter på svar'}</span>`;
+        if (location.hash.startsWith('#/profil/person/')) route(); else el.outerHTML = `<span class="lille">${s === 'venner' ? 'Ven' : 'Venter på svar'}</span>`;
         toast(s === 'venner' ? 'I er nu venner' : 'Anmodningen er sendt');
       } catch (e) { console.error(e); el.disabled = false; fejlbesked(svarTekst(e)); }
     },
@@ -347,5 +390,5 @@ ${tom ? find + mine : mine + find}`}`;
     hvemKanSe() { if (S && S.r) hvemArk(S.r); }
   });
 
-  return { venner, landing, linkArk, linje, delte, begraenset, begraensetSide, svarTekst, hentVenner };
+  return { venner, landing, linkArk, linje, delte, begraenset, begraensetSide, svarTekst, hentVenner , personSide };
 })();

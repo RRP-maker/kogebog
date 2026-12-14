@@ -128,7 +128,7 @@ const Blod = (() => {
     const t0 = performance.now(); iGang = true; listeHusk = new WeakMap();
     // et eftersyn uden at rydde: det, modellen ikke forudså, rettes med det, der mangler
     nyBn = false;
-    try { laeg0(); for (let i = 0; i < 6 && laeg0(true); i++); radier(); } finally { vagt.takeRecords(); iGang = false; } // eftersyn, til intet ændres (Safari lægger kasser om i flere trin og har brug for flere end to)
+    try { laeg0(); for (let i = 0; i < 6 && laeg0(true); i++); radier(); } finally { vagt.takeRecords(); iGang = false; document.documentElement.classList.remove('b-maaler'); } // eftersyn, til intet ændres (Safari lægger kasser om i flere trin og har brug for flere end to)
     if (nyBn && typeof Tilpas !== 'undefined' && Tilpas.igen) Tilpas.igen();
     if (typeof Raekke !== 'undefined') Raekke.igen(); // pilene følger rækkerne, når motoren har flyttet dem
     if (typeof Glid !== 'undefined') Glid.alle(document, false); // og glasmarkeringen følger det valgte, som motoren kan have flyttet (uden straks: en boble, der er ved at glide, glider videre)
@@ -189,6 +189,7 @@ const Blod = (() => {
     if (!efter) document.querySelectorAll('[data-bop], [data-bh], [data-bw], [data-bra]').forEach(x => { delete x.dataset.bop; delete x.dataset.bh; delete x.dataset.bw; delete x.dataset.bra; x.style.removeProperty('--b-op'); x.style.removeProperty('--b-h'); x.style.removeProperty('--b-w'); });
     if (nye0) husk = new WeakMap(); const t2 = performance.now();
     // 3) mål og regn: y er positionen nu, S er det, der er lagt til over elementet i denne kørsel
+    document.documentElement.classList.add('b-maaler'); // mål uden hover- og trykskalering (ellers voksede en knap, man holdt musen over, ved hver kørsel)
     const skriv = [], l0 = css('--l0'), R = css('--raekke') || 32, T = css('--trin') || 8;
     const main = document.getElementById('app'), mr = main.getBoundingClientRect(), mcs = getComputedStyle(main);
     const top0 = mr.top + scrollY + parseFloat(mcs.paddingTop) + parseFloat(mcs.borderTopWidth);
@@ -199,9 +200,10 @@ const Blod = (() => {
     const rad = (x, cs, r, S, O, linje, fri) => {
       const grid = /grid/.test(cs.display), linjer = grid || cs.flexWrap !== 'nowrap', born = [...x.children].map(c => [c, getComputedStyle(c)]).filter(([c, cc]) => slags(c, cc));
       const rk = born.map(([c]) => c.getBoundingClientRect()), indTop = r.top + parseFloat(cs.borderTopWidth) + parseFloat(cs.paddingTop);
-      // linjerne (i et gitter eller en ombrudt række) tages oppefra, og det, en linje vokser, skubber de næste ned
+      // linjerne (i et gitter eller en ombrudt række) tages oppefra, og det, en linje vokser, skubber de næste ned.
+      // En række, der ikke ombrydes, er én linje (2.56.0: før fik hvert barn sin egen, og en tæller blev lagt i trappe).
       const lin = [];
-      born.map((b, i) => i).sort((a, b) => rk[a].top - rk[b].top).forEach(i => { const l = linjer && lin.find(L => Math.abs(rk[L[0]].top - rk[i].top) < 2); if (l) l.push(i); else lin.push([i]); });
+      born.map((b, i) => i).sort((a, b) => rk[a].top - rk[b].top).forEach(i => { const l = lin.find(L => !linjer || Math.abs(rk[L[0]].top - rk[i].top) < 2); if (l) l.push(i); else lin.push([i]); });
       let A = 0;
       for (const L of lin) {
         const top = linjer ? Math.min(...L.map(i => rk[i].top)) : indTop, SL = S + A;
@@ -263,6 +265,7 @@ const Blod = (() => {
     const ark = document.querySelector('#ark .ark-kort');
     if (ark) { const ar = ark.getBoundingClientRect(), acs = getComputedStyle(ark); walk(ark, 0, false, mod(ar.top + scrollY + parseFloat(acs.borderTopWidth) + parseFloat(acs.paddingTop), T), 0); }
     document.querySelectorAll('#nav > *, #nav a, #nav button').forEach(x => noegle(x, side));
+    document.documentElement.classList.remove('b-maaler');
     const t3 = performance.now();
     // 4) skriv (og tæl, hvad der faktisk ændres: eftersynet stopper, når intet ændres)
     let aendret = 0;
