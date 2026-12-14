@@ -2,6 +2,14 @@
 
 Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
 
+## 2.53.1 · Fase 4: rettelser efter prøven på iPhone
+- **Radier inde i kort (motoren, `radier` i `blod.js`):** et hjørne, der står i et hjørne af sin ramme (nærmere end rammens dobbelte radius), får `max(8, R/2, R − afstand)`. Andre hjørner beholder deres egen. Knapper får samme radius på alle hjørner. Piller og cirkler, der ikke er knapper (kontakter, chips, runde knapper), beholder formen. Fx billede og «Lav retten» i opskriftskortet 12, «Begge» i søgefeltet 12, rettene i madplanens dagkort 12 (yderste hjørner). Afvigelse fra planen: bunden er halvdelen af rammens radius (video 2's flade del), ikke 8, så knapper ikke bliver kantede. De faste CSS-formler for kort og ark er fjernet.
+- **Kapslen er en ramme, der står stille** (`kapsel` i `app.js`): chipsene ligger i `.kapsel-rul`, som ruller og tones ud. Rammen er en pille (64 px) og omfavner pilene: pilen (48) står 8 px inde. Chippen er selv tryk-fladen (48 px), pillen man ser er 40. Motoren lægger en vandret rulle-række som én kasse (børnene får nøgler og hele trin i bredden), ellers voksede kapslen ved hvert eftersyn.
+- **Pilene blader:** frem gør den første chip, man ikke ser helt, til den første, man ser. Tilbage omvendt.
+- **Glasboblen glider igen**, når man skifter kategori. Motoren kaldte `Glid.alle` med `straks`.
+- **«Favoritter» er en rund stjerne** (`.favstjerne`, `aria-label="Kun favoritter"`), lige så høj som rækkerne.
+- **Ikke prøvet:** Safari. På iPhone stod «Afrikansk» under de andre chips i køkkenrækken. Det er ikke genskabt i Chrome. Se efter, om det er væk med den nye kapsel.
+
 ## 2.53.0 · Gitter og designer, fase 4: komponentregler og kendte fejl
 - **Knapper (valg 6, kun `?blod=1`):** sidepadding `(højde − 1cap) / 2`, ikoner `1lh` høje med negativ margen, så ikonets luft til kanten er den lodrette luft. Afstand ikon–tekst `max(py, px − (1lh − 1cap)/2)`. Tekst i knapper ombrydes ikke (`nowrap`); rudeknapperne ved 1024 px ombryder i stedet som række. Formlerne er læst fra video og prøvet i Chrome, ikke i Safari.
 - **Radius (valg 8):** alle 120 `border-radius` i `style.css` peger nu på sættet (0, 8, 12, 16, 24, 32, pille), for alle (forskelle på 2-6 px). `--kort-r` 24, `--felt-r` 12. Med blød regel: indre radius `max(8, ydre − afstand − kant)`: opskriftskortets billede 8, billedmenuen 32 med knapper 24, kort og palettens knapper i arket 16, bundbjælken en pille med pille-knapper. Pille-knapper i arkets top beholder pillen (video 2's undtagelse).

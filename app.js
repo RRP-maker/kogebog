@@ -146,7 +146,7 @@ const Glid = (() => {
     if (!b) { b = document.createElement('span'); b.className = 'glidboble'; b.setAttribute('aria-hidden', 'true'); b.innerHTML = '<span></span>'; gruppe.prepend(b); straks = true; }
     gruppe.classList.add('glid-klar');
     if (!aktiv || aktiv.offsetParent !== gruppe) { b.classList.remove('vist'); return; } // skjult (fx Tilpas) eller ikke i gruppen
-    const chip = aktiv.classList.contains('chip'), ind = chip ? 2 : 0; // chippens flade sidder 2 px inde foroven og forneden
+    const chip = aktiv.classList.contains('chip'), ind = chip ? parseFloat(getComputedStyle(aktiv, '::before').top) || 0 : 0; // chippens flade (::before) sidder lidt inde foroven og forneden
     b.classList.toggle('straks', !!straks || !b.classList.contains('vist'));
     b.style.transform = `translate(${aktiv.offsetLeft}px, ${aktiv.offsetTop + ind}px)`;
     b.style.width = aktiv.offsetWidth + 'px'; b.style.height = (aktiv.offsetHeight - 2 * ind) + 'px';
@@ -756,10 +756,12 @@ async function liste(type, maal = app) {
   if (L.koekken && !koek.includes(L.koekken)) L.koekken = '';
   const valg = (id, h, navn, alle, liste, nu) => `<select id="${id}" data-hs="${h}" aria-label="${navn}"><option value="">${alle}</option>${liste.map(k => `<option${k === nu ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select>`;
   const soegKnap = `<button type="button" class="knap mini soeg-omfang" data-tpid="soeg-omfang" data-h="soegSkift" aria-label="Søg i: ${SOEG[L.soeg][0]}. Tryk for at skifte.">${SOEG[L.soeg][0]}</button>`;
-  const favChip = `<button type="button" class="chip${L.kunFav ? ' valgt' : ''}" data-tpid="kun-favoritter" data-h="kunFav" aria-pressed="${L.kunFav}">${ik('stjerne')} Favoritter</button>`;
+  // «Favoritter» er en rund stjerne, lige så høj som rækkerne. En kapsel er en ramme, der står stille, med en rulle-del indeni: kun chipsene ruller og tones ud (Raekke).
+  const favChip = `<button type="button" class="favstjerne${L.kunFav ? ' valgt' : ''}" data-tpid="kun-favoritter" data-h="kunFav" aria-pressed="${L.kunFav}" aria-label="Kun favoritter">${ik(L.kunFav ? 'stjerne' : 'stjerne0')}</button>`;
+  const kapsel = indhold => `<div class="kapsel"><div class="kapsel-rul" data-glid=".chip.valgt">${indhold}</div></div>`;
   // Søg og filtrer (opdatering 6, profiler fase 10): Alle, Mine, Husstanden og Delt med mig i én kapsel. «Favoritter» står foran kategorierne (i ruden for sig, under valgfelterne).
-  const egneChip = `<div class="filter filter-egne" data-tpid="bjaelke-egne" role="group" aria-label="Vis opskrifter"><div class="kapsel" data-glid=".chip.valgt">${VIS.map(k =>
-    `<button type="button" class="chip${L.vis === k ? ' valgt' : ''}" data-tpid="vis-${k}" data-h="visFilter" data-v="${k}" aria-pressed="${L.vis === k}">${esc(visNavn(k))}</button>`).join('')}</div></div>`;
+  const egneChip = `<div class="filter filter-egne" data-tpid="bjaelke-egne" role="group" aria-label="Vis opskrifter">${kapsel(VIS.map(k =>
+    `<button type="button" class="chip${L.vis === k ? ' valgt' : ''}" data-tpid="vis-${k}" data-h="visFilter" data-v="${k}" aria-pressed="${L.vis === k}">${esc(visNavn(k))}</button>`).join(''))}</div>`;
   // Søgefeltet og «Begge / Navn / Ingredienser» hænger sammen i ét felt: valgene sidder lige under søgefeltet
   // Søgefeltet er én glasrække (felt M): skrivefeltet og en knap, der skifter mellem Begge, Navn og Ingredienser
   const soeg = `${egneChip}<div class="soegblok"><input id="soeg" data-tpid="soeg" type="search" placeholder="${SOEG[L.soeg][1]}" aria-label="Søg i opskrifter" autocomplete="off" value="${esc(fil.qr || '')}">${soegKnap}</div>`;
@@ -779,8 +781,8 @@ async function liste(type, maal = app) {
       ${type === 'tips' ? `<a class="knap" data-tpid="tips-claude" href="#/tipsimport">${ik('gnist')} Tilføj med Claude</a>` : ''}
     </div>
     ${type === 'opskrifter' && rader.length ? `${soeg}
-      ${kat.length ? `<div class="filter" data-r="kat" data-tpid="bjaelke-kategori" role="group" aria-label="Kategori">${favChip}<div class="kapsel" data-glid=".chip.valgt"><button class="chip${L.kat ? '' : ' valgt'}" data-h="kat" data-v="">Alle</button>${kat.map(k => `<button class="chip ${katKl(k)}${k === L.kat ? ' valgt' : ''}" data-h="kat" data-v="${esc(k)}">${esc(k)}</button>`).join('')}</div></div>` : ''}
-      ${koek.length ? `<div class="filter" data-r="koekken" data-tpid="bjaelke-koekken" role="group" aria-label="Køkken"><div class="kapsel" data-glid=".chip.valgt"><button class="chip${L.koekken ? '' : ' valgt'}" data-tpid="koekken-alle" data-h="koekken" data-v="">Alle køkkener</button>${koek.map(k => `<button class="chip${k === L.koekken ? ' valgt' : ''}" data-h="koekken" data-v="${esc(k)}">${esc(k)}</button>`).join('')}</div></div>` : ''}` : ''}`;
+      ${kat.length ? `<div class="filter" data-r="kat" data-tpid="bjaelke-kategori" role="group" aria-label="Kategori">${favChip}${kapsel(`<button class="chip${L.kat ? '' : ' valgt'}" data-h="kat" data-v="">Alle</button>${kat.map(k => `<button class="chip ${katKl(k)}${k === L.kat ? ' valgt' : ''}" data-h="kat" data-v="${esc(k)}">${esc(k)}</button>`).join('')}`)}</div>` : ''}
+      ${koek.length ? `<div class="filter" data-r="koekken" data-tpid="bjaelke-koekken" role="group" aria-label="Køkken">${kapsel(`<button class="chip${L.koekken ? '' : ' valgt'}" data-tpid="koekken-alle" data-h="koekken" data-v="">Alle køkkener</button>${koek.map(k => `<button class="chip${k === L.koekken ? ' valgt' : ''}" data-h="koekken" data-v="${esc(k)}">${esc(k)}</button>`).join('')}`)}</div>` : ''}` : ''}`;
   maal.innerHTML = `${hoved}
     <div id="liste"${type === 'opskrifter' ? ' class="oplist"' : ''}></div>`;
   Glid.alle(maal);
@@ -1587,7 +1589,7 @@ const H = {
     Glid.saet(el.parentNode, el);
     tegnListe();
   },
-  kunFav(el) { L.kunFav = !L.kunFav; el.classList.toggle('valgt', L.kunFav); el.setAttribute('aria-pressed', L.kunFav); tegnListe(); },
+  kunFav(el) { L.kunFav = !L.kunFav; el.classList.toggle('valgt', L.kunFav); el.setAttribute('aria-pressed', L.kunFav); el.innerHTML = ik(L.kunFav ? 'stjerne' : 'stjerne0'); tegnListe(); },
   kat(el) {
     L.kat = el.dataset.v;
     el.parentNode.querySelectorAll('.chip[data-h=kat]').forEach(c => c.classList.toggle('valgt', c === el));

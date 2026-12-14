@@ -26,9 +26,11 @@ const Blod = (() => {
   // Hvilken slags element: kol (beholder, der lægges indeni), boks (pyntet beholder, fx et kort: på trin og lagt indeni), tekst, kasse eller raekke (børnene står side om side). null: ikke i flowet.
   let husk = new WeakMap(), nyeNoder = true; // slags pr. element: gemmes, til siden får nye elementer eller ny bredde
   function slags(el, cs) { let v = husk.get(el); if (v === undefined) { v = slags0(el, cs); husk.set(el, v); } return v; }
+  const ruller = cs => /auto|scroll/.test(cs.overflowX) && /flex/.test(cs.display) && !/column/.test(cs.flexDirection) && cs.flexWrap === 'nowrap';
   function slags0(el, cs) {
     if (el.matches(SKIP) || cs.display === 'none' || ude(cs) || !el.getClientRects().length) return null;
     if (el.classList.contains('mellemrum') || el.classList.contains('plads') || el.matches(KONTROL)) return 'kasse';
+    if (ruller(cs)) return 'kasse'; // en række, der ruller vandret: indholdet flyttes af rulningen, så motoren lægger rækken som én kasse (børnene får stadig nøgler)
     const enKol = /grid/.test(cs.display) && cs.gridTemplateColumns.trim().split(/\s+/).length === 1; // et gitter med én kolonne er en lodret liste
     if (/flex|grid/.test(cs.display) && tekstNoder(el)) return pyntet(cs) || pseudo(el) ? 'kasse' : 'tekst'; // ord direkte i en flex-boks: en tekstblok
     if (/flex|grid/.test(cs.display)) return ((/flex/.test(cs.display) && /column/.test(cs.flexDirection)) || enKol) && !tekstNoder(el) ? (pyntet(cs) ? 'boks' : 'kol') : 'raekke';
@@ -96,6 +98,32 @@ const Blod = (() => {
       forrige = mb;
     }
   }
+  // Indre radius (valg 8): et hjørne, der står i et hjørne af sin ramme (nærmere end rammens dobbelte radius), får rammens radius minus afstanden (mindst halvdelen af rammens og mindst 8 px), så de deler midtpunkt. Andre hjørner beholder deres egen.
+  // En knap får samme radius på alle hjørner (den skal være symmetrisk). Piller og cirkler, der ikke er knapper (kontakter, chips, runde knapper), beholder deres form. Rammen er nærmeste pyntede forfader med radius.
+  const HJ = ['TopLeft', 'TopRight', 'BottomLeft', 'BottomRight'], HJCSS = ['border-top-left-radius', 'border-top-right-radius', 'border-bottom-left-radius', 'border-bottom-right-radius'];
+  function radier() {
+    for (const x of document.querySelectorAll('[data-brad]')) { HJCSS.forEach(k => x.style.removeProperty(k)); delete x.dataset.brad; } // motorens egne radier ryddes først
+    const ramme = new Map();
+    for (const rod of roedder()) for (const el of rod.querySelectorAll('*')) {
+      if (el.matches(SKIP) || el.closest('.glidboble, .rk-pil, .mellemrum')) continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || /fixed|sticky/.test(cs.position) || !(pyntet(cs) || /^(IMG|PICTURE|VIDEO|CANVAS)$/.test(el.tagName))) continue;
+      const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
+      let f = el.parentElement, F = null; while (f && !F) { F = ramme.get(f); f = f.parentElement; }
+      const halv = Math.min(r.width, r.height) / 2;
+      let rad = HJ.map(k => Math.min(parseFloat(cs['border' + k + 'Radius']) || 0, halv));
+      const knap = el.matches('.knap, a.knap'), pille = Math.min(...rad) >= halv - 1;
+      if (F && (knap || !pille)) {
+        const [R, RR] = F, dl = r.left - R.left, dr = R.right - r.right, dt = r.top - R.top, db = R.bottom - r.bottom;
+        const ny = [[dl, dt], [dr, dt], [dl, db], [dr, db]].map(([dx, dy], i) => { const g = Math.max(dx, dy); return dx > -.5 && dy > -.5 && RR[i] > .5 && g < 2 * RR[i] - .5 ? Math.max(8, RR[i] / 2, RR[i] - g) : null; /* video 2: koncentrisk, men aldrig under halvdelen af rammens radius, og op til dobbelt afstand, derefter sin egen */ });
+        if (ny.some(v => v !== null)) {
+          const v = knap ? HJ.map(() => Math.min(...ny.filter(x => x !== null))) : ny.map((x, i) => x === null ? rad[i] : x);
+          if (v.some((x, i) => Math.abs(Math.min(x, halv) - rad[i]) > .5)) { v.forEach((x, i) => el.style.setProperty(HJCSS[i], x + 'px')); el.dataset.brad = ''; rad = v.map(x => Math.min(x, halv)); }
+        }
+      }
+      if (rad.some(x => x > .5)) ramme.set(el, [r, rad]);
+    }
+  }
   // Én kørsel: 1) nye elementer: margener aflæses og bliver til mellemrum, 2) motorens egne mål ryddes, 3) alt måles, 4) alt skrives
   let iGang = false; const set = new WeakSet(); // elementer, der er tjekket for forskydninger
   function laeg() {
@@ -103,10 +131,10 @@ const Blod = (() => {
     const t0 = performance.now(); iGang = true; listeHusk = new WeakMap();
     // et eftersyn uden at rydde: det, modellen ikke forudså, rettes med det, der mangler
     nyBn = false;
-    try { laeg0(); for (let i = 0; i < 6 && laeg0(true); i++); } finally { vagt.takeRecords(); iGang = false; } // eftersyn, til intet ændres (Safari lægger kasser om i flere trin og har brug for flere end to)
+    try { laeg0(); for (let i = 0; i < 6 && laeg0(true); i++); radier(); } finally { vagt.takeRecords(); iGang = false; } // eftersyn, til intet ændres (Safari lægger kasser om i flere trin og har brug for flere end to)
     if (nyBn && typeof Tilpas !== 'undefined' && Tilpas.igen) Tilpas.igen();
     if (typeof Raekke !== 'undefined') Raekke.igen(); // pilene følger rækkerne, når motoren har flyttet dem
-    if (typeof Glid !== 'undefined') Glid.alle(document, true); // og glasmarkeringen følger det valgte, som motoren kan have flyttet
+    if (typeof Glid !== 'undefined') Glid.alle(document, false); // og glasmarkeringen følger det valgte, som motoren kan have flyttet (uden straks: en boble, der er ved at glide, glider videre)
     sidst = performance.now() - t0; antal++;
   }
   let sidst = 0, antal = 0, tider = [];
@@ -183,7 +211,7 @@ const Blod = (() => {
         let gl = 0, ny = 0; // linjens nederste kant før og efter
         for (const i of L) {
           const [c, cc] = born[i], rc = rk[i], sc = slags(c, cc), off = rc.top - top;
-          noegle(c, side);
+          noegle(c, side); if (sc === 'kasse' && ruller(cc)) { noegleIndeni(c); rulBredder(c); }
           let d = 0, g = 0;
           if (sc === 'tekst' && fri) { // tekst i en række (fx «Vis hjælperen» ved en kontakt): grundlinjen på linjen
             const b = rc.top + scrollY - ty(c) + SL + parseFloat(cc.borderTopWidth) + parseFloat(cc.paddingTop) + grundlinje(cc);
@@ -212,7 +240,8 @@ const Blod = (() => {
         noegle(x, side);
         const r = x.getBoundingClientRect(), y = r.top + scrollY - ty(x) + S + acc;
         if (s === 'kol') { acc += walk(x, S + acc, fri, O, linje); continue; }
-        if (s === 'tekst') noegleIndeni(x); // også mærker og lister inde i en tekstblok kan vælges i Designer (fase 3)
+        if (s === 'tekst') noegleIndeni(x);
+        if (s === 'kasse' && ruller(cs)) { noegleIndeni(x); rulBredder(x); } // også mærker og lister inde i en tekstblok kan vælges i Designer (fase 3)
         if (s === 'tekst' && fri) {
           const b = y + parseFloat(cs.borderTopWidth) + parseFloat(cs.paddingTop) + grundlinje(cs);
           const em = egenM(x, cs), d = ret(mod(linje - b, R), R, em);
@@ -230,6 +259,7 @@ const Blod = (() => {
       }
       return acc;
     };
+    const rulBredder = x => { for (const c of x.children) { const cc = getComputedStyle(c); if (!slags(c, cc) || c.matches('svg, img')) continue; const w = c.getBoundingClientRect().width, wr = op(w, T); if (wr - w > .5) skriv.push([c, 'w', wr]); } }; // i en rulle-række: hvert barn er hele trin bredt, så de står på gitteret side om side
     const noegleIndeni = x => { for (const c of x.children) { if (c.matches(SKIP) || c.matches('svg, img')) continue; const d = getComputedStyle(c).display; if (d !== 'inline' && d !== 'none' && d !== 'contents') noegle(c, side); noegleIndeni(c); } };
     const raster = mod(top0, R), linje = mod(raster + l0 - 1, R); // linjen ligger --l0 under rækkens top: grundlinjen står oven på den
     walk(main, 0, true, mod(top0, T), linje);

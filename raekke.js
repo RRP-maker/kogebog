@@ -18,6 +18,16 @@ const Raekke = (() => {
   }
   const T = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--trin')) || 8;
   const paaTrin = (x, sc) => Math.max(0, Math.min(sc.scrollWidth - sc.clientWidth, Math.round(x / T()) * T())); // rækken står stille på et helt trin, så chipsene står på gitteret
+  // Pilene blader én side: frem gør den første, man ikke kan se helt, til den første, man ser (lige efter venstre pil). Tilbage gør den sidste, man ikke kan se helt, til den sidste, man ser.
+  function blad(sc, ret) {
+    const s = sc.getBoundingClientRect(), ud = parseFloat(sc.style.getPropertyValue('--ud-fuld')) || 0;
+    const fra = s.left + ud, til = s.right - ud; // det, der ses helt: mellem udtoningerne
+    const born = [...sc.children].filter(c => !c.matches('.glidboble, .rk-pil') && c.getBoundingClientRect().width);
+    let x = sc.scrollLeft;
+    if (ret > 0) { const c = born.find(c => c.getBoundingClientRect().right > til + 1); if (c) x += c.getBoundingClientRect().left - fra; else x = sc.scrollWidth; }
+    else { const c = [...born].reverse().find(c => c.getBoundingClientRect().left < fra - 1); if (c) x += c.getBoundingClientRect().right - til; else x = 0; }
+    sc.scrollTo({ left: paaTrin(x, sc), behavior: rolig() ? 'auto' : 'smooth' });
+  }
   // Rul så et barn står i midten (kun vandret: siden flytter sig ikke)
   function midt(sc, el, glid) {
     const s = sc.getBoundingClientRect(), r = el.getBoundingClientRect();
@@ -28,9 +38,8 @@ const Raekke = (() => {
     const p = { v: pil('v'), h: pil('h') };
     reg.set(sc, p); sc.classList.add('raekke-rul');
     sc.after(p.v, p.h);
-    const skridt = () => Math.max(120, sc.clientWidth * .8);
-    p.v.addEventListener('click', () => sc.scrollTo({ left: paaTrin(sc.scrollLeft - skridt(), sc), behavior: rolig() ? 'auto' : 'smooth' }));
-    p.h.addEventListener('click', () => sc.scrollTo({ left: paaTrin(sc.scrollLeft + skridt(), sc), behavior: rolig() ? 'auto' : 'smooth' }));
+    p.v.addEventListener('click', () => blad(sc, -1));
+    p.h.addEventListener('click', () => blad(sc, 1));
     sc.addEventListener('scroll', () => opdater(sc), { passive: true });
     sc.addEventListener('click', e => { const b = e.target.closest('button, a, label, [role=tab], .chip'); if (b && sc.contains(b)) requestAnimationFrame(() => { const v = sc.querySelector(VALGT); if (v) midt(sc, v.closest('.chip, button, a, label') || v, true); }); });
     if (ro) ro.observe(sc);
@@ -44,15 +53,22 @@ const Raekke = (() => {
     if (sc.nextElementSibling !== p.v) sc.after(p.v, p.h); // Designer har flyttet rækken: pilene går med
     const mer = sc.scrollWidth > sc.clientWidth + 1, x = sc.scrollLeft, maks = sc.scrollWidth - sc.clientWidth;
     const v = mer && x > 1, h = mer && x < maks - 1;
-    sc.style.setProperty('--ud-v', v ? 'var(--rk-ud)' : '0px'); sc.style.setProperty('--ud-h', h ? 'var(--rk-ud)' : '0px');
     p.v.hidden = !v; p.h.hidden = !h;
-    if (!v && !h) return;
-    const sr = sc.getBoundingClientRect(), kr = [...sc.children].map(c => c.getBoundingClientRect()).filter(r => r.height); // midt på det, der står i rækken (rækken kan have polstring til tryk-fladerne)
-    const o = kr.length ? Math.min(...kr.map(r => r.top)) - sr.top : 0, u = kr.length ? Math.max(...kr.map(r => r.bottom)) - sr.top : sc.offsetHeight;
-    const T = sc.offsetTop + (o + u - (v ? p.v : p.h).offsetHeight) / 2; // målt på en pil, der vises (en skjult er 0 høj)
-    p.v.style.top = p.h.style.top = T + 'px';
-    p.v.style.left = sc.offsetLeft + 'px';
-    p.h.style.left = (sc.offsetLeft + sc.offsetWidth - p.h.offsetWidth) + 'px';
+    if (!v && !h) { sc.style.setProperty('--ud-v', '0px'); sc.style.setProperty('--ud-h', '0px'); return; }
+    // Ligger rækken i en ramme (fx en kapsel), står pilene inde i rammens ender, lige langt fra kant og top, så rammen omfavner dem. Ellers i rækkens ender.
+    const ramme = rammeAf(sc), R = ramme.getBoundingClientRect(), pil = v ? p.v : p.h, P = pil.getBoundingClientRect(), op = (pil.offsetParent || document.body).getBoundingClientRect();
+    const ind = Math.max(0, (R.height - P.height) / 2), top = R.top + ind, ven = R.left + ind, hoe = R.right - ind - P.width;
+    const o = pil.offsetParent || document.body, ox = op.left + o.clientLeft - o.scrollLeft, oy = op.top + o.clientTop - o.scrollTop;
+    p.v.style.top = p.h.style.top = (top - oy) + 'px'; p.v.style.left = (ven - ox) + 'px'; p.h.style.left = (hoe - ox) + 'px';
+    // Udtoningen dækker indholdet under pilen og lidt til: den går fra rækkens kant til pilens inderste kant + et trin
+    const S = sc.getBoundingClientRect(), ud = Math.max(0, ven + P.width - S.left) + T();
+    sc.style.setProperty('--ud-fuld', ud + 'px');
+    sc.style.setProperty('--ud-v', v ? ud + 'px' : '0px'); sc.style.setProperty('--ud-h', h ? ud + 'px' : '0px');
+  }
+  // Rammen: forælderen, hvis den er pyntet (baggrund, kant eller skygge) og rækken er dens eneste element. Ellers rækken selv.
+  function rammeAf(sc) {
+    const f = sc.parentElement; if (!f || [...f.children].some(c => c !== sc && !c.classList.contains('rk-pil'))) return sc;
+    const cs = getComputedStyle(f); return cs.boxShadow !== 'none' || parseFloat(cs.borderTopWidth) > 0 || !/^(transparent|rgba\(.*,\s*0\))$/.test(cs.backgroundColor) ? f : sc;
   }
   function find() {
     if (!til()) return;

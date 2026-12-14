@@ -242,7 +242,7 @@ main > .knap.stor { align-self: stretch; }
 .tilbage:not(.fortryd) .ikon { width: 26px; height: 26px; }
 
 /* Søgning og filter */
-.filter { display: flex; gap: 8px; overflow-x: auto; padding: 12px 2px; margin: -12px -2px; height: 56px; scrollbar-width: none; }
+.filter { display: flex; align-items: center; gap: 8px; overflow: visible; padding: 12px 2px; margin: -12px -2px; height: 56px; }
 .filter::-webkit-scrollbar { display: none; }
 .filter { margin-bottom: -12px; margin-top: -12px; }
 .chip { flex: none; padding: 0 var(--chip-px); font-size: 20px; line-height: 32px; border: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; white-space: nowrap; }
@@ -1147,9 +1147,11 @@ body.tilpas-menu[data-side=lav] #nav .nav-knap { flex-direction: column; gap: 0;
 @media (min-width: 744px) { body:not(.ruder-vist) #liste.oplist { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Filtre: på smalle skærme ruller de vandret og toner ud i højre side, så man ser, at der er flere. På brede skærme står de på flere linjer. */
-.filter { padding-right: 34px; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); }
+/* .filter tones ikke længere ud: det gør rulle-delen i kapslen (.kapsel-rul) */
 @media (min-width: 744px) {
-  .filter { flex-wrap: wrap; height: auto; min-height: 56px; overflow: visible; gap: 0 8px; padding-right: 2px; -webkit-mask-image: none; mask-image: none; }
+  .filter { flex-wrap: wrap; height: auto; min-height: 56px; overflow: visible; gap: 0 8px; padding-right: 2px; }
+  .filter > .kapsel { height: auto; }
+  .filter.filter .kapsel-rul { flex-wrap: wrap; overflow: visible; -webkit-mask-image: none; mask-image: none; } /* dobbelt klasse: slår udtoningen nedenfor */
 }
 
 /* Opskriftssiden: stjernen står ved titlen, og «Slet» står for sig selv nederst */
@@ -1421,13 +1423,23 @@ input[type=range]:disabled { opacity: .5; cursor: default; }
 .soegblok #soeg, .soegblok input[type=search] { flex: 1; min-width: 0; height: 62px; margin: 0; padding: 0 12px; border: 0; border-radius: var(--r-0); background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; outline: 0; }
 .soeg-omfang { flex: none; min-width: 112px; padding: 0 10px; }
 /* Kategori og køkken: valgene står i én glaspille, og boblen glider hen under det valgte i kategoriens farve */
-.filter > .kapsel { position: relative; isolation: isolate; display: flex; flex: none; height: 32px; box-sizing: border-box; padding: 0 2px; border-radius: var(--r-16);
+.filter > .kapsel { position: relative; isolation: isolate; display: flex; flex: 0 1 auto; min-width: 0; height: 32px; box-sizing: border-box; padding: 0; border-radius: var(--r-16);
   background: var(--glas); border: 1px solid var(--glaskant); box-shadow: 0 1px 3px rgba(var(--skyg-rgb), .14), var(--glans); -webkit-backdrop-filter: var(--glasfilter); backdrop-filter: var(--glasfilter); }
 .kapsel .chip { height: 30px; line-height: 30px; padding: 0 14px; color: var(--blaek); }
 .kapsel .chip::before, .kapsel .chip.kat:not(.valgt)::before { background: transparent; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-.kapsel:not(.glid-klar) .chip.valgt { color: var(--paa-valgt); }
-.kapsel:not(.glid-klar) .chip.valgt::before { background: var(--valgt); }
+.kapsel-rul:not(.glid-klar) .chip.valgt { color: var(--paa-valgt); }
+.kapsel-rul:not(.glid-klar) .chip.valgt::before { background: var(--valgt); }
 .kapsel .chip.kat { --bf: var(--k); } .kapsel .chip:not(.kat) { --bf: var(--ik-himmel); }
+/* Kapslen er rammen og står stille. Rulle-delen indeni ruller og har glasboblen (opdatering 5, fase 4). Polstring foroven og forneden giver plads til chipsenes tryk-flader. */
+.kapsel-rul { position: relative; isolation: isolate; display: flex; flex: 1 1 auto; min-width: 0; padding: 6px 2px; margin: -6px 0; overflow-x: auto; scrollbar-width: none; border-radius: inherit; }
+.kapsel-rul::-webkit-scrollbar { display: none; }
+.filter:not(.filter-egne) .kapsel-rul { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); }
+/* «Kun favoritter»: en rund stjerne, lige så høj som kapslen */
+.favstjerne { position: relative; flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 50%; color: var(--blaek);
+  background: var(--glas); border: 1px solid var(--glaskant); box-shadow: 0 1px 3px rgba(var(--skyg-rgb), .14), var(--glans); -webkit-backdrop-filter: var(--glasfilter); backdrop-filter: var(--glasfilter); }
+.favstjerne::after { content: ""; position: absolute; inset: calc((32px - var(--tryk-min)) / 2); }
+.favstjerne .ikon { width: 20px; height: 20px; vertical-align: 0; }
+.favstjerne.valgt { background: var(--valgt); color: var(--paa-valgt); border-color: rgba(var(--lys-rgb), .35); }
 
 /* Opskriftskort (RecipeCard): billede på tre rækker, kategori og køkken, navnet, tid og sværhed. Hele kortet åbner opskriften; favorit og «Lav retten» ligger ovenpå. */
 .opskort { display: flex; flex-direction: column; }
@@ -1665,11 +1677,11 @@ button.link:focus-visible { outline: 3px solid var(--gryde); outline-offset: 2px
 .pr-medlemmer .ko-top > .lille { margin-left: auto; flex: none; }
 .opskort-privat svg { width: 1em; height: 1em; vertical-align: -0.125em; }
 .tf-liste { margin: 0; padding-left: 20px; }
-.filter-egne { -webkit-mask-image: none; mask-image: none; padding-right: 2px; } /* alle fire filtre skal kunne ses (gennemgang fund 4) */
+.filter-egne { padding-right: 2px; } /* alle fire filtre skal kunne ses (gennemgang fund 4) */
 .filter-egne .chip { padding-left: 10px; padding-right: 10px; }
 .deling-rakke { display: flex; flex-direction: row; align-items: center; gap: 8px; flex-wrap: wrap; }
 .deling-rakke .knap.mini { flex: none; }
-@media (max-width: 359px) { .filter-egne { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); padding-right: 34px; } } /* for smalt til fire: rul, og udtoningen viser, at der er mere */
+@media (max-width: 359px) { .filter-egne .kapsel-rul { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); } } /* for smalt til fire: rul, og udtoningen viser, at der er mere */
 
 /* ---------- Blød regel (opdatering 5, fase 2) ----------
    Kun når <html> har klassen blod (?blod=1 eller kontakten i Værkstedet › Designer). Layoutmotoren (blod.js) lægger elementerne på 8 px-gitteret.
@@ -1727,19 +1739,15 @@ body.tilpas [data-afvig] { outline: 3px solid var(--advarsel) !important; outlin
 .blod .knap > .ikon:last-child:not(:first-child) { margin-inline-end: calc((1cap - 1lh) / 2); }
 .blod .knap > .ikon:only-child { margin-inline: 0; }
 
-/* Radius (valg 8): indre radius = max(8 px, ydre − afstand − kant). Er afstanden lige så stor som den ydre radius, får det indre sin egen fra sættet. */
-.blod { --kort-afst: 16px; --ark-afst: 16px; } /* kortets kant + polstring (1 + 15) og arkets polstring til siden */
-.blod .opskort-bil { border-radius: max(var(--r-8), calc(var(--kort-r) - var(--kort-afst))); } /* 24 − 16 = 8 */
+/* Radius (valg 8): indre radius = max(8 px, ydre − afstand − kant). Motoren (radier i blod.js) sætter den på alt, der står i et hjørne af sin ramme. Her kun det, motoren ikke når: billedmenuens polstring og bundbjælken. */
 .blod .bil-menu { border-radius: var(--r-32); padding: 6px; } /* kant 2 + 6 = 8 */
 .blod .bil-menu .knap { border-radius: max(var(--r-8), calc(var(--r-32) - 8px)); } /* 32 − 8 = 24 */
-.blod .ark-kort :is(.kort, .tp-ramme, .tp-palette .knap) { border-radius: max(var(--r-8), calc(var(--ark-r) - var(--ark-afst))); } /* 32 − 16 = 16 */
 @media not all and (min-width: 1024px) and (hover: hover) and (pointer: fine) { /* bundbjælken (ikke sidebjælken): en pille, og knapperne indeni er piller med 1 px kant imellem */
   .blod #nav { border-radius: calc(var(--knap-h) / 2 + 1px); }
   .blod #nav :is(a, .nav-knap) { border-radius: max(var(--r-8), calc(var(--knap-h) / 2 + 1px - 1px)); }
 }
 
 /* Raekke (valg 9, raekke.js): skjult scrollbar, udtoning og pile kun i den retning, der er mere */
-.blod { --rk-ud: 40px; }
 .blod .raekke-rul { scrollbar-width: none; padding-right: 2px; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--ud-v, 0px), #000 calc(100% - var(--ud-h, 0px)), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 var(--ud-v, 0px), #000 calc(100% - var(--ud-h, 0px)), transparent 100%); }
 .blod .raekke-rul::-webkit-scrollbar { display: none; }
 .rk-pil { position: absolute; z-index: 3; display: grid; place-items: center; width: var(--tryk-min); height: var(--tryk-min); margin: 0; padding: 0; border-radius: 50%; color: var(--blaek); cursor: pointer; touch-action: manipulation;
@@ -1755,3 +1763,19 @@ body.tilpas [data-afvig] { outline: 3px solid var(--advarsel) !important; outlin
 .blod .rude-knapper { flex-wrap: wrap; } /* knapperne i listeruden: hellere to linjer end tekst, der klippes (sidepaddingen efter formlen er større end før) */
 .blod .rude-knapper > .hoved { min-width: auto; }
 .blod .filter { height: auto; } /* rækken er lige så høj som det, der står i den (kapslen er 56 px), så den kun scrolles vandret */
+
+/* Kapsel som ramme (fase 4, rettelse): en pille, så den omfavner pilene (pilen 48 px står 4 px inde: 28 − 4 = 24, en cirkel). Kun rulle-delens indhold tones ud. */
+.blod .filter > .kapsel { border-radius: var(--r-pille); }
+.blod .favstjerne { width: var(--kapsel-h, 56px); height: var(--kapsel-h, 56px); }
+.blod .favstjerne .ikon { width: 24px; height: 24px; }
+.blod .favstjerne::after { inset: 0; }
+.blod .kapsel-rul { padding: 0; margin: 0; } /* chipsene starter på kapslens trin. Ingen polstring: rulle-delen klipper, så chippen selv er tryk-fladen */
+.blod .kapsel .chip { height: var(--tryk-touch); line-height: var(--tryk-touch); } /* chippen er 48 px høj (tryk-fladen), og pillen, man ser, er 40 px midt i */
+.blod .kapsel .chip::before { inset: calc((var(--tryk-touch) - var(--chip-h)) / 2) 0; }
+.blod .kapsel .chip::after { display: none; }
+.blod { --kapsel-h: 64px; } /* kant 1 + 7 + chip 48 + 7 + kant 1: pillen (40) står 12 px inde, så 32 − 12 = 20 er chippens egen radius */
+.blod .filter > .kapsel { align-items: flex-start; padding-bottom: 7px; } /* rulle-delen strækkes ikke (ellers vokser kapslen ved hvert eftersyn) */
+.blod .mp-dagfelt .mp-plads { border-radius: var(--r-12); } /* gruppen af retter står 16 px inde i dagkortet (24): max(24 − 16, 24 / 2) = 12 på alle gruppens ydre hjørner, som motoren giver de nederste */
+.blod .mp-dagfelt .mp-plads + .mp-plads { border-top-left-radius: 0; border-top-right-radius: 0; }
+.blod .mp-dagfelt .mp-plads:has(+ .mp-plads) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.blod .kapsel-rul:not(.raekke-rul) { -webkit-mask-image: none; mask-image: none; } /* med blød regel tones kun ud, når der er mere (Raekke) */
