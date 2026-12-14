@@ -2,6 +2,15 @@
 
 Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
 
+## 2.55.0 · Fase 6: brugernavn og personsøgning
+- **Brugernavn** (`profiler.brugernavn`, migration `profiler_14_brugernavn`, `supabase/profiler/14-brugernavn.sql`): valgfrit og unikt, 3-20 tegn, a-z, tal, punktum og bundstreg, starter med et bogstav. Gemmes med små bogstaver og uden @, så «@Mette.K» bliver `mette.k`. Vagten `adgang.profil_vagt` giver én kort dansk fejl pr. regel. `brugernavn_tjek(navn)` svarer på det samme til feltet (når feltet forlades). Ti navne er reserveret (bl.a. kogebog, grydelil, rasmus, support). Ingen kan sætte en andens brugernavn (RLS).
+- **Afgjort af Rasmus 14. dec. (afviger fra planen):** børn kan også få et brugernavn, og et barn kan stadig findes ved søgning, når en voksen giver lov (som i dag). Planens «kun for voksne» og briefens «børn kan ikke findes» gælder derfor ikke.
+- **Personsøgning** (`profil_soeg`): finder navn eller brugernavn, svarer også med brugernavnet. Med @ forrest søges kun i starten af brugernavne. Et præcist brugernavn står først. Stadig kun dem, der selv har slået «Kan findes ved søgning» til (og børn med lov). Venner › Find viser `@brugernavn` under navnet.
+- **Sletning:** `adgang.slet_data` frigiver brugernavnet med det samme. `min_eksport()` er uændret: brugernavnet kommer med under `profil`.
+- **Privatlivsteksten og samtykketeksten** nævner brugernavnet. `SAMTYKKE_VERSION` er nu 2026-12-14. `Om.VERSION` er ikke skiftet: et valgfrit felt mere er ikke en væsentlig ændring, så voksne skal ikke acceptere igen (vurdering, ikke juridisk rådgivning).
+- **Testmatrix** (`14-testmatrix.sql`) kørt efter migrationen: 47 ok, 0 fejl. `get_advisors` (security): kun det kendte mønster (`brugernavn_tjek` kan kaldes af loggede ind, ikke af anon).
+- **Ikke i denne version:** feltet til at vælge brugernavn kommer på Din profil (fase 7) og Opret konto (fase 11). «Foreslå ikke retten i madplanen» venter på et svar (se 2.55.1).
+
 ## 2.54.0 · Gitter og designer, fase 5: omregning og blød regel for alle
 - **Blød regel for alle** (valg 13): layoutmotoren kører altid. `?blod=0`/`?blod=1` og kontakten «Blød regel (prøve)» i Værkstedet › Designer er fjernet (afgjort af Rasmus: kun én vej). En gammel indstilling på enheden ignoreres.
 - **Gemte pladser regnet om én gang** (valg 12, godkendt af Rasmus), med `supabase/rettelser/omregning-2026-12-14.sql`, alt eller intet: 32 gamle pixelplaceringer i `tilpasning.pos` (ingen låste) slettet, 23 rækker i `objekter` markeret `omregnet = 'begge'`, og to egne mellemrum gemt som rækker (1, 2) er nu 32 og 64 px. 24 af placeringerne var allerede regnet om, 7 hørte til nøgler, koden ikke bruger mere (`mp-dagfelt-en`…`seks`, `kort:Dag 2`), og én (`madplan`, bred) sendte feltet uden for skærmen. Ingen skriftstørrelser skulle regnes om.

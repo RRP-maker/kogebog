@@ -13,7 +13,7 @@ const Om = (() => {
   // ---------- Teksterne ----------
   const KORT = `<ul class="lille" data-tpdata>
       <li>Rasmus Refslund Pedersen driver Kogebogen som privatperson og er dataansvarlig.</li>
-      <li>Kogebogen gemmer din mail, dit navn og ikon, dine indstillinger og det, du laver: opskrifter, billeder, tips, varer, madplan og indkøb.</li>
+      <li>Kogebogen gemmer din mail, dit navn og ikon, dit brugernavn, hvis du vælger et, dine indstillinger og det, du laver: opskrifter, billeder, tips, varer, madplan og indkøb.</li>
       <li>Det bruges kun til, at appen virker for dig og dem, du deler med.</li>
       <li>Din husstand ser det, du deler med husstanden. Andre ser kun det, du selv deler med dem. Ingen ser din mail.</li>
       <li>Ingen reklamer, ingen sporing, intet salg af data. Data ligger hos Supabase i Sverige.</li>
@@ -26,7 +26,7 @@ const Om = (() => {
     <h3>Hvad gemmes, og hvorfor?</h3>
     <ul class="sl-liste">
       <li>Mail: til login og mails om din konto.</li>
-      <li>Navn og ikon: så din husstand og dine venner kan se, hvem du er.</li>
+      <li>Navn og ikon: så din husstand og dine venner kan se, hvem du er. Brugernavnet er valgfrit og gør det lettere at skelne to med samme navn.</li>
       <li>Indstillinger: så appen ser ens ud på alle dine enheder.</li>
       <li>Opskrifter, billeder, tips, varer, madplan, indkøb og venner: det er selve appen.</li>
       <li>Hvornår du sidst brugte appen: så konti, ingen bruger, kan slettes. Hvilke måneder du har brugt appen, tælles til rapporten om aktive brugere. Kun antallet gemmes, når måneden er slut.</li>
@@ -41,7 +41,7 @@ const Om = (() => {
     <ul class="sl-liste">
       <li>Husstanden: det, du deler med husstanden.</li>
       <li>Venner og bestemte personer: kun det, du deler med dem. Importerede opskrifter deles uden billedet fra kilden.</li>
-      <li>Andre brugere: dit navn og ikon, kun hvis du selv har slået «Kan findes ved søgning» til. Det er slået fra fra start.</li>
+      <li>Andre brugere: dit navn, brugernavn og ikon, kun hvis du selv har slået «Kan findes ved søgning» til. Det er slået fra fra start.</li>
       <li>Et tip, du foreslår til alle: Rasmus ser det, når du har foreslået det. Godkender han det, ser alle det uden dit navn.</li>
       <li>Forældre: et barn under 15 års opskrifter, også de private.</li>
       <li>Anmelder du noget, ser Rasmus dit navn og din mail. Ejeren af det, du anmelder, ser dem ikke.</li>
@@ -112,11 +112,11 @@ const Om = (() => {
     <h3>Er du i tvivl?</h3>
     <p class="tekst">Spørg din forælder, eller skriv til Rasmus: ${mailLink}.</p>`;
   // Det, forælderen siger ja til (valg 16). Skiftes teksten, så skift SAMTYKKE_VERSION: den gemmes med hvert samtykke (art. 7(1)).
-  const SAMTYKKE_VERSION = '2026-12-01';
+  const SAMTYKKE_VERSION = '2026-12-14'; // 14. dec.: brugernavn tilføjet
   const genitiv = n => /[sxz]$/i.test(n) ? n + "'" : n + 's';
   const SAMTYKKE = navn => { const n = esc(navn), g = esc(genitiv(navn)); return `
     <ul class="sl-liste" data-tpdata>
-      <li>${n} får sin egen konto. Kogebogen gemmer ${g} mail, navn og ikon og det, ${n} laver.</li>
+      <li>${n} får sin egen konto. Kogebogen gemmer ${g} mail, navn og ikon, et brugernavn, hvis ${n} vælger et, og det, ${n} laver.</li>
       <li>Du kan se alle ${g} opskrifter, også de private, indtil ${n} fylder 15.</li>
       <li>${n} kan ikke dele uden for husstanden, have venner, få opskrifter fra andre eller findes ved søgning, før en voksen giver lov. Det gør du og de andre voksne i ${g} husstande under Profil › Børn.</li>
       <li>Vil ${n} med i en ny husstand, skal en forælder sige ja.</li>

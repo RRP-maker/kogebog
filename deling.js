@@ -11,7 +11,7 @@ const Deling = (() => {
     try { const j = JSON.parse(String(e.message).replace(/^\d+ /, '')); if (j && j.message && /^(42501|P0001)$/.test(j.code)) return j.message; } catch (x) { /* ikke JSON */ }
     return std;
   }
-  const person = (p, hoejre = '', tpid = 've-person') => `<li class="ko-top" data-tpid="${tpid}" data-tpinst="${esc(p.id)}"><span class="ko-ikon" aria-hidden="true">${ik(p.ikon || 'person')}</span><span class="pr-medlem-t"><strong data-tpdata>${esc(p.navn)}</strong></span>${hoejre}</li>`;
+  const person = (p, hoejre = '', tpid = 've-person') => `<li class="ko-top" data-tpid="${tpid}" data-tpinst="${esc(p.id)}"><span class="ko-ikon" aria-hidden="true">${ik(p.ikon || 'person')}</span><span class="pr-medlem-t"><strong data-tpdata>${esc(p.navn)}</strong>${p.brugernavn ? `<small data-tpdata>@${esc(p.brugernavn)}</small>` : ''}</span>${hoejre}</li>`;
   const miniKnap = (h, v, tekst, kl = '', navn = '') => `<button type="button" class="knap mini${kl ? ' ' + kl : ''}" data-h="${h}" data-v="${esc(v)}"${navn ? ` aria-label="${esc(navn)}"` : ''}>${tekst}</button>`;
 
   // ---------- Et link med QR-kode og «Del» (invitation, venne-link, «Send til en person») ----------
@@ -55,9 +55,9 @@ const Deling = (() => {
       <button type="button" class="knap" data-tpid="ve-link" data-h="venneLink">${ik('person')} Vis dit venne-link</button>
       <h3>Find venner</h3>
       <label class="skift" for="ve-findes" data-tpid="ve-findes"><input type="checkbox" id="ve-findes"${v.kan_findes ? ' checked' : ''}${v.maa_findes || v.kan_findes ? '' : ' disabled'} aria-describedby="ve-findes-hint"> <span>Kan findes ved søgning</span></label>
-      <small id="ve-findes-hint">${v.kan_findes ? 'Andre kan finde dig, når de skriver dit navn. De ser kun navn og ikon.' : v.maa_findes ? 'Slår du det til, kan andre finde dig, når de skriver dit navn. De ser kun navn og ikon.' : 'Din forælder skal give lov, før andre kan finde dig.'}</small>
+      <small id="ve-findes-hint">${v.kan_findes ? 'Andre kan finde dig, når de skriver dit navn eller brugernavn. De ser kun navn, brugernavn og ikon.' : v.maa_findes ? 'Slår du det til, kan andre finde dig, når de skriver dit navn eller brugernavn. De ser kun navn, brugernavn og ikon.' : 'Din forælder skal give lov, før andre kan finde dig.'}</small>
       <form id="ve-soeg-form" role="search" novalidate>
-        <label for="ve-soeg">Søg efter navn</label><small id="ve-soeg-hint">Du finder kun dem, der selv har slået «Kan findes ved søgning» til.</small>
+        <label for="ve-soeg">Søg efter navn eller @brugernavn</label><small id="ve-soeg-hint">Du finder kun dem, der selv har slået «Kan findes ved søgning» til.</small>
         <div class="soegblok"><input id="ve-soeg" data-tpid="ve-soeg" type="search" autocomplete="off" maxlength="40" aria-describedby="ve-soeg-hint"><button type="submit" class="knap mini soeg-omfang" data-tpid="ve-soeg-knap">Søg</button></div>
       </form>
       <div id="ve-resultat" aria-live="polite"></div>`;
@@ -73,7 +73,7 @@ ${tom ? find + mine : mine + find}`}`;
       f.disabled = true;
       try {
         await api(`konti?id=eq.${enc(mig())}`, { method: 'PATCH', body: { kan_findes: f.checked } });
-        V.kan_findes = f.checked; $('#ve-findes-hint').textContent = f.checked ? 'Andre kan finde dig, når de skriver dit navn. De ser kun navn og ikon.' : 'Slår du det til, kan andre finde dig, når de skriver dit navn. De ser kun navn og ikon.'; toast(f.checked ? 'Andre kan nu finde dig ved søgning' : 'Ingen kan finde dig ved søgning');
+        V.kan_findes = f.checked; $('#ve-findes-hint').textContent = f.checked ? 'Andre kan finde dig, når de skriver dit navn eller brugernavn. De ser kun navn, brugernavn og ikon.' : 'Slår du det til, kan andre finde dig, når de skriver dit navn eller brugernavn. De ser kun navn, brugernavn og ikon.'; toast(f.checked ? 'Andre kan nu finde dig ved søgning' : 'Ingen kan finde dig ved søgning');
       } catch (e) { console.error(e); f.checked = !f.checked; fejlbesked(svarTekst(e, 'Det blev ikke gemt. Prøv igen om lidt.')); }
       f.disabled = !V.maa_findes && !f.checked;
     });
