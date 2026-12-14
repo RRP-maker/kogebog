@@ -15,7 +15,7 @@ const Gitter = (() => {
   const var_ = v => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(v)) || 0;
   const KONTROL = 'a, button, input, select, textarea, summary, img, svg, canvas, video, table, [role=button], .knap, .chip, .rund, .fane, .tilbage';
   const TRYK = 'a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=link]';
-  const SKIP = '#gitter, #tp-pladser, .tp-ark, #toast, #hjaelper, #hjaelper-vis, .h-boble, .plads, .mellemrum, script, style, template';
+  const SKIP = '.rk-pil, #gitter, #tp-pladser, .tp-ark, #toast, #hjaelper, #hjaelper-vis, .h-boble, .plads, .mellemrum, script, style, template';
   const pyntet = cs => cs.backgroundImage !== 'none' || !/^(transparent|rgba\(.*,\s*0\))$/.test(cs.backgroundColor) || parseFloat(cs.borderTopWidth) > 0 || cs.boxShadow !== 'none';
   const pseudo = el => { for (const p of ['::before', '::after']) { const c = getComputedStyle(el, p); if (c.content !== 'none' && c.position === 'absolute' && pyntet(c) && parseFloat(c.width) >= el.offsetWidth * .8) return true; } return false; }; // en flade tegnet med ::before
   const tekstNoder = el => [...el.childNodes].some(n => n.nodeType === 3 && n.nodeValue.trim());

@@ -17,7 +17,7 @@ const Blod = (() => {
   const css = v => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(v)) || 0;
   const mod = (a, m) => ((a % m) + m) % m;
   const op = (v, m) => { const r = mod(v, m); return r < .5 || r > m - .5 ? Math.round(v / m) * m : Math.ceil(v / m) * m; }; // op til næste hele trin (en halv px er støj)
-  const SKIP = 'script, style, template, br, wbr, #gitter, #tp-pladser, .tp-ark, #toast, #hjaelper, #hjaelper-vis, .h-boble';
+  const SKIP = 'script, style, template, br, wbr, .rk-pil, #gitter, #tp-pladser, .tp-ark, #toast, #hjaelper, #hjaelper-vis, .h-boble';
   const KONTROL = 'a, button, input, select, textarea, summary, img, svg, canvas, video, iframe, table, [role=button], [role=link], .knap, .chip, .rund, .fane, .tilbage, .kontakt';
   const pyntet = cs => cs.backgroundImage !== 'none' || !/^(transparent|rgba\(.*,\s*0\))$/.test(cs.backgroundColor) || parseFloat(cs.borderTopWidth) > 0 || parseFloat(cs.borderBottomWidth) > 0 || cs.boxShadow !== 'none';
   const pseudo = el => { for (const p of ['::before', '::after']) { const c = getComputedStyle(el, p); if (c.content !== 'none' && c.position === 'absolute' && pyntet(c) && parseFloat(c.width) >= el.offsetWidth * .8) return true; } return false; }; // en flade tegnet med ::before (fx mærker)
@@ -105,6 +105,8 @@ const Blod = (() => {
     nyBn = false;
     try { laeg0(); for (let i = 0; i < 6 && laeg0(true); i++); } finally { vagt.takeRecords(); iGang = false; } // eftersyn, til intet ændres (Safari lægger kasser om i flere trin og har brug for flere end to)
     if (nyBn && typeof Tilpas !== 'undefined' && Tilpas.igen) Tilpas.igen();
+    if (typeof Raekke !== 'undefined') Raekke.igen(); // pilene følger rækkerne, når motoren har flyttet dem
+    if (typeof Glid !== 'undefined') Glid.alle(document, true); // og glasmarkeringen følger det valgte, som motoren kan have flyttet
     sidst = performance.now() - t0; antal++;
   }
   let sidst = 0, antal = 0, tider = [];
@@ -251,7 +253,7 @@ const Blod = (() => {
   const flad = beh => [...beh.children].filter(x => !(beh.tagName === 'DETAILS' && !beh.open && x.tagName !== 'SUMMARY')).flatMap(x => getComputedStyle(x).display === 'contents' ? flad(x) : [x]); // en lukket details viser kun sin summary
   let plan;
   const igen = () => { if (!til) return; cancelAnimationFrame(plan); plan = requestAnimationFrame(laeg); };
-  const UDEN = '.mellemrum, .plads, #tp-sikker, #toast, #ure, #hjaelper, #hjaelper-vis, #gitter, #tp-pladser, .h-boble';
+  const UDEN = '.mellemrum, .plads, .rk-pil, #tp-sikker, #toast, #ure, #hjaelper, #hjaelper-vis, #gitter, #tp-pladser, .h-boble';
   const nyt = n => n.nodeType === 1 && !n.matches(UDEN);
   const vagt = new MutationObserver(recs => { if (iGang) return; if (recs.some(r => [...r.addedNodes, ...r.removedNodes].some(nyt))) { nyeNoder = true; igen(); } });
   if (til) {

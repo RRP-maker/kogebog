@@ -161,7 +161,7 @@ const Billeder = (() => {
     // Valget «Tag billede» / «Vælg fra enheden» under kameraknappen. Lukker ved valg, Esc og tryk udenfor.
     const menu = aaben => {
       const m = $('.bil-menu', el), k = $('.bil-rund', el); if (!m) return;
-      m.hidden = !aaben; k.setAttribute('aria-expanded', aaben);
+      m.hidden = !aaben; k.setAttribute('aria-expanded', aaben); if (aaben) menuFra(m, k);
       if (aaben) m.querySelector('button').focus({ preventScroll: true });
     };
     el.addEventListener('keydown', e => { const m = $('.bil-menu', el); if (e.key === 'Escape' && m && !m.hidden) { e.stopPropagation(); menu(false); $('.bil-rund', el).focus(); } });

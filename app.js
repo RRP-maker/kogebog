@@ -268,6 +268,16 @@ function ark(html) {
   if (medTastatur || !matchMedia('(pointer: coarse)').matches) setTimeout(() => { if (d.isConnected && !d.contains(document.activeElement)) { const f = d.querySelector('.ark-kort input:not([type=hidden]), .ark-kort textarea, .ark-kort select, .ark-kort button, .ark-kort a[href]'); if (f) f.focus({ preventScroll: true }); } }, 60);
   return d;
 }
+// Menuer åbner fra deres knap (opdatering 5, valg 10): menuen vokser ud af knappen, så man ser, hvor den kom fra.
+// Gælder alle menuer (billedmenuen, Designers «Tilføj» og nye menuer). Bundark, der ikke er menuer, kommer stadig nedefra. Med reduceret bevægelse står menuen bare der.
+function menuFra(menu, knap) {
+  if (!menu || !knap || !document.documentElement.classList.contains('blod')) return;
+  menu.style.animation = 'none'; // målt uden den animation, der måske allerede kører (fx arkets egen)
+  const m = menu.getBoundingClientRect(), k = knap.getBoundingClientRect();
+  menu.style.animation = '';
+  menu.style.transformOrigin = `${Math.round(k.left + k.width / 2 - m.left)}px ${Math.round(k.top + k.height / 2 - m.top)}px`;
+  menu.classList.remove('menu-ind'); void menu.offsetWidth; menu.classList.add('menu-ind');
+}
 // Vinduet glider ned og toner ud. «straks» fjerner det med det samme, fx når et nyt vindue afløser det.
 function lukArk(straks) {
   const a = $('#ark');
@@ -416,7 +426,7 @@ function visTal(n) {
   const d = n >= 100 ? 0 : n >= 1 ? 1 : 2;
   return String(Math.round(n * 10 ** d) / 10 ** d).replace('.', ',');
 }
-const visIng = (i, faktor = 1) => [i.m != null ? visTal(i.m * faktor) : '', i.e, i.n].filter(Boolean).join(' ') + (i.f ? ', ' + i.f : ''); // «2 løg, finthakket»
+const visIng = (i, faktor = 1) => [i.m != null ? visTal(i.m * faktor) : '', i.e, i.n].filter(Boolean).join(' ') + ((f => f ? ', ' + f : '')(typeof Katalog !== 'undefined' && Katalog.fVist ? Katalog.fVist(i) : i.f)); // «2 løg, finthakket». Forberedelsen uden en vare, der allerede står i navnet
 
 // ---------- Begreber: ord i en opskrift, der har et tip ----------
 function begreberAf(tips) {

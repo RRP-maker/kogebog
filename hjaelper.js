@@ -509,6 +509,10 @@ const Hjaelper = (() => {
     await flyt(nx, ny, bev);
     if (!tur || tur.id !== id) return;
     if (bev === 'dans') { saetTilstand('dans'); await vent(1440); if (!tur || tur.id !== id) return; }
+    if (el && !p) { // ingen plads over eller under emnet: Grydelil står i hjørnet. Dækker han emnet, rulles det op over ham
+      const fr = figur.getBoundingClientRect(), er = el.getBoundingClientRect(), d = Math.ceil(er.bottom + 16 - fr.top);
+      if (d > 0 && er.right > fr.left && er.top - d >= 64) { scrollBy({ top: d, behavior: rolig() ? 'auto' : 'smooth' }); await vent(rolig() ? 0 : 400); if (!tur || tur.id !== id) return; }
+    }
     if (el) el.classList.add('h-maal');
     flytter = false;
     sig(s.tekst, { peg: el, nu: true, tur: true, under: !!(p && p.under), nr: i + 1, af: t.trin.length });

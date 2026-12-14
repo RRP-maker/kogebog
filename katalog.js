@@ -107,7 +107,18 @@ const Katalog = (() => {
     if (i && OGELLER.test(i.navn_norm)) { const s = flereAf(i.navn_norm); return s ? fler(x, s, x.t || i.navn) : null; }
     if (!i) return null;
     const s = flereFraF(x);
-    return s ? { ...x, [s.slags === 'og' ? 'og' : 'el']: s.ids } : null;
+    if (!s) return null;
+    const y = { ...x, [s.slags === 'og' ? 'og' : 'el']: s.ids }, f = fVist(y); // «eller græskarkerner» står nu i navnet, ikke også i forberedelsen
+    if (f) y.f = f; else delete y.f;
+    return y;
+  }
+  // Forberedelsen, som den vises: uden «eller græskarkerner», når den vare står i navnet (el/og). Ellers står den to gange («solsikkekerner eller græskarkerner, eller græskarkerner»).
+  function fVist(x) {
+    const f = String(x.f || '').trim(), ekstra = [...(x.el || []), ...(x.og || [])];
+    if (!f || !ekstra.length) return f;
+    const m = f.match(/(?:^|[\s,])(eller|og)\s+(.+)$/i); if (!m) return f;
+    const resten = norm(m[2]), navne = ekstra.map(id => (I().id.get(id) || ing.find(i => i.id === id) || {}).navn).filter(Boolean).map(norm);
+    return navne.some(n => resten === n || resten.startsWith(n + ' ') || resten.startsWith(n + ',')) ? f.slice(0, m.index).replace(/[\s,]+$/, '') : f;
   }
 
   // ---------- Eksisterende opskrifter (Styr på ingredienser, fase 7) ----------
@@ -343,5 +354,5 @@ const Katalog = (() => {
       $('.ark-bag', d).addEventListener('click', lukArk);
     }
   });
-  return { hent, sikr, klar, opret, log, erAlias, krav, kravAf, flereAf, skalOrdnes, venter, tekstAf, ordnStille, ordn, rens, noegle, afklar, hjemmeId, knyt, laes, kategorier, varerAf, navn, medNavn, flereVarer: n => OGELLER.test(n), daekker, opfyldt, noegleAf, soegeord, krydderi };
+  return { fVist, hent, sikr, klar, opret, log, erAlias, krav, kravAf, flereAf, skalOrdnes, venter, tekstAf, ordnStille, ordn, rens, noegle, afklar, hjemmeId, knyt, laes, kategorier, varerAf, navn, medNavn, flereVarer: n => OGELLER.test(n), daekker, opfyldt, noegleAf, soegeord, krydderi };
 })();

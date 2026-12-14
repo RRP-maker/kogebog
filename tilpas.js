@@ -207,7 +207,7 @@ const Tilpas = (() => {
   const tekstAf = el => noder(el).map(n => n.nodeValue.trim()).join(' ');
   // Kun faste tekster kan ændres: ikke opskrifternes navne, tal og ure
   // Data (navne, beskeder med «», fejl, opskriftens linjer) og tekster med et felt inde i sig kan ikke ændres. Designers egne vinduer har klassen tp-ark.
-  const UI = '.tp-ark, #tilpas-gruppe, #tilpas-knap, #tilpas-forlad, #tilpas-fortryd, #tilpas-gentag, #tilpas-ny, #tp-sikker, .h-boble'; // Designers egne vinduer og knapper og Grydelils boble: aldrig et element
+  const UI = '.rk-pil, .tp-ark, #tilpas-gruppe, #tilpas-knap, #tilpas-forlad, #tilpas-fortryd, #tilpas-gentag, #tilpas-ny, #tp-sikker, .h-boble'; // Designers egne vinduer og knapper og Grydelils boble: aldrig et element
   const INDHOLD = '.titelrakke, .tekst, .ark-tekst, .fejlboks, [data-tpdata], th[scope=row], .opsk-felt :is(p, li, label), .kort[href^="#/opskrifter"], .koebsforslag'; // data
   const DATA = UI + ', ' + INDHOLD;
   const BLOD = () => typeof Blod !== 'undefined' && Blod.til(); // blød regel (fase 2): motorens nøgle (data-bn) gør ethvert element valgbart
@@ -848,6 +848,7 @@ const Tilpas = (() => {
       <div class="tp-palette">${EGNE().map(([t, n, f]) => `<button type="button" class="knap" data-ny="${t}"><strong>${n}</strong><small>${f}</small></button>`).join('')}</div>
       ${BLOD() ? '<h3>Tjek siden</h3><p class="lille">Motoren lægger alt på gitteret. Her ser du det, den ikke kunne rette.</p><div class="rakke venstre"><button type="button" class="knap" data-tp="afvig">Vis afvigelser</button></div>' : ''}
       <div class="rakke">${Ikoner.rund('luk', 'Luk', 'data-tp="luk"')}</div>`);
+    menuFra(d.querySelector('.ark-kort'), document.getElementById('tilpas-ny')); // menuen vokser ud af «Tilføj» (valg 10)
     d.addEventListener('click', e => {
       if (e.target.closest('.ark-bag') || e.target.closest('[data-tp=luk]')) return tpLuk();
       if (e.target.closest('[data-tp=afvig]')) return afvigelser();
