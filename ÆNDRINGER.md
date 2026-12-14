@@ -5,7 +5,7 @@ Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrive
 ## 2.55.1 · Fase 6: «Foreslå ikke» pr. husstand
 - **Afgjort af Rasmus 14. dec.:** «Foreslå ikke retten i madplanen» gælder nu pr. husstand, ikke pr. opskrift. Ny tabel `skjul_forslag` (husstand, opskrift), migration `profiler_15_skjul_forslag` (`supabase/profiler/15-skjul-forslag.sql`). Alle i husstanden kan se og ændre den for en ret, de kan se. Den slettes med retten eller husstanden. Ingen personens id, så `slet_data` er uændret. `min_eksport()` viser husstandens skjulte retter under `foreslaa_ikke`.
 - **Flyttet:** den ene ret, der var skjult (`opskrifter.skjul_forslag`), er skjult i sin husstand. Kolonnen bruges ikke mere og er ikke slettet (sletning er destruktiv og venter på et ja).
-- **Appen:** Madplan læser `skjul_forslag` for husstanden. I formularen gælder fluebenet retten husstand, ellers den husstand, man arbejder i (`Profil.arbejdsHus`). Med flere husstande står husstandens navn i hjælpeteksten. Uden husstand vises feltet ikke. Ændringen gemmes efter selve opskriften.
+- **Appen:** Madplan læser `skjul_forslag` for husstanden. I formularen gælder fluebenet rettens husstand, ellers den husstand, man arbejder i (`Profil.arbejdsHus`). Med flere husstande står husstandens navn i hjælpeteksten. Uden husstand vises feltet ikke. Ændringen gemmes efter selve opskriften.
 - **Testmatrix** (`15-testmatrix.sql`): 14 ok, 0 fejl. `get_advisors`: intet nyt.
 - **Ikke prøvet i browser:** formularen og Madplan kræver login.
 
