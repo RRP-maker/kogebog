@@ -59,9 +59,7 @@ const LinkImport = (() => {
   }
   // Billedet hentes gennem funktionen (siderne tillader ikke, at browseren henter det direkte) og gemmes som forside
   async function hentBillede(url, opskriftId) {
-    const svar = await fetch(FUNKTION, { method: 'POST', headers: await hoved(), body: JSON.stringify({ billede: url }) });
-    if (!svar.ok || !/^image\//.test(svar.headers.get('content-type') || '')) throw new Error('Billedet kunne ikke hentes.');
-    await Billeder.fraFil(opskriftId, await svar.blob(), true); // fra kilden: deles ikke uden for husstanden (valg 22)
+    await Billeder.fraFil(opskriftId, await billedeBlob(url), true); // fra kilden: deles ikke uden for husstanden (valg 22)
   }
 
   function side() {
@@ -249,5 +247,27 @@ const LinkImport = (() => {
       lager.gem('linksFaerdig', []); side(); toast('Klar til at starte forfra');
     }
   });
-  return { side, tekstTilOpskrift };
+  // Til Ny opskrift (Sider B, trin 1): læs en opskrift uden at gemme den. Giver { data, kat, billede } eller { fejl } på dansk.
+  async function laesLink(url) {
+    try { return await hentEn(url); } catch (e) { return { fejl: e.message || 'Siden kunne ikke hentes.' }; }
+  }
+  async function laesFilTil(fil) {
+    if (fil.size > 15e6) return { fejl: 'Filen er for stor. Den må højst fylde 15 MB.' };
+    let r;
+    try { r = await Filleser.laes(fil.name, new Uint8Array(await fil.arrayBuffer())); }
+    catch (e) { console.error(e); return { fejl: 'Filen kunne ikke læses. Kopiér teksten fra filen, og skriv den under «Min egen».' }; }
+    const t = Filleser.tilJ(r, mapper); if (t.fejl) return { fejl: t.fejl };
+    const x = laesEn(t.j); return x.fejl ? { fejl: 'Jeg kunne ikke finde navn, ingredienser og trin i filen.' } : x;
+  }
+  function laesTekst(tekst) {
+    const f = Filleser.fraTekst(tekst), t = f ? Filleser.tilJ(f, mapper) : tekstTilOpskrift(tekst);
+    if (t.fejl) return { fejl: t.fejl };
+    const x = laesEn(t.j); return x.fejl ? { fejl: 'Jeg kunne ikke finde navn, ingredienser og trin. Skriv navnet øverst, så ingredienserne og trinnene på hver sin linje.' } : x;
+  }
+  async function billedeBlob(url) { // billedet fra en hjemmeside, hentet gennem funktionen
+    const svar = await fetch(FUNKTION, { method: 'POST', headers: await hoved(), body: JSON.stringify({ billede: url }) });
+    if (!svar.ok || !/^image\//.test(svar.headers.get('content-type') || '')) throw new Error('Billedet kunne ikke hentes.');
+    return svar.blob();
+  }
+  return { side, tekstTilOpskrift, laesLink, laesFil: laesFilTil, laesTekst, billedeBlob, flere: tekst => laesLinks(tekst).length > 1 };
 })();

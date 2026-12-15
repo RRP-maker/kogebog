@@ -183,7 +183,7 @@ main > .knap.stor { align-self: stretch; }
   border-radius: var(--knap-r); line-height: 32px;
 }
 /* Et kort reagerer kun som helhed, når selve kortet er knappen (link, knap eller opskriftskortet). Et felt, en knap eller tom flade inde i et kort får ikke kortet til at krympe (:active gælder også alle forfædre). */
-.fane:active, :is(a, button, [data-h]).kort:active:not(:has(:is(button, a, input, select, textarea, label, summary, [data-h]):active)), .opskort:has(.opskort-link:active), .favknap:active { transform: scale(.97); }
+.fane:active, :is(a, button, [data-h]).kort:active:not(:has(:is(button, a, input, select, textarea, label, summary, [data-h]):active)), .op-gkort:has(.op-link:active), .favknap:active { transform: scale(.97); }
 .knap.stor { font-size: 24px; padding: 0 var(--afs-3); border-radius: var(--knap-stor-r); }
 .rund { width: var(--knap-h); height: var(--knap-h); border-radius: 50%; display: inline-grid; place-items: center; font-size: 24px; padding: 0; flex: none; }
 .rakke { display: flex; flex-wrap: wrap; gap: 32px 10px; margin: var(--m) 0 var(--pt); align-items: flex-start; }
@@ -255,12 +255,12 @@ main > .knap.stor { align-self: stretch; }
 label { display: block; margin: 0; }
 label span { color: var(--blyant); font-size: 17px; line-height: 0; }
 small { display: block; color: var(--blyant); font-size: 17px; line-height: 32px; margin: 0; }
-input[type=text], input[type=password], input[type=number], input[type=search], textarea, select {
+input[type=text], input[type=url], input[type=password], input[type=number], input[type=search], textarea, select {
   display: block; width: 100%; font: inherit; font-size: 20px; line-height: 32px; color: var(--blaek);
   margin: var(--m) 0 var(--pt); padding: 14px 12px; border: 2px solid var(--blaek); border-radius: var(--felt-r); background: var(--hvid);
   -webkit-appearance: none; appearance: none;
 }
-input[type=text], input[type=password], input[type=number], input[type=search], select { height: 64px; }
+input[type=text], input[type=url], input[type=password], input[type=number], input[type=search], select { height: 64px; }
 select { background-image: linear-gradient(45deg, transparent 50%, var(--blaek) 50%), linear-gradient(135deg, var(--blaek) 50%, transparent 50%); background-position: calc(100% - 20px) 50%, calc(100% - 13px) 50%; background-size: 7px 7px; background-repeat: no-repeat; padding-right: 36px; }
 textarea { resize: vertical; padding-top: 15px; padding-bottom: 15px; } /* 1 + 15 + 15 + 1 = 32: højden bliver hele rækker (linjer à 32 px + 32 px) */
 input:focus, textarea:focus, select:focus { outline: 3px solid var(--gryde); outline-offset: 1px; }
@@ -317,7 +317,6 @@ form > .knap.stor, main > .knap.stor { width: 100%; margin: var(--m) 0 var(--pt)
 .stjernevalg button:active { transform: scale(1.25); }
 
 /* Knapper øverst på opskriften: «Tilføj tip» sidder fast øverst til venstre, når man ruller */
-.vaerktoej { min-height: 32px; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin: var(--m) 0 var(--pt); }
 
 /* Ingredienser: overskrift (fx Sovs) og deltrin */
 .ing li.grp, .ing.tjek li.grp {
@@ -654,7 +653,7 @@ body.tilpas-menu[data-side=lav] #hjaelper, body.tilpas-menu[data-side=lav] #hjae
 .knap, .tilbage, .rund, .chip, .rk-knap, .favknap { transition: transform .5s cubic-bezier(.34, 1.56, .64, 1), box-shadow .2s var(--ud), background-color .16s; }
 .kort, .fane { transition: transform .5s cubic-bezier(.34, 1.56, .64, 1), box-shadow .2s var(--ud); }
 .knap:active, .rund:active, .chip:active, .rk-knap:active { transform: scale(.93); transition-duration: .07s, .2s, .16s; transition-timing-function: ease-out; }
-.fane:active, :is(a, button, [data-h]).kort:active:not(:has(:is(button, a, input, select, textarea, label, summary, [data-h]):active)), .opskort:has(.opskort-link:active) { transform: scale(.975); transition-duration: .09s, .2s; transition-timing-function: ease-out; }
+.fane:active, :is(a, button, [data-h]).kort:active:not(:has(:is(button, a, input, select, textarea, label, summary, [data-h]):active)), .op-gkort:has(.op-link:active) { transform: scale(.975); transition-duration: .09s, .2s; transition-timing-function: ease-out; }
 .knap::after, .tilbage::after, .rund::after, .rk-knap::after, .kort::after, .fane::after {
   content: ""; position: absolute; left: var(--rx, 50%); top: var(--ry, 50%); width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; pointer-events: none;
   background: radial-gradient(circle, rgba(var(--lys-rgb), .85), rgba(var(--lys-rgb), 0) 70%); transform: scale(0); opacity: 0;
@@ -684,8 +683,8 @@ body.tilpas [data-flyt] { -webkit-touch-callout: none; -webkit-user-select: none
 #gitter { position: fixed; inset: 0; z-index: 30; pointer-events: none; background-image: radial-gradient(circle, rgba(var(--blaek-rgb), .38) 1.2px, transparent 1.7px); background-size: var(--kol) var(--raekke); }
 
 /* Feltstørrelser: 32 / 64 / 96 px som mærker, knapper og faner. Små felter har kanterne på linjerne, store top og bund midt mellem to linjer. */
-.vaerktoej .knap:not([data-fs]), .knap[data-fs=s], .fane[data-fs=s] { height: var(--knap-lille-h); min-height: 0; padding: 0 14px; font-size: 18px; line-height: 32px; border-radius: var(--knap-lille-r); gap: 4px; }
-.vaerktoej .knap:not([data-fs]), .knap[data-fs=s], .fane[data-fs=s] { position: relative; top: calc(var(--l0) - 12px); } /* margenen foroven er --m: ind på linjen */
+.knap[data-fs=s], .fane[data-fs=s] { height: var(--knap-lille-h); min-height: 0; padding: 0 14px; font-size: 18px; line-height: 32px; border-radius: var(--knap-lille-r); gap: 4px; }
+.knap[data-fs=s], .fane[data-fs=s] { position: relative; top: calc(var(--l0) - 12px); } /* margenen foroven er --m: ind på linjen */
 .tilbage[data-fs=s] { height: var(--knap-lille-h); padding: 0 14px 0 10px; font-size: 18px; border-radius: var(--knap-lille-r); top: calc(var(--l0) - 32px); }
 .knap[data-fs=m], .fane[data-fs=m], .tilbage[data-fs=m] { height: var(--knap-h); min-height: 0; padding: 0 var(--knap-px); font-size: 20px; line-height: 32px; border-radius: var(--knap-r); top: 0; }
 .knap[data-fs=l], .fane[data-fs=l], .tilbage[data-fs=l] { height: 96px; min-height: 0; padding: 0 22px; font-size: 28px; line-height: 32px; border-radius: var(--r-32); top: 0; }
@@ -814,7 +813,7 @@ input.felt-s, select.felt-s { height: 32px; margin: 0; }
 input.felt-l, select.felt-l { height: 96px; }
 
 /* Låste felter står stille ved sideskift: ingen animation på dem eller på rækken, de sidder i (transform gør fixed relativt til rækken) */
-#app > [data-laast], #app > .plads, #app > .vaerktoej, #app > :has([data-laast]), #app .vaerktoej, .vaerktoej > * { animation: none !important; }
+#app > [data-laast], #app > .plads, #app > :has([data-laast]) { animation: none !important; }
 
 /* Tilpasser: «Størst» ser ud som fanerne på forsiden: samme skrift, indrykning og ikon */
 .tp-staerst { font-family: var(--hoved); font-size: 34px; }
@@ -871,7 +870,7 @@ input.felt-l, select.felt-l { height: 96px; }
 .knap.mini { height: var(--knap-lille-h); min-height: 0; padding: 0 14px; font-size: 18px; line-height: 32px; border-radius: var(--knap-lille-r); }
 
 /* Rigtig Liquid Glass alle steder: også skrivefelter, vinduer og farvede knapper er gennemsigtige med sløring og lyskant */
-input[type=text], input[type=number], input[type=search], textarea, select {
+input[type=text], input[type=url], input[type=number], input[type=search], textarea, select {
   background-color: var(--felt-bg);
   -webkit-backdrop-filter: var(--glasfilter); backdrop-filter: var(--glasfilter);
   border: 1px solid var(--glaskant); box-shadow: var(--skygge), var(--glans);
@@ -1129,13 +1128,7 @@ body.tilpas-menu[data-side=lav] #nav .nav-knap { flex-direction: column; gap: 0;
 @media print { #nav { display: none !important; } }
 
 /* ---------- Opskrifter og en opskrift (opdatering 3b) ---------- */
-/* Tæt liste: to tekstrækker pr. opskrift (navn + kategori, køkken og tid). Notesbogens linjer skiller dem, så der er ingen kort. */
-#liste.oplist { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 32px; }
-.oplist-bogstav { grid-column: 1 / -1; margin: 32px 0 0; font: 24px/32px var(--hoved); font-weight: 400; color: var(--gryde-mork); }
-.oplist-bogstav:first-child { margin-top: 0; }
 .chip .ikon { width: 16px; height: 16px; vertical-align: -.1em; }
-/* Uden to ruder: to kolonner, når der er plads (iPad) */
-@media (min-width: 744px) { body:not(.ruder-vist) #liste.oplist { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Filtre: på smalle skærme ruller de vandret og toner ud i højre side, så man ser, at der er flere. På brede skærme står de på flere linjer. */
 /* .filter tones ikke længere ud: det gør rulle-delen i kapslen (.kapsel-rul) */
@@ -1217,12 +1210,6 @@ div.opsk-billeder { margin: var(--m) 0 var(--pt); gap: 8px; } /* forside 224 px 
 /* I formularen */
 .bil-ed { display: flex; flex-direction: column; margin-top: 0; } /* efter formularen står nettet 12 px forskudt: 20 px rykker afsnittet på linjerne */
 .bil-status { margin: 0; min-height: 32px; }
-.bil-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.bil { display: flex; align-items: flex-start; gap: 12px; margin: var(--m) 0 var(--pt); min-height: 128px; }
-.bil > img { flex: none; width: 96px; height: 96px; object-fit: cover; border-radius: var(--r-12); background: var(--felt-bg); box-shadow: 0 0 0 1px var(--glaskant); }
-.bil-side { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.bil-side select { width: 100%; }
-.bil-side .chip { align-self: flex-start; }
 @media print { .bil-knapper, .bil-ed { display: none; } .bil-knap { box-shadow: none; } }
 
 /* Opdatering 6: mærket (egen / importeret), kameraknap og søgeblok */
@@ -1239,14 +1226,6 @@ div.opsk-billeder { margin: var(--m) 0 var(--pt); gap: 8px; } /* forside 224 px 
 .chips > span.kilde-maerke .ikon { width: 18px; height: 18px; vertical-align: -3px; }
 
 /* Kameraknap i billedafsnittet: rund, kun ikon. Menuen med «Tag billede» og «Vælg fra enheden» åbner under den. */
-.bil-tilfoej { position: relative; display: flex; align-items: center; height: 32px; }
-.rund.rund-s.bil-rund { width: 56px; height: 56px; margin: -12px 0; }
-.bil-rund .ikon { width: 30px; height: 30px; }
-.bil-menu { position: absolute; z-index: 20; top: 40px; left: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: var(--r-16); background: var(--hvid); border: 2px solid var(--blaek); box-shadow: 0 6px 18px rgba(var(--skyg-rgb), .25); }
-.bil-menu[hidden] { display: none; }
-.bil-menu .knap { justify-content: flex-start; white-space: nowrap; }
-@media (prefers-reduced-motion: no-preference) { .bil-menu:not([hidden]) { animation: bil-menu-ind .18s var(--ud, ease-out); } }
-@keyframes bil-menu-ind { from { opacity: 0; transform: translateY(-6px) scale(.96); } }
 
 /* ---------- Komponenter fra designsystemet (opdatering 5) ----------
    NavBar, SearchFilter, ThemeSwitch, Switch, Stepper, IconButton, HelperToast, RecipeCard, MealplanHeader/-Card, AddIngredient, PantryMatch, GlassControls/-Tint og Motion.
@@ -1405,7 +1384,7 @@ input[type=range]:disabled { opacity: .5; cursor: default; }
   background-color: var(--felt-bg); border: 1px solid var(--glaskant); box-shadow: var(--skygge), var(--glans); -webkit-backdrop-filter: var(--glasfilter); backdrop-filter: var(--glasfilter); }
 .soegblok:focus-within { outline: 3px solid var(--gryde-mork); outline-offset: 2px; }
 .soegblok #soeg, .soegblok input[type=search] { flex: 1; min-width: 0; height: 62px; margin: 0; padding: 0 12px; border: 0; border-radius: var(--r-0); background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; outline: 0; }
-.soeg-omfang { flex: none; min-width: 112px; padding: 0 10px; }
+.soeg-omfang { flex: none; min-width: 88px; padding: 0 10px; }
 /* Kategori og køkken: valgene står i én glaspille, og boblen glider hen under det valgte i kategoriens farve */
 .filter > .kapsel { position: relative; isolation: isolate; display: flex; flex: 0 1 auto; min-width: 0; height: 32px; box-sizing: border-box; padding: 0; border-radius: var(--r-16);
   background: var(--glas); border: 1px solid var(--glaskant); box-shadow: 0 1px 3px rgba(var(--skyg-rgb), .14), var(--glans); -webkit-backdrop-filter: var(--glasfilter); backdrop-filter: var(--glasfilter); }
@@ -1426,23 +1405,6 @@ input[type=range]:disabled { opacity: .5; cursor: default; }
 .favstjerne.valgt { background: var(--valgt); color: var(--paa-valgt); border-color: rgba(var(--lys-rgb), .35); }
 
 /* Opskriftskort (RecipeCard): billede på tre rækker, kategori og køkken, navnet, tid og sværhed. Hele kortet åbner opskriften; favorit og «Lav retten» ligger ovenpå. */
-.opskort { display: flex; flex-direction: column; }
-.opskort-top { display: flex; align-items: flex-start; gap: 16px; }
-.opskort-bil { flex: none; width: 96px; height: 96px; border-radius: var(--r-16); object-fit: cover; box-shadow: 0 0 0 1px var(--glaskant); }
-.opskort-bil.tom { display: grid; place-items: center; background: color-mix(in srgb, var(--k, var(--ik-gryde)) 70%, transparent); }
-.opskort-bil.tom .ikon { width: 44px; height: 44px; }
-.opskort-tekst { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.opskort-tekst > span { color: var(--blyant); font-size: 17px; line-height: 32px; overflow-wrap: anywhere; }
-.opskort-tekst .ikon { width: 18px; height: 18px; vertical-align: -3px; }
-.opskort-mangler { color: var(--hovedhandling) !important; }
-.opskort-link { font: 24px/32px var(--hoved); color: inherit; text-decoration: none; overflow-wrap: anywhere; }
-.opskort-link::after { content: ""; position: absolute; inset: 0; z-index: 0; border-radius: inherit; }
-.opskort-link:focus-visible { outline: 0; }
-.opskort:has(.opskort-link:focus-visible) { outline: 3px solid var(--gryde-mork); outline-offset: 2px; }
-.opskort .rund, .opskort .knap { z-index: 1; }
-.opskort-fav { margin: -6px -6px 0 0; }
-.opskort .opskort-knapper { margin: 32px 0 0; }
-.opskort-knapper .knap.mini { position: relative; top: calc(var(--l0) - 32px); } /* lille felt på sin egen række, med en række luft under billedet */
 
 /* Tilføj ingrediens (AddIngredient): et kort med navnet (felt M) og en række (felt S) med mængde, enhed og «Tilføj» */
 .kort.hj-ny { display: flex; flex-direction: column; }
@@ -1476,9 +1438,6 @@ input[type=range]:disabled { opacity: .5; cursor: default; }
 
 /* ---------- Opdatering 7: opskriftsoversigten, flere steppere, madplanens hoved og dagskort, lagerlinjen ---------- */
 /* Opskriftsoversigten bruger opskriftskortet. Den åbne opskrift (to ruder) er markeret, og i ruden er billedet to rækker højt. */
-.opskort[aria-current] { outline: 3px solid var(--gryde-mork); outline-offset: -1px; }
-.rude-liste .opskort-bil { width: 64px; height: 64px; }
-.rude-liste .opskort-bil.tom .ikon { width: 32px; height: 32px; }
 
 /* Stepper i formularen (Antal portioner, Tid i minutter): et lille felt på sin egen række */
 .trin-felt { position: relative; top: calc(var(--l0) - 32px); margin: 0; }
@@ -1511,8 +1470,6 @@ input[type=range]:disabled { opacity: .5; cursor: default; }
   .hj-gruppe .hj-rk.felt-s { margin-bottom: 0; } .hj-gruppe.ulige { padding-bottom: 0; }
   .hj-labels { display: none; }
 }
-.opskort-meta { display: flex; flex-wrap: wrap; column-gap: 16px; }
-.opskort-meta > span { white-space: nowrap; }
 
 /* Opdatering 8 */
 /* Titelrækken: titel og stjerne side om side (opsk-felt gjorde den til en kolonne, så stjernen faldt ned på en ekstra række) */
@@ -1638,7 +1595,6 @@ button.link:focus-visible { outline: 3px solid var(--gryde); outline-offset: 2px
 .qr-prik { fill: var(--paa-qr); }
 .ve-knapper { margin-left: auto; display: flex; gap: 8px; flex: none; }
 .pr-medlemmer .ko-top > .lille { margin-left: auto; flex: none; }
-.opskort-privat svg { width: 1em; height: 1em; vertical-align: -0.125em; }
 .tf-liste { margin: 0; padding-left: 20px; }
 .filter-egne { padding-right: 2px; } /* alle fire filtre skal kunne ses (gennemgang fund 4) */
 .filter-egne .chip { padding-left: 10px; padding-right: 10px; }
@@ -1651,7 +1607,7 @@ button.link:focus-visible { outline: 3px solid var(--gryde); outline-offset: 2px
    Her fjernes de håndsatte forskydninger og polstringen 19/15/11, og knapper (56 px) og chips (40 px) får de nye mål.
    Margener er blevet til .mellemrum-elementer (data-b), så intet har afstand af sig selv. */
 .blod { --tryk-min: 48px; --knap-lille-h: var(--tryk-min); --knap-lille-r: var(--r-24); --knap-h: 56px; --knap-r: var(--r-pille); --knap-stor-r: var(--r-pille); --chip-h: 40px; --chip-r: var(--r-pille); }
-.blod :is(h1, h2, .forsidetitel, .kort strong, .chips, .filter, .filter-gruppe, .tilbage, .knap[data-fs], .fane[data-fs], .vaerktoej .knap, .portioner .stepper, .felt-s, .ed-titel, .lav-trin, .kortknapper .knap.mini, .katvalg .chip, .rude-luk .rund-s) { top: 0; }
+.blod :is(h1, h2, .forsidetitel, .kort strong, .chips, .filter, .filter-gruppe, .tilbage, .knap[data-fs], .fane[data-fs], .portioner .stepper, .felt-s, .ed-titel, .lav-trin, .kortknapper .knap.mini, .katvalg .chip, .rude-luk .rund-s) { top: 0; }
 .blod :is(.kort, .tp-ramme) { padding: 15px; } /* 15 + 1 px ramme = 2 trin */
 .blod [data-b] { margin-top: 0 !important; margin-bottom: 0 !important; }
 .blod [data-btop] { top: 0 !important; }
@@ -1692,7 +1648,7 @@ body.tilpas [data-afvig] { outline: 3px solid var(--advarsel) !important; outlin
 /* Komponentregler (opdatering 5, fase 4, valg 6-10). Kun med blød regel, som motoren (valg 13). */
 /* Knapper (valg 6): samme optiske luft på alle fire sider. Sidepadding = lodret luft + luften over og under versalerne: (højde − 1lh)/2 + (1lh − 1cap)/2 = (højde − 1cap)/2. Formlen er læst fra video 5. */
 .blod .knap { --kh: var(--knap-h); padding-inline: calc((var(--kh) - .7em) / 2); padding-inline: calc((var(--kh) - 1cap) / 2); gap: max(calc((var(--kh) - 1lh) / 2), calc((var(--kh) - 1cap) / 2 - (1lh - 1cap) / 2)); /* video 3: max(py, px − (1lh − 1cap)/2) */ white-space: nowrap; }
-.blod :is(.knap.mini, .knap[data-fs=s], .soegblok .knap), .blod .vaerktoej .knap:not([data-fs]) { --kh: var(--knap-lille-h); }
+.blod :is(.knap.mini, .knap[data-fs=s], .soegblok .knap) { --kh: var(--knap-lille-h); }
 .blod .tp-top .knap { --kh: 32px; }
 .blod .knap[data-fs=l] { --kh: 64px; } /* 96 px: sidepadding som en 64 px knap, ellers bliver den for bred */
 .blod .tp-palette .knap { white-space: normal; padding-block: var(--afs-1); }
@@ -1703,8 +1659,6 @@ body.tilpas [data-afvig] { outline: 3px solid var(--advarsel) !important; outlin
 .blod .knap > .ikon:only-child { margin-inline: 0; }
 
 /* Radius (valg 8): indre radius = max(8 px, ydre − afstand − kant). Motoren (radier i blod.js) sætter den på alt, der står i et hjørne af sin ramme. Her kun det, motoren ikke når: billedmenuens polstring og bundbjælken. */
-.blod .bil-menu { border-radius: var(--r-32); padding: 6px; } /* kant 2 + 6 = 8 */
-.blod .bil-menu .knap { border-radius: max(var(--r-8), calc(var(--r-32) - 8px)); } /* 32 − 8 = 24 */
 @media not all and (min-width: 1024px) and (hover: hover) and (pointer: fine) { /* bundbjælken (ikke sidebjælken): en pille, og knapperne indeni er piller med 1 px kant imellem */
   .blod #nav { border-radius: calc(var(--knap-h) / 2 + 1px); }
   .blod #nav :is(a, .nav-knap) { border-radius: max(var(--r-8), calc(var(--knap-h) / 2 + 1px - 1px)); }
@@ -1721,7 +1675,6 @@ body.tilpas [data-afvig] { outline: 3px solid var(--advarsel) !important; outlin
 
 /* Menuer fra knappen (valg 10, menuFra i app.js): vokser ud af knappen. Med reduceret bevægelse står menuen bare der. */
 @keyframes menu-ind { from { opacity: 0; transform: scale(.4); } 60% { opacity: 1; } }
-.blod .bil-menu:not([hidden]) { animation: none; }
 @media (prefers-reduced-motion: no-preference) { .blod .menu-ind:not([hidden]) { animation: menu-ind .2s var(--ud, ease-out); } }
 .blod .rude-knapper { flex-wrap: wrap; } /* knapperne i listeruden: hellere to linjer end tekst, der klippes (sidepaddingen efter formlen er større end før) */
 .blod .rude-knapper > .hoved { min-width: auto; }
@@ -1872,3 +1825,146 @@ button.mp-ret-rk.tom { width: 100%; padding: 0; background: none; border-width: 
 .skift input[type=checkbox], input[type=checkbox].kontakt { width: 56px; height: 32px; margin: 0; }
 .skift input[type=checkbox]::after, input[type=checkbox].kontakt::after { left: 1px; top: 1px; width: 28px; height: 28px; }
 .skift input[type=checkbox]:checked::after, input[type=checkbox].kontakt:checked::after { transform: translateX(24px); }
+
+/* ---------- Sider B (2.57.0): Opskrifter med Liste, Gitter og Hylder ---------- */
+.titel-knap { display: flex; align-items: center; justify-content: space-between; gap: var(--afs-2); }
+.titel-knap h1 { flex: 1; min-width: 0; margin: 0; }
+.titel-knap .knap { flex: none; }
+.soegblok > .ikon { flex: none; width: 24px; height: 24px; margin-left: 8px; color: var(--blyant); }
+.op-antal { display: flex; justify-content: flex-end; } /* antallet står på linjen over (fri tekst), valget af visning i højre side */
+.op-antal .lille { margin: 0; }
+.visvalg { flex: none; display: flex; gap: 0; height: 64px; padding: 7px; box-sizing: border-box; border-radius: var(--r-pille); background: var(--glas); -webkit-backdrop-filter: var(--glasfilter); backdrop-filter: var(--glasfilter); border: 1px solid var(--glaskant); box-shadow: var(--skygge), var(--glans); }
+.vis-k { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: var(--r-pille); background: none; color: var(--blaek); cursor: pointer; }
+.vis-k .ikon { width: 24px; height: 24px; }
+.vis-k.valgt { background: var(--valgt); color: var(--paa-valgt); }
+.vis-k:focus-visible { outline: 3px solid var(--gryde-mork); outline-offset: 2px; }
+h2.op-gruppe { display: flex; align-items: baseline; gap: var(--afs-1); }
+h2.op-gruppe small { font: 17px var(--skrift); color: var(--blyant); }
+h2.op-gruppe mark, .op-kort mark { background: color-mix(in srgb, var(--smor) 45%, transparent); color: inherit; border-radius: var(--r-8); padding: 0 2px; }
+/* Liste: ét kort med en række pr. ret. Rækken er linket (hele fladen), stjernen er sin egen knap. */
+.op-kort { display: flex; flex-direction: column; padding-block: 0; }
+.op-raekke { position: relative; display: flex; align-items: center; gap: var(--afs-2); min-height: 80px; color: var(--blaek); text-decoration: none; }
+.op-raekke + .op-raekke { border-top: 1px solid var(--rude-kant); }
+.op-raekke .thumb { width: 56px; height: 56px; }
+.op-raekke .thumb .ikon { width: 32px; height: 32px; }
+.op-link { color: var(--blaek); text-decoration: none; }
+.op-raekke .op-link::after, .op-gkort .op-link::after { content: ""; position: absolute; inset: 0; z-index: 0; border-radius: inherit; }
+.op-raekke .op-link { align-self: stretch; justify-content: center; }
+.op-raekke .op-link > span { font-size: 20px; line-height: 32px; }
+.op-raekke small { font-size: 17px; line-height: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.op-raekke small.kt { color: var(--k-kant, var(--blyant)); }
+.op-merk { color: var(--blyant); }
+.op-merk .ikon { width: 16px; height: 16px; vertical-align: -2px; }
+.op-stj { position: relative; z-index: 1; color: var(--blyant); background: none; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.op-stj[aria-pressed=true], .op-stj[aria-label$="favorit"] { color: var(--blaek); }
+.op-raekke[aria-current] { outline: 3px solid var(--gryde-mork); outline-offset: -3px; border-radius: var(--r-16); }
+.op-link:focus-visible { outline: 0; }
+.op-raekke:has(.op-link:focus-visible), .op-gkort:has(.op-link:focus-visible) { outline: 3px solid var(--gryde-mork); outline-offset: 2px; }
+.op-person .avatar.mini { width: 56px; height: 56px; }
+/* Gitter og hylder: kort med billede, stjerne i hjørnet, navn og tid */
+.op-gitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 152px), 1fr)); gap: var(--afs-2); }
+.op-gitter > .kort { margin: 0; }
+.op-gkort { position: relative; display: flex; flex-direction: column; padding: var(--afs-1); }
+.op-gbil { display: grid; place-items: center; width: 100%; height: 112px; border-radius: var(--r-16); object-fit: cover; background: linear-gradient(160deg, var(--k, var(--flade)), color-mix(in srgb, var(--k, var(--flade)) 60%, var(--papir))); border: 1.5px solid var(--k-kant, var(--glaskant)); box-sizing: border-box; }
+.op-gbil .ikon { width: 56px; height: 56px; }
+.op-gbund { display: flex; align-items: center; justify-content: space-between; gap: var(--afs-1); }
+.op-gbund .op-stj { margin: 0; }
+.op-gkort .op-link { display: flex; flex-direction: column; }
+.op-gt { display: block; font-size: 18px; line-height: 24px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.op-gtid { display: flex; align-items: center; gap: 4px; font-size: 16px; line-height: 24px; color: var(--blyant); }
+.op-gtid .ikon { width: 16px; height: 16px; }
+.op-hylde { display: flex; gap: var(--afs-2); overflow-x: auto; scrollbar-width: none; padding-bottom: var(--afs-1); }
+.op-hylde::-webkit-scrollbar { display: none; }
+.op-hylde > .op-gkort { flex: none; width: 152px; margin: 0; }
+.op-hylde .op-gbil { height: 96px; }
+/* Arket «Ny opskrift»: tre store valg */
+.ark-r { display: flex; align-items: center; gap: var(--afs-2); min-height: 72px; padding: 0 var(--afs-2); border-radius: var(--kort-r); color: var(--blaek); text-decoration: none; background: var(--glas); border: 1px solid var(--glaskant); box-shadow: var(--glans); }
+.ark-r > .ikon { width: 32px; height: 32px; flex: none; }
+.ark-r .ret-t > span { font-size: 20px; line-height: 32px; }
+.ark-r small { font-size: 17px; line-height: 24px; color: var(--blyant); white-space: normal; }
+.ark-r + .ark-r { margin-top: var(--afs-1); }
+/* En opskrift A (Sider B): Tilbage og værktøjet i én række, «Ingredienser» og portionerne side om side, det, der mangler derhjemme */
+.opsk-top { align-items: flex-start; }
+@media (max-width: 379px) { .smal-skjul { display: none; } } /* smal skærm: kun ikonet (knappen har aria-label) */
+.opsk-top .topr-h { margin-left: auto; }
+.opsk-top .topr-h .knap { min-width: var(--knap-h); justify-content: center; padding: 0 14px 0 10px; gap: 6px; font-size: 17px; }
+.opsk-top .topr-h .knap .ikon { width: 22px; height: 22px; }
+.opsk-ing-hoved { display: flex; align-items: center; justify-content: space-between; gap: var(--afs-2); flex-wrap: wrap; }
+.opsk-ing-hoved h2 { margin: 0; }
+.opsk-ing-hoved .portioner { margin: 0; }
+.opsk-mangler { color: var(--blyant); }
+.mangler-ik .ikon { width: 20px; height: 20px; }
+#ing li.mangler { display: flex; align-items: center; gap: var(--afs-1); }
+#ing li.mangler > span:first-child { flex: 1; }
+.mangler-ik { display: grid; flex: none; color: var(--slet); }
+.deling-rakke .lille .ikon { width: 20px; height: 20px; vertical-align: -4px; }
+.opsk-felt .favrakke { flex-wrap: nowrap; gap: var(--afs-1); }
+.opsk-felt .favrakke .knap { flex: 1 1 0; min-width: 0; justify-content: center; white-space: normal; height: auto; min-height: var(--knap-h); padding-block: var(--afs-1); line-height: 24px; font-size: 17px; text-align: center; }
+.opsk-felt .favrakke .knap:first-child:not(:last-child) { flex: none; width: calc(50% - 4px); width: round(down, calc(50% - 4px), 8px); } /* den anden starter på et trin */
+/* Lav retten B (Sider B): alle trin på én side, det aktuelle stort */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.lav-titel { font: 24px/32px var(--hoved); color: var(--blaek); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.lav-prikker { height: 8px; border-radius: var(--r-pille); }
+.lav-af { margin: 0; }
+.lav-fokus { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--afs-1); }
+.lav-t { display: flex; align-items: flex-start; gap: var(--afs-2); font-size: 20px; line-height: 32px; }
+.lav-t.gjort { color: var(--blyant); }
+.lav-t.gjort .lav-nr { background: var(--gem); border-color: var(--gem-kant); color: var(--paa-gem); }
+.lav-t.gjort .lav-nr .ikon { width: 20px; height: 20px; --i1: none; }
+.lav-nr { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; font: 20px/1 var(--hoved); background: var(--kat-hovedret); border: 1.5px solid var(--kat-hovedret-kant); color: var(--paa-kat); box-sizing: border-box; }
+.lav-t.nu { border-color: var(--hovedhandling-kant); }
+.lav-nu-t { flex: 1; min-width: 0; }
+.lav-t.nu .lav-trin { font: 26px/32px var(--hoved); top: 0; }
+.lav-fokus .lav-over { font: 22px/32px var(--hoved); color: var(--blyant); }
+.lav-bund .lav-forrige { flex: none; width: var(--knap-h); height: var(--knap-h); margin: 0; }
+
+/* Billedmenu C (Sider B): billederne og «Tag billede» og «Vælg» som fliser i ét gitter */
+.bil-git { display: grid; grid-template-columns: repeat(auto-fill, 96px); gap: var(--afs-1); } /* faste fliser à 12 trin, så hver starter på et trin */
+.bil-git > [role=listitem] { margin: 0; }
+.bil-flise { position: relative; display: grid; place-items: center; align-content: center; gap: 4px; width: 100%; aspect-ratio: 1; padding: 0; overflow: hidden; border-radius: var(--r-16); background: var(--felt-bg); border: 1px solid var(--glaskant); color: var(--blaek); cursor: pointer; font: inherit; }
+.bil-flise img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.bil-flise.ny { border: 2px dashed var(--blyant); background: none; color: var(--blyant); }
+.bil-flise.ny .ikon { width: 32px; height: 32px; }
+.bil-flise small { font-size: 16px; line-height: 24px; }
+.bil-mrk { position: absolute; left: 4px; bottom: 4px; padding: 0 8px; border-radius: var(--r-pille); font-size: 15px; line-height: 24px; background: var(--flade); color: var(--blaek); }
+.bil-flise:focus-visible { outline: 3px solid var(--gryde-mork); outline-offset: 2px; }
+.bil-ark-bil { display: block; width: 100%; max-height: 240px; object-fit: contain; border-radius: var(--r-16); }
+/* Ny opskrift C og Tilpas A (Sider B) */
+.form-top .topr-h { align-items: flex-start; }
+.form-top .topr-h .knap { height: var(--knap-lille-h, 48px); }
+.trinbar { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, round(down, calc((100% - 24px) / 4), 8px)) minmax(0, 1fr); gap: var(--afs-1); } /* hele trin, så hvert stykke starter på et trin */
+.trinbar li { padding-top: var(--afs-1); border-top: 8px solid var(--rude-kant); font-size: 15px; line-height: 24px; text-align: center; color: var(--blyant); overflow-wrap: anywhere; }
+.trinbar li.paa { border-top-color: var(--gryde); }
+.trinbar li.nu { color: var(--blaek); }
+.valgk-gruppe { display: flex; flex-direction: column; gap: var(--afs-1); }
+.valgk-gruppe > .valgk { margin: 0; }
+.valgk { position: relative; display: flex; align-items: center; gap: var(--afs-2); min-height: 96px; padding-block: var(--afs-1); box-sizing: border-box; cursor: pointer; }
+.valgk > .ikon { flex: none; width: 32px; height: 32px; }
+.valgk .ret-t, .ark-r .ret-t { display: flex; flex-direction: column; }
+.valgk .ret-t > span { display: block; font-size: 20px; line-height: 32px; }
+.valgk small { display: block; font-size: 17px; line-height: 24px; color: var(--blyant); white-space: normal; }
+.valgk .okc { flex: none; display: none; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--gem); color: var(--paa-gem); }
+.valgk .okc .ikon { width: 20px; height: 20px; --i1: none; }
+.valgk:has(input:checked) { border-color: var(--gem-kant); box-shadow: var(--skygge), var(--glans), inset 0 0 0 1px var(--gem-kant); }
+.valgk:has(input:checked) .okc { display: grid; }
+.valgk:has(input:checked) > .ikon { display: none; } /* valgt: fluebenet står, hvor ikonet stod */
+.valgk:has(input:focus-visible) { outline: 3px solid var(--gryde-mork); outline-offset: 2px; }
+.ny-ind { display: block; margin-left: var(--afs-2); }
+.ny-ind[hidden] { display: none; }
+.laest { display: flex; align-items: center; gap: var(--afs-1); color: var(--tp-groen); }
+.laest[hidden] { display: none; }
+.laest .ikon { width: 20px; height: 20px; flex: none; --i1: none; }
+.sek { display: flex; flex-direction: column; }
+.sek > h2 { margin-top: 0; }
+:is(.sek, .ny-sek) > .edfelt:not(.bil-ed) > .ed-titel { display: none; }
+.hvem-r { display: flex; align-items: center; gap: var(--afs-2); min-height: var(--tryk-min); }
+.hvem-t { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--afs-1); }
+.hvem-t .ikon { flex: none; width: 24px; height: 24px; }
+#nav .nav-knap.bred { flex-direction: row; gap: var(--afs-1); font-size: 20px; line-height: 24px; }
+#nav .nav-knap.bred .ikon { width: 24px; height: 24px; }
+#nav .nav-knap.hoved { --r: var(--hovedhandling); --r-paa: var(--paa-hovedhandling); --r-kant: var(--hovedhandling-kant); position: relative; isolation: isolate; overflow: hidden; box-sizing: border-box; height: 54px; margin: 1px 2px; background: var(--r); color: var(--r-paa); border: 1px solid var(--r-kant); box-shadow: var(--skygge), inset 1.5px 1.5px 1px rgba(var(--lys-rgb), .45), inset 0 -1.5px 1px rgba(var(--lys-rgb), .15); }
+#nav .nav-knap.hoved .ikon { --i1: none; }
+h2[tabindex="-1"]:focus { outline: none; } /* overskriften får fokus ved trinskift (skærmlæser), men er ikke en knap */
+.ark-kort .knap.bred { width: 100%; justify-content: center; }
+.ark-kort .valgk-gruppe + * { margin-top: var(--afs-2); }
+.hv-venner[hidden] { display: none; }

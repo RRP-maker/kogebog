@@ -11,9 +11,9 @@ const maal = v => parseFloat(getComputedStyle(document.documentElement).getPrope
 
 // Små ting, der kun gemmes på denne enhed (hjælper til/fra, konti på enheden, kladder)
 // Kladder (tekst, man er i gang med) gemmes pr. konto, så en anden konto på enheden ikke kan se dem (valg 9). Uden login: som før.
-const KLADDER = new Set(['importTekst', 'linksFaerdig', 'hjcSvar', 'hjcNye', 'ivSvar', 'opdaterEgen', 'opdaterEgenSvar', 'opdatFoer', 'tipsEgen', 'tipsEgenSvar']);
+const KLADDER = new Set(['importTekst', 'nyTekst', 'linksFaerdig', 'hjcSvar', 'hjcNye', 'ivSvar', 'opdaterEgen', 'opdaterEgenSvar', 'opdatFoer', 'tipsEgen', 'tipsEgenSvar']);
 // Indstillinger følger kontoen (valg 9): med login ligger de samlet i `kogebog_ind@<konto>` og sendes til databasen (Profil.indAendret). Uden login som før.
-const INDSTILLINGER = new Set(['tema', 'lyd', 'glas', 'soegtype', 'egneStandard', 'filterStandard', 'toRuder', 'hjaelper_skjult', 'intro_set', 'husstand']); // husstand: den viste husstand eller 'alle' (valg 12)
+const INDSTILLINGER = new Set(['tema', 'lyd', 'glas', 'soegtype', 'egneStandard', 'filterStandard', 'toRuder', 'opskriftVisning', 'hjaelper_skjult', 'intro_set', 'husstand']); // husstand: den viste husstand eller 'alle' (valg 12)
 const lager = {
   noegle(k) { const id = KLADDER.has(k) && Konto.aktivId(); return 'kogebog_' + k + (id ? '@' + id : ''); },
   // Kontoens indstillinger på enheden (null uden login). Første gang overtager kontoen enhedens egne indstillinger, så udseendet ikke skifter ved login.
@@ -200,7 +200,7 @@ const opskId = h => (/^#\/opskrifter\/([^/?]+)$/.exec(h) || [])[1];
 function navngivBillede(erOpskriften, rid) {
   let bil;
   if (erOpskriften) bil = $('.opsk-billeder .bil-stor img', app);
-  else { const a = [...app.querySelectorAll('a.opskort-link')].find(l => l.getAttribute('href') === '#/opskrifter/' + rid); bil = a && $('img.opskort-bil', a.closest('.opskort')); }
+  else { const a = [...app.querySelectorAll('a.op-link')].find(l => l.getAttribute('href') === '#/opskrifter/' + rid); bil = a && $('img:is(.thumb, .op-gbil)', a.closest('.op-raekke, .op-gkort')); }
   if (!bil) return;
   const r = bil.getBoundingClientRect();
   if (!r.width || r.bottom < 0 || r.top > innerHeight) return;
@@ -698,20 +698,6 @@ function favKnapper(rid, rader, hus) {
   return `<div class="rakke favrakke" id="favrakke-${rid}" data-hus="${hus || ''}">${knap('', 'Min favorit', rader.some(Profil.erMin), 'favorit')}${hs.map(h =>
     knap(h, 'Husstandens favorit', rader.some(f => f.husstand_id === h), 'favorit-hus')).join('')}</div>`;
 }
-// Opskriftskort (opdatering 6): billede, kategori og køkken, navnet, tid og sværhed, favorit og «Lav retten». Hele kortet åbner opskriften.
-// mangler: varer, der mangler (Hvad kan jeg lave?). fav: true/false viser favoritknappen. bil: forsidebilledets sti. valgt: opskriften, der står åben i ruden ved siden af.
-const opskriftKort = (r, { fav, bil, mangler, valgt } = {}) => `<article class="kort opskort${r.kategori ? ' ' + katKl(r.kategori) : ''}" data-tpid="opskrift-kort"${valgt ? ' aria-current="true"' : ''}>
-  <div class="opskort-top">${bil ? `<img class="opskort-bil" src="${Billeder.url(bil, true)}" alt="" loading="lazy">` : `<span class="opskort-bil tom" aria-hidden="true">${ik('gryde')}</span>`}
-    <div class="opskort-tekst">${mangler ? `<span class="opskort-mangler">Mangler ${mangler.length === 1 ? 'kun 1 vare' : mangler.length + ' varer'}</span>` : `<span>${r.kategori ? `<span class="kat-maerke">${esc(r.kategori)}</span> ` : ''}${[esc(r.koekken || ''),
-      Konto.aktivId() && Profil.alle() && r.husstand_id && Profil.husNavn(r.husstand_id) ? `<span data-tpdata>${esc(Profil.husNavn(r.husstand_id))}</span>` : '',
-      r.delt ? `Delt af <span data-tpdata>${esc(Profil.navnPaa(r.ejer) || 'en anden')}</span>` : Konto.aktivId() && r.ejer === Konto.aktivId() && !r.husstand_id ? `<span class="opskort-privat">${ik('laas')} Privat</span>` : ''
-    ].filter(Boolean).join(' · ')}</span>`}
-      <a class="opskort-link" href="#/opskrifter/${r.id}">${esc(r.titel)}</a>
-      <span class="opskort-meta">${mangler ? esc('Mangler: ' + mangler.join(', ')) : [r.tid_minutter && `<span>${ik('ur')} ${r.tid_minutter} min</span>`, r.svaerhed && `<span aria-label="Sværhed ${r.svaerhed} af 5">${stjernetekst(r.svaerhed)}</span>`].filter(Boolean).join('')}</span></div>
-    ${fav === undefined ? '' : favArk() ? `<button type="button" class="rund rund-s opskort-fav" data-h="kortFav" data-v="${r.id}" aria-haspopup="dialog" aria-label="Favoritter: ${esc(r.titel)}${fav ? '. Er en favorit' : ''}">${ik(fav ? 'stjerne' : 'stjerne0')}</button>`
-      : `<button type="button" class="rund rund-s opskort-fav" data-h="kortFav" data-v="${r.id}" aria-pressed="${!!fav}" aria-label="Favorit: ${esc(r.titel)}">${ik(fav ? 'stjerne' : 'stjerne0')}</button>`}</div>
-  ${r.begraenset && !r.fremgangsmaade ? '' : `<div class="rakke opskort-knapper"><a class="knap mini hoved" data-tpid="opskort-lav" href="#/opskrifter/${r.id}/lav">▶ Lav retten trin for trin</a></div>`}</article>`;
-
 // ---------- Lister ----------
 let L = {}; // data til den liste, der vises
 let FIL = null; // opskriftslistens søgning og filtre, så de overlever skiftet mellem listen alene og to ruder
@@ -723,7 +709,10 @@ const husOrd = () => !Profil.flere() ? 'Husstanden' : Profil.alle() ? 'Husstande
 const visNavn = k => ({ alle: 'Alle', mine: 'Mine', hus: husOrd(), delt: 'Delt med mig' })[k];
 const VIS_TOM = { mine: 'Du ejer ingen opskrifter endnu. Tryk på «Ny opskrift».', hus: 'Der er ingen opskrifter i husstanden endnu.', delt: 'Ingen har delt en opskrift med dig endnu. Når en ven gør det, står den her.' };
 const visOk = r => L.vis === 'mine' ? r.ejer === Konto.aktivId() : L.vis === 'hus' ? Profil.viste().includes(r.husstand_id) : L.vis === 'delt' ? !!r.delt : true;
-const SOEG = { begge: ['Begge', 'Søg i navne og ingredienser'], navn: ['Navn', 'Søg i navne'], ing: ['Ingredienser', 'Søg i ingredienser'] };
+const SOEG = { begge: ['Alt', 'Ret, vare eller person'], navn: ['Navn', 'Søg i navne'], ing: ['Ingredienser', 'Søg i ingredienser'], person: ['Personer', 'Søg efter en person'] }; // «begge» hedder Alt (Sider B) og finder også personer
+// Visningerne af opskrifterne (Sider B): valget huskes og følger kontoen
+const OP_VIS = [['liste', 'Liste'], ['gitter', 'Gitter'], ['hylder', 'Hylder']];
+const opVis = () => { const v = lager.hent('opskriftVisning', 'liste'); return OP_VIS.some(x => x[0] === v) ? v : 'liste'; };
 // To ruder: en indstilling under Indstillinger, gemt på enheden. Standard: slået til med mus (Mac), fra med touch. Virker kun på brede skærme.
 const BRED = matchMedia('(min-width: 1024px)');
 const toRuder = () => { const v = lager.hent('toRuder', null); return v === null ? matchMedia('(hover: hover) and (pointer: fine)').matches : !!v; };
@@ -734,7 +723,7 @@ BRED.addEventListener('change', () => { if (toRuder() && iOpskrifter()) route();
 const HENTER = '<p class="tomt henter-sen">Henter…</p>';
 // Ruller kun listen (ikke siden), så den valgte opskrift kan ses
 function visValgt() {
-  const p = $('#rude-liste'), v = p && p.querySelector('.opskort[aria-current]');
+  const p = $('#rude-liste'), v = p && p.querySelector('.op-raekke[aria-current]');
   if (!v) return;
   const a = v.getBoundingClientRect(), b = p.getBoundingClientRect(), R = RAEKKE(), oppe = 2 * R, nede = 3 * R; // luft over og under den valgte: to og tre rækker
   if (a.top < b.top + oppe) p.scrollTop -= Math.ceil((b.top + oppe - a.top) / R) * R; else if (a.bottom > b.bottom - nede) p.scrollTop += Math.ceil((a.bottom - b.bottom + nede) / R) * R;
@@ -773,7 +762,7 @@ async function liste(type, maal = app) {
     if (id !== visning) return;
   } else rader = alleRader.filter(t => t.ejer ? Profil.tipVises(t) : Profil.erUdvikler());
   const fil = type === 'opskrifter' && FIL ? FIL : {}, rude = maal !== app;
-  L = { type, rader, q: fil.q || '', kat: fil.kat || '', koekken: fil.koekken || '', kunFav: !!fil.kunFav, vis: fil.vis ?? visStandard(), valgt: '', soeg: SOEG[lager.hent('soegtype', 'begge')] ? lager.hent('soegtype', 'begge') : 'begge', navne: {}, fav: new Set(), min: new Set(), bil };
+  L = { type, rader, q: fil.q || '', kat: fil.kat || '', koekken: fil.koekken || '', kunFav: !!fil.kunFav, vis: fil.vis ?? visStandard(), valgt: '', soeg: SOEG[lager.hent('soegtype', 'begge')] ? lager.hent('soegtype', 'begge') : 'begge', visning: opVis(), navne: {}, fav: new Set(), min: new Set(), bil };
   if (type === 'tips') L.iOpskrifter = tipsOpskrifter(rader, ekstra.filter(Profil.opskriftVises));
   if (type === 'opskrifter') { L.fav = new Set(ekstra.map(f => f.opskrift_id)); L.min = new Set((favArk() ? ekstra : ekstra.filter(Profil.erMin)).map(f => f.opskrift_id)); } // fav: filtret «Favoritter» (mine og husstandens). min: stjernen på kortet (med husstand: alle slags)
   const unik = n => [...new Set(rader.map(r => r[n]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'da')), kat = unik('kategori'), koek = unik('koekken');
@@ -789,36 +778,40 @@ async function liste(type, maal = app) {
     `<button type="button" class="chip${L.vis === k ? ' valgt' : ''}" data-tpid="vis-${k}" data-h="visFilter" data-v="${k}" aria-pressed="${L.vis === k}">${esc(visNavn(k))}</button>`).join(''))}</div>`;
   // Søgefeltet og «Begge / Navn / Ingredienser» hænger sammen i ét felt: valgene sidder lige under søgefeltet
   // Søgefeltet er én glasrække (felt M): skrivefeltet og en knap, der skifter mellem Begge, Navn og Ingredienser
-  const soeg = `${egneChip}<div class="soegblok"><input id="soeg" data-tpid="soeg" type="search" placeholder="${SOEG[L.soeg][1]}" aria-label="Søg i opskrifter" autocomplete="off" value="${esc(fil.qr || '')}">${soegKnap}</div>`;
+  // Sider B (2.57.0): søgefeltet står over filtrene (udkast 2)
+  const soeg = `<div class="soegblok" data-tpid="bjaelke-soeg">${ik('soeg')}<input id="soeg" data-tpid="soeg" type="search" placeholder="${SOEG[L.soeg][1]}" aria-label="Søg i opskrifter" autocomplete="off" value="${esc(fil.qr || '')}">${soegKnap}</div>${egneChip}`;
+  // Én knap «Ny opskrift»: et ark med «Skriv selv», «Fra et link» og «Fra billede eller fil» (Sider B)
+  const nyKnap = `<button type="button" class="knap hoved" data-tpid="ny-opskrift" data-h="nyArk" aria-haspopup="dialog">${ik('plus')} ${T.ny}</button>`;
   // I ruden til venstre er der kun smal plads: ingen «Tilbage» (navigationen findes), én «Importér»-menu og valgfelter i stedet for rækker af chips, der ruller væk
   const hoved = rude && type === 'opskrifter' ? `<h1>${T.navn}</h1>${husLinje(type === 'opskrifter' ? 'opskrifter-husnavn' : 'tips-husnavn')}
     <div class="rakke rude-knapper">
-      <a class="knap hoved" href="#/${type}/ny">+ ${T.ny}</a>
-      <a class="knap" data-tpid="opskrifter-importer" href="#/import">${ik('gryde')} Importér opskrift</a>
+      ${nyKnap}
     </div>
     ${rader.length ? `${soeg}
       <div class="rude-valg" data-r="kat">${kat.length ? valg('valg-kat', 'katValg', 'Kategori', 'Alle kategorier', kat, L.kat) : ''}${koek.length ? valg('valg-koek', 'koekkenValg', 'Køkken', 'Alle køkkener', koek, L.koekken) : ''}</div>
       <div class="filter" data-tpid="bjaelke-favoritter" role="group" aria-label="Favoritter">${favChip}</div>` : ''}` : `${Ikoner.tilbage('#/')}
-    <h1>${T.navn}</h1>${husLinje(type === 'opskrifter' ? 'opskrifter-husnavn' : 'tips-husnavn')}
+    ${type === 'opskrifter' ? `<div class="titel-knap" data-tpid="op-titel"><h1>${T.navn}</h1>${nyKnap}</div>${husLinje('opskrifter-husnavn')}` : `<h1>${T.navn}</h1>${husLinje('tips-husnavn')}
     <div class="rakke">
       <a class="knap hoved" href="#/${type}/ny">+ ${T.ny}</a>
-      ${type === 'opskrifter' ? `<a class="knap" data-tpid="opskrifter-importer" href="#/import">${ik('gryde')} Importér opskrift</a>` : ''}
-      ${type === 'tips' ? `<a class="knap" data-tpid="tips-claude" href="#/tipsimport">${ik('gnist')} Tilføj med Claude</a>` : ''}
-    </div>
+      <a class="knap" data-tpid="tips-claude" href="#/tipsimport">${ik('gnist')} Tilføj med Claude</a>
+    </div>`}
     ${type === 'opskrifter' && rader.length ? `${soeg}
       ${kat.length ? `<div class="filter" data-r="kat" data-tpid="bjaelke-kategori" role="group" aria-label="Kategori">${favChip}${kapsel(`<button class="chip${L.kat ? '' : ' valgt'}" data-h="kat" data-v="">Alle</button>${kat.map(k => `<button class="chip ${katKl(k)}${k === L.kat ? ' valgt' : ''}" data-h="kat" data-v="${esc(k)}">${esc(k)}</button>`).join('')}`)}</div>` : ''}
       ${koek.length ? `<div class="filter" data-r="koekken" data-tpid="bjaelke-koekken" role="group" aria-label="Køkken">${kapsel(`<button class="chip${L.koekken ? '' : ' valgt'}" data-tpid="koekken-alle" data-h="koekken" data-v="">Alle køkkener</button>${koek.map(k => `<button class="chip${k === L.koekken ? ' valgt' : ''}" data-h="koekken" data-v="${esc(k)}">${esc(k)}</button>`).join('')}`)}</div>` : ''}` : ''}`;
-  maal.innerHTML = `${hoved}
-    <div id="liste"${type === 'opskrifter' ? ' class="oplist"' : ''}></div>`;
+  // Antal og visning (Liste, Gitter, Hylder). I ruden er der kun listen.
+  const visvalg = type === 'opskrifter' && rader.length ? rude ? '<p class="lille" id="op-antal" data-tpid="op-antal" data-tpdata></p>' : `<p class="lille" id="op-antal" data-tpid="op-antal" data-tpdata></p><div class="op-antal" data-tpid="op-vis">${`<div class="visvalg" data-tpid="op-visvalg" role="group" aria-label="Vis som">${OP_VIS.map(([k, n]) =>
+    `<button type="button" class="vis-k${L.visning === k ? ' valgt' : ''}" data-del data-h="opVisning" data-v="${k}" aria-pressed="${L.visning === k}" aria-label="${n}" title="${n}">${ik(k)}</button>`).join('')}</div>`}</div>` : '';
+  maal.innerHTML = `${hoved}${visvalg}
+    <div id="liste"${type === 'opskrifter' ? ` class="oplist op-${rude ? 'liste' : L.visning}"` : ''}></div>`;
   Glid.alle(maal);
   tegnListe();
   const s = $('#soeg');
   if (s) s.addEventListener('input', () => { L.q = s.value.trim().toLowerCase(); tegnListe(); });
   Hjaelper.side(type === 'opskrifter' ? [
-    { tekst: 'Vil du skrive din egen ret? Tryk her.', maal: 'opskrifter|ny-opskrift', bev: 'salto' },
-    { tekst: 'Har du en opskrift fra nettet? Tryk her, og sæt linket ind.', maal: 'opskrifter-importer', bev: 'skridt', valgfri: true },
-    { tekst: 'Skriv et navn eller en ingrediens. Så finder jeg retten.', maal: 'soeg', bev: 'dans', valgfri: true },
-    { tekst: 'Vælg, om jeg skal søge i navne, ingredienser eller begge dele.', maal: 'bjaelke-soeg', bev: 'skridt', valgfri: true },
+    { tekst: 'Vil du lave en ny ret? Tryk her. Du kan skrive selv eller hente den fra et link eller en fil.', maal: 'ny-opskrift', bev: 'salto' },
+    { tekst: 'Skriv en ret, en ingrediens eller en person. Så finder jeg det.', maal: 'soeg', bev: 'dans', valgfri: true },
+    { tekst: 'Vælg, om jeg skal søge i alt, kun navne, ingredienser eller personer.', maal: 'soeg-omfang', bev: 'skridt', valgfri: true },
+    { tekst: 'Vil du se retterne som liste, gitter eller hylder? Vælg her.', maal: 'op-visvalg', bev: 'hop', valgfri: true },
     { tekst: 'Tryk på en kategori eller et køkken for at sortere.', maal: 'bjaelke-kategori', bev: 'hop', valgfri: true },
     { tekst: 'Tryk på en ret for at åbne den.', maal: 'opskrift-raekke', bev: 'rul', valgfri: true }] : [
     { tekst: 'Skriv dit eget tip her. Det er et lille råd.', maal: 'tips|nyt-tip', bev: 'salto' },
@@ -828,17 +821,82 @@ function tegnListe() {
   const { type, rader, q, kat, koekken, soeg } = L, T = TYPER[type];
   if (type === 'opskrifter') FIL = { q, qr: ($('#soeg') || {}).value || '', kat, koekken, kunFav: L.kunFav, vis: L.vis };
   const iNavn = r => (r.titel || '').toLowerCase().includes(q), iIng = r => ingAf(r).some(i => Katalog.soegeord(i).some(t => t.includes(q))); // også aliaser, varianter og fællesnavn
-  const vis = rader.filter(r => (!kat || r.kategori === kat) && (!koekken || r.koekken === koekken) && (!L.kunFav || L.fav.has(r.id)) && (type !== 'opskrifter' || visOk(r)) &&
-    (!q || (type !== 'opskrifter' || soeg === 'navn' ? iNavn(r) : soeg === 'ing' ? iIng(r) : iNavn(r) || iIng(r))));
-  let bogstav = ''; // bogstav-overskrifter, når listen står i alfabetisk orden uden søgning
-  if (type === 'tips' && Konto.aktivId()) return tegnTips(vis); // med login: «Dine tips», «Fra husstanden» (og appens for Rasmus)
-  $('#liste').innerHTML = vis.length ? vis.map(r => {
-    if (type === 'opskrifter') {
-      const b = (r.titel || '').trim().charAt(0).toLocaleUpperCase('da'), ny = !q && b !== bogstav; bogstav = b;
-      return (ny ? `<h3 class="oplist-bogstav">${esc(b)}</h3>` : '') + opskriftKort(r, { fav: L.min.has(r.id), bil: L.bil[r.id], valgt: r.id === L.valgt });
-    }
-    return tipKort(r);
-  }).join('') : `<p class="tomt">${rader.length ? (L.kunFav && !q && !kat && !koekken ? 'Du har ingen favoritter endnu. Tryk på stjernen i en opskrift.' : type === 'opskrifter' && L.vis !== 'alle' && !q && !kat && !koekken && !L.kunFav ? VIS_TOM[L.vis] : type === 'opskrifter' && L.vis !== 'alle' ? `Ingen opskrifter under «${esc(visNavn(L.vis))}» passer. Tryk på «Alle» for at se dem alle.` : 'Ingen opskrifter passer. Prøv et andet ord.') : T.tom}</p>`;
+  const filtre = r => (!kat || r.kategori === kat) && (!koekken || r.koekken === koekken) && (!L.kunFav || L.fav.has(r.id)) && (type !== 'opskrifter' || visOk(r));
+  if (type === 'tips') {
+    const vis = rader.filter(r => filtre(r) && (!q || iNavn(r)));
+    if (Konto.aktivId()) return tegnTips(vis); // med login: «Dine tips», «Fra husstanden» (og appens for Rasmus)
+    $('#liste').innerHTML = vis.length ? vis.map(tipKort).join('') : `<p class="tomt">${rader.length ? 'Ingen tips passer. Prøv et andet ord.' : T.tom}</p>`;
+    return;
+  }
+  // Personer (Sider B): med «Alt» og «Personer» finder søgningen også dem, der har lavet opskrifterne. Personer står øverst, så «Opskrifter af …».
+  const personer = q && (soeg === 'begge' || soeg === 'person') ? opPersoner(q) : [];
+  const af = new Set(personer.map(p => p.id));
+  const vis = rader.filter(r => filtre(r) && (!q || (soeg === 'person' ? false : soeg === 'navn' ? iNavn(r) : soeg === 'ing' ? iIng(r) : iNavn(r) || iIng(r))) && !af.has(r.ejer));
+  const hans = personer.map(p => ({ p, l: rader.filter(r => r.ejer === p.id && filtre(r)) }));
+  const nRet = vis.length + hans.reduce((n, x) => n + x.l.length, 0);
+  const antal = $('#op-antal');
+  if (antal) antal.textContent = (personer.length ? `${personer.length} ${personer.length === 1 ? 'person' : 'personer'} · ` : '') + `${nRet} ${nRet === 1 ? 'ret' : 'retter'}${q ? '' : ' · A–Å'}`;
+  const vis_ = $('#liste').classList.contains('op-liste') ? 'liste' : L.visning, tegn = l => opVisning(l, vis_);
+  let html = '';
+  if (personer.length) html += `<h2 class="op-gruppe">Personer</h2><div class="kort op-kort" data-tpid="op-personer">${personer.map(opPerson).join('')}</div>`
+    + hans.filter(x => x.l.length).map(x => `<h2 class="op-gruppe">Opskrifter af <mark data-tpdata>${esc(x.p.navn)}</mark></h2>${tegn(x.l)}`).join('');
+  if (vis.length) html += (personer.length ? '<h2 class="op-gruppe">Opskrifter</h2>' : '') + tegn(vis);
+  $('#liste').innerHTML = html || `<p class="tomt">${rader.length ? (soeg === 'person' ? (q.length < 2 ? 'Skriv mindst to bogstaver i et navn.' : 'Ingen personer passer. Kan du ikke finde en ven, så send dit venne-link under Profil › Venner.') : L.kunFav && !q && !kat && !koekken ? 'Du har ingen favoritter endnu. Tryk på stjernen i en opskrift.' : L.vis !== 'alle' && !q && !kat && !koekken && !L.kunFav ? VIS_TOM[L.vis] : L.vis !== 'alle' ? `Ingen opskrifter under «${esc(visNavn(L.vis))}» passer. Tryk på «Alle» for at se dem alle.` : 'Ingen opskrifter passer. Prøv et andet ord.') : T.tom}</p>`;
+  if (soeg === 'person' && q.length >= 2) opSoegFremmede(q);
+}
+// ---------- Visningerne (Sider B): Liste, Gitter og Hylder ----------
+const opBil = (r, kl) => L.bil[r.id] ? `<img class="${kl}" src="${Billeder.url(L.bil[r.id], true)}" alt="" loading="lazy">` : `<span class="${kl} ${r.kategori ? katKl(r.kategori) : 'kat kat-andet'}" aria-hidden="true">${ik(katIkon(r.kategori))}</span>`;
+const opStj = r => `<button type="button" class="rund rund-s op-stj" data-h="kortFav" data-v="${r.id}"${favArk() ? ` aria-haspopup="dialog" aria-label="Favoritter: ${esc(r.titel)}${L.min.has(r.id) ? '. Er en favorit' : ''}"` : ` aria-pressed="${L.min.has(r.id)}" aria-label="Favorit: ${esc(r.titel)}"`}>${ik(L.min.has(r.id) ? 'stjerne' : 'stjerne0')}</button>`;
+const opHvem = r => r.delt ? `Delt af <span data-tpdata>${esc(Profil.navnPaa(r.ejer) || 'en anden')}</span>` : Konto.aktivId() && r.ejer === Konto.aktivId() && !r.husstand_id ? `${ik('laas')} Privat` : '';
+const opHus = r => Konto.aktivId() && Profil.alle() && r.husstand_id && Profil.husNavn(r.husstand_id) ? `<span data-tpdata>${esc(Profil.husNavn(r.husstand_id))}</span>` : '';
+function opRaekke(r) { // én ret i listen: billede eller kategoriens ikon, navnet, kategori og køkken, hvem og stjernen. Hele rækken åbner opskriften.
+  const kk = [r.kategori, r.koekken].filter(Boolean).map(esc).join(' · '), hvem = [opHus(r), opHvem(r)].filter(Boolean).join(' · ');
+  return `<div class="op-raekke${r.id === L.valgt ? ' valgt' : ''}" data-tpid="opskrift-raekke"${r.id === L.valgt ? ' aria-current="true"' : ''}>${opBil(r, 'thumb')}
+    <a class="op-link ret-t" href="#/opskrifter/${r.id}"><span data-tpdata>${esc(r.titel)}</span>${kk ? `<small class="kt ${r.kategori ? katKl(r.kategori) : ''}" data-tpdata>${kk}</small>` : ''}${hvem ? `<small class="op-merk">${hvem}</small>` : ''}</a>${opStj(r)}</div>`;
+}
+function opGkort(r) { // et kort i gitteret og på hylderne: billede, stjerne, navn og tid
+  const tid = [r.tid_minutter && `${ik('ur')} ${r.tid_minutter} min`, r.delt && esc(Profil.navnPaa(r.ejer) || '')].filter(Boolean).join(' · ');
+  return `<div class="kort op-gkort" data-tpid="opskrift-kort"><a class="op-link" href="#/opskrifter/${r.id}">${opBil(r, 'op-gbil')}<span class="op-gt" data-tpdata>${esc(r.titel)}</span></a>
+    <div class="op-gbund"><small class="op-gtid">${tid}</small>${opStj(r)}</div></div>`;
+}
+const HYLDE_NAVN = { hovedret: 'Hovedretter', forret: 'Forretter', salat: 'Salater', dessert: 'Desserter', 'tilbehør': 'Tilbehør', drikke: 'Drikke' };
+function opVisning(liste, vis) {
+  if (vis === 'gitter') return `<div class="op-gitter">${liste.map(opGkort).join('')}</div>`;
+  if (vis === 'hylder') { // én række pr. gruppe: Favoritter først, så kategorierne. Rækkerne får pile af Raekke.
+    const g = new Map(), fav = liste.filter(r => L.fav.has(r.id));
+    liste.forEach(r => { const k = r.kategori || ''; if (!g.has(k)) g.set(k, []); g.get(k).push(r); });
+    const hylde = (navn, l, tpid) => `<h2 class="op-gruppe">${esc(navn)} <small>${l.length}</small></h2><div class="op-hylde" data-tpid="${tpid}" role="list">${l.map(r => opGkort(r).replace('<div class="kort op-gkort"', '<div role="listitem" class="kort op-gkort"')).join('')}</div>`;
+    return (fav.length && !L.kunFav ? hylde('Favoritter', fav, 'hylde-favoritter') : '') + [...g].sort((a, b) => !a[0] ? 1 : !b[0] ? -1 : a[0].localeCompare(b[0], 'da'))
+      .map(([k, l]) => hylde(k ? HYLDE_NAVN[k.toLowerCase()] || k : 'Uden kategori', l, 'hylde-kategori')).join('');
+  }
+  return `<div class="kort op-kort" data-tpid="op-liste">${liste.map(opRaekke).join('')}</div>`;
+}
+// Personer, der passer på søgningen: dem, der har lavet opskrifter, man kan se (ikke en selv), og fra «Personer» også dem, der kan findes ved søgning.
+function opPersoner(q) {
+  const mig = Konto.aktivId(), m = new Map();
+  for (const r of L.rader) if (r.ejer && r.ejer !== mig && !m.has(r.ejer)) { const navn = Profil.navnPaa(r.ejer) || (Profil.medlem(r.ejer) || {}).navn; if (navn) m.set(r.ejer, { id: r.ejer, navn, ikon: (Profil.medlem(r.ejer) || {}).ikon }); }
+  for (const p of L.fremmede || []) if (p.id !== mig && !m.has(p.id)) m.set(p.id, p);
+  const ql = q.replace(/^@/, '');
+  return [...m.values()].filter(p => p.navn.toLowerCase().includes(ql) || (p.brugernavn || '').toLowerCase().startsWith(ql)).sort((a, b) => a.navn.localeCompare(b.navn, 'da'));
+}
+function opPerson(p) {
+  const n = L.rader.filter(r => r.ejer === p.id).length, hus = Profil.medlem(p.id) ? 'i husstanden' : '';
+  return `<a class="op-raekke op-person" data-tpid="op-person" href="#/profil/person/${esc(p.id)}"><span class="avatar mini" aria-hidden="true">${ik(p.ikon || 'person')}</span>
+    <span class="ret-t"><span data-tpdata>${esc(p.navn)}</span><small>${[p.brugernavn && '@' + esc(p.brugernavn), hus, n ? `${n} ${n === 1 ? 'opskrift' : 'opskrifter'}` : ''].filter(Boolean).join(' · ')}</small></span>
+    <span class="pil" aria-hidden="true">${ik('frem')}</span></a>`;
+}
+let opSoegT = 0, opSoegtSidst = '';
+function opSoegFremmede(q) { // «Personer»: spørger også databasen (kun dem, der kan findes). Svaret huskes, så profilen kan åbnes.
+  if (q === opSoegtSidst) return;
+  clearTimeout(opSoegT);
+  opSoegT = setTimeout(async () => {
+    opSoegtSidst = q;
+    let r = [];
+    try { r = await api('rpc/profil_soeg', { method: 'POST', body: { tekst: q } }); } catch (e) { console.error(e); return; }
+    if (L.q !== q || L.soeg !== 'person') return;
+    r.forEach(p => Deling.husk(p));
+    L.fremmede = r; tegnListe();
+  }, 350);
 }
 // Et tip-kort. Egne tips (og appens for Rasmus) kan tilpasses og slettes. Husstandens viser, hvem der skrev det.
 const TIP_STATUS = { personlig: 'Kun dig og husstanden kan se det.', foreslaaet: 'Foreslået til appens tips. Venter på Rasmus.', afvist: 'Ikke med i appens tips. Du og husstanden kan stadig se det.' };
@@ -895,28 +953,33 @@ async function opskriftSide(rid, maal = app) {
   }
   if (!r) { if (maal !== app) maal.innerHTML = '<p class="tomt">Opskriften findes ikke længere. Vælg en anden i listen.</p>'; else info('Opskriften findes ikke længere.<br><a href="#/opskrifter">Tilbage til Opskrifter</a>'); return; }
   const venter = await ordnVedAabning(r); // regler bruges stille; resten spørges der om i et felt øverst
-  S = { r, tips: tips.filter(Profil.tipVises), fav: fav.some(Profil.erMin), favs: fav, stj, bil, port: portValg[rid] || r.portioner || 4 };
+  // Det, der mangler derhjemme (Sider B): husstandens liste «Det har jeg derhjemme». Kun når husstanden har skrevet noget på den.
+  let har = null;
+  if (r.husstand_id && Profil.viste().includes(r.husstand_id)) { try { const h = await api(`hjemme?husstand_id=eq.${enc(r.husstand_id)}&select=ingrediens_id`); if (h.length) har = new Set(h.map(x => x.ingrediens_id)); } catch (e) { console.error(e); } if (id !== visning) return; }
+  S = { r, tips: tips.filter(Profil.tipVises), fav: fav.some(Profil.erMin), favs: fav, stj, bil, har, port: portValg[rid] || r.portioner || 4 };
   kendteBegreber = begreberAf(S.tips);
   const mig = Konto.aktivId(), deling = Deling.linje(r, modt.length), ude = !!mig && r.ejer !== mig && !Profil.erMedlem(r.husstand_id); // ude: delt med en uden for husstanden
   const c = chips(r);
-  maal.innerHTML = `${iRude ? rudeLuk() : Ikoner.tilbage(opskriftFra || '#/opskrifter', 'skaerm')}
-    ${vaerktoej(Profil.kanRette(r) ? `<a class="knap tilpas" data-tpid="rediger" href="#/opskrifter/${r.id}/rediger">${ik('blyant')} Tilpas</a>` : '')}
+  // En opskrift A, klassisk (Sider B): billede, navn, chips, deling, favoritter, «Lav retten», ingredienser med portioner og det, der mangler derhjemme, trin, noter og svar
+  maal.innerHTML = `${iRude ? rudeLuk() : ''}<div class="topr opsk-top">${iRude ? '' : Ikoner.tilbage(opskriftFra || '#/opskrifter', 'skaerm')}
+      ${vaerktoej(Profil.kanRette(r) ? `<a class="knap tilpas" data-tpid="rediger" href="#/opskrifter/${r.id}/rediger" aria-label="Tilpas">${ik('blyant')}<span class="smal-skjul"> Tilpas</span></a>` : '')}</div>
     ${venter.length ? '<div id="ordn" class="opsk-felt skaerm" data-tpid="opsk-ordn"></div>' : ''}
+    ${Billeder.toppen(bil, r.titel)}
     <div class="titelrakke opsk-felt" data-tpid="opsk-titel"><h1>${esc(r.titel)}</h1>
       ${mig ? '' : `<button id="favknap" data-tpid="favorit" class="favknap skaerm" data-h="favorit" aria-pressed="${S.fav}" aria-label="Favorit">${ik(S.fav ? 'stjerne' : 'stjerne0')}</button>`}</div>
     ${c.length ? `<p class="chips opsk-felt" data-tpid="opsk-chips">${c.map(x => x.kl ? `<span class="${x.kl}">${x.t}</span>` : `<span>${x}</span>`).join('')}</p>` : ''}
-    ${deling ? `<div class="opsk-felt deling-rakke" data-tpid="opsk-deling"><p class="lille">${deling}</p>${mig && r.ejer === mig ? `<button type="button" class="knap mini skaerm" data-tpid="hvem-kan-se" data-h="hvemKanSe" aria-haspopup="dialog" aria-label="Hvem kan se den? Skift">${ik('laas')} Skift</button>` : ''}</div>` : ''}
+    ${deling ? `<div class="opsk-felt deling-rakke" data-tpid="opsk-deling"><p class="lille">${ik(r.husstand_id ? 'hus' : 'laas')} ${deling}</p>${mig && r.ejer === mig ? `<button type="button" class="knap mini skaerm" data-tpid="hvem-kan-se" data-h="hvemKanSe" aria-haspopup="dialog" aria-label="Hvem kan se den? Skift">Skift</button>` : ''}</div>` : ''}
     ${r.fjernet && mig && r.ejer === mig ? `<p class="fejlboks skaerm" data-tpid="opsk-fjernet">Rasmus har fjernet opskriften efter en anmeldelse. Kun du kan se den. Se hvorfor, og klag, under <a href="#/profil/beskeder">Beskeder</a>.</p>` : ''}
     ${mig ? `<div class="opsk-felt skaerm" data-tpid="opsk-favoritter">${favKnapper(r.id, fav, r.husstand_id)}</div>` : ''}
     ${r.beskrivelse ? `<p class="tekst opsk-felt" data-tpid="opsk-beskrivelse">${esc(r.beskrivelse)}</p>` : ''}
-    ${Billeder.toppen(bil, r.titel)}
-    <button class="knap hoved stor skaerm" data-h="lav">▶ Lav retten trin for trin</button>
+    <button class="knap hoved stor skaerm" data-tpid="lav-retten" data-h="lav">▶ Lav retten trin for trin</button>
     <div class="opsk-ruder" data-tpid="opsk-ruder"><section class="opsk-felt" data-tpid="opsk-ingredienser">
-    <h2 class="opsk">Ingredienser</h2>
+    <div class="opsk-ing-hoved"><h2 class="opsk">Ingredienser</h2>
     <div class="portioner skaerm" data-tpid="portioner"><div class="stepper" role="group" aria-label="Antal portioner">
       <button type="button" class="rund felt felt-s" data-h="port" data-v="-1" aria-label="Færre portioner">${ik('fjern')}</button>
       <input id="portinp" class="felt felt-s" type="text" inputmode="numeric" autocomplete="off" value="" aria-label="Antal portioner"><span id="portvis" class="stepper-enhed inde"></span>
-      <button type="button" class="rund felt felt-s" data-h="port" data-v="1" aria-label="Flere portioner">${ik('plus')}</button></div></div>
+      <button type="button" class="rund felt felt-s" data-h="port" data-v="1" aria-label="Flere portioner">${ik('plus')}</button></div></div></div>
+    <p class="lille opsk-mangler" id="opsk-mangler" data-tpid="opsk-mangler" hidden></p>
     <ul class="ing" id="ing"></ul></section><section class="opsk-felt" data-tpid="opsk-trin">
     <h2 class="opsk">Sådan gør du</h2>
     <div id="trin"></div></section></div>
@@ -925,9 +988,8 @@ async function opskriftSide(rid, maal = app) {
       : kildeAf(r) === 'importeret' && Profil.kanRette(r) ? '<p class="lille skaerm" data-tpid="opsk-ingen-kilde">Kilden er ikke gemt. Tryk på «Tilpas», og sæt linket ind under «Link til kilden».</p>' : ''}
     ${ude ? '' : `<div class="opsk-felt skaerm" data-tpid="opsk-smag"><h2 class="skaerm opsk">Hvordan smagte det?</h2>
     <div id="stjerner" class="skaerm"></div></div>`}
-    <div class="rakke skaerm">${Profil.kanRette(r) ? `<a class="knap" data-tpid="opdater-claude" href="#/opdater/${r.id}">${ik('gnist')} Opdater med Claude</a>` : ''}
-      ${ude && r.maa_kopieres ? `<button class="knap" data-tpid="kopier" data-h="kopierTilMine" data-v="${r.id}">${ik('plus')} Kopiér til mine</button>` : ''}
-      <button class="knap" data-h="print">Print</button>
+    <div class="rakke skaerm">${ude && r.maa_kopieres ? `<button class="knap" data-tpid="kopier" data-h="kopierTilMine" data-v="${r.id}">${ik('plus')} Kopiér til mine</button>` : ''}
+      <button class="knap" data-tpid="print" data-h="print">Print</button>
       ${mig && !Profil.erUdvikler() && Anmeld.valgFor(r, appTipsI(r)).length ? `<button class="knap" data-tpid="anmeld" data-h="anmeld">${ik('flag')} Anmeld</button>` : ''}</div>
     ${Profil.kanSlette(r) ? `<div class="rakke skaerm sletrakke"><button class="knap slet" data-tpid="slet" data-h="slet" data-v="opskrifter:${r.id}">${ik('slet')} Slet opskriften</button></div>` : ''}`;
   tegnIng(); tegnTrin(); tegnStjerner();
@@ -936,7 +998,7 @@ async function opskriftSide(rid, maal = app) {
     { tekst: mig ? 'Tryk her. Så bliver retten din favorit. Husstandens favorit ser alle i husstanden.' : 'Tryk på stjernen. Så bliver retten en favorit.', maal: 'favorit', bev: 'salto' },
     { tekst: 'Skal I være flere? Tryk på plus og minus.', maal: 'portioner', bev: 'skridt' },
     { tekst: 'Tryk på et blåt ord. Så forklarer jeg det.', maal: 'begreb', bev: 'dans', valgfri: true },
-    { tekst: 'Klar? Tryk her, så går vi trin for trin.', maal: 'opskrifter/:id|lav-retten-trin-for-trin', bev: 'rul' }]);;
+    { tekst: 'Klar? Tryk her, så går vi trin for trin.', maal: 'lav-retten', bev: 'rul' }]);;
 }
 // ---------- Eksisterende opskrifter (Styr på ingredienser, fase 7) ----------
 // Ved åbning bruges regler stille på linjer uden vare. Linjer, der venter (uden vare, eller med en vare, hvis navn står for flere: «salt og peber»), spørges der om i et felt øverst.
@@ -979,14 +1041,16 @@ const appTipsI = r => S.tips.filter(t => !t.ejer).filter(t => trinAf(r).some(x =
 // To ruder: den store side til højre har Luk (listen alene) og fuld skærm (skjuler listen midlertidigt) i stedet for Tilbage
 const rudeLuk = () => `<div class="rude-luk skaerm"><a class="tilbage luk direkte" data-tpid="rude-luk" href="#/opskrifter" aria-label="Luk" title="Luk">${ik('luk')}</a>${Ikoner.rund(rudeFuld ? 'lilleskaerm' : 'fuldskaerm', rudeFuld ? 'Vis listen igen' : 'Fuld skærm', `data-tpid="rude-fuld" data-h="rudeFuld" aria-pressed="${rudeFuld}"`)}</div>`;
 // Knapperne øverst. «Tilføj tip» sidder fast øverst til venstre, mens man ruller. Ekstra knapper kommer til højre.
-const vaerktoej = (hoejre = '') => `<div class="vaerktoej skaerm"><button type="button" class="knap hjaelp"${hoejre ? '' : ' data-tpid="tip-alene"'} data-h="nytBegreb">${ik('paere')} Tilføj tip</button>${hoejre}</div>`;
+const vaerktoej = (hoejre = '') => `<div class="topr-h skaerm" data-tpid="opsk-vaerktoej"><button type="button" class="knap hjaelp"${hoejre ? '' : ' data-tpid="tip-alene"'} data-h="nytBegreb" aria-label="Tilføj tip">${ik('paere')}<span class="smal-skjul"> Tilføj tip</span></button>${hoejre}</div>`; // Tilføj tip og Tilpas i rækken med Tilbage (Sider B)
 // Overskrift (fx «Sovs») i en liste af ingredienser
 const ingOverskrift = navn => `<li class="grp">${esc(navn)}</li>`;
 function tegnIng() {
   const grp = ingGrupper(S.r), f = S.port / (S.r.portioner || S.port);
   $('#portinp').value = S.port; $('#portvis').textContent = S.port === 1 ? 'portion' : 'portioner';
-  $('#ing').innerHTML = grp.length ? grp.map(g => (g.navn ? ingOverskrift(g.navn) : '') + g.ing.map(i => `<li><span>${esc(visIng(i, f))}</span></li>`).join('')).join('')
+  const mangler = i => S.har && i.id && !S.har.has(i.id) && !erBasis(String(i.n || '').toLowerCase()), n = grp.reduce((t, g) => t + g.ing.filter(mangler).length, 0);
+  $('#ing').innerHTML = grp.length ? grp.map(g => (g.navn ? ingOverskrift(g.navn) : '') + g.ing.map(i => `<li${mangler(i) ? ' class="mangler"' : ''}><span>${esc(visIng(i, f))}</span>${mangler(i) ? `<span class="mangler-ik" role="img" aria-label="Mangler derhjemme">${ik('kurv')}</span>` : ''}</li>`).join('')).join('')
     : '<li class="lille">Ingen ingredienser endnu. Tryk på «Tilpas» for at skrive dem.</li>';
+  const m = $('#opsk-mangler'); if (m) { m.hidden = !n; m.textContent = n ? `${n === 1 ? '1 vare mangler' : n + ' varer mangler'} derhjemme. De er markeret med en kurv.` : ''; }
 }
 function tegnTrin() {
   const trin = trinAf(S.r), b = kendteBegreber;
@@ -1039,7 +1103,7 @@ async function lavSide(rid) {
     { tekst: 'Her kan du se, hvor langt du er.', maal: 'lav-fremgang', bev: 'hop' },
     { tekst: 'Her står, hvad du skal gøre. Ét trin ad gangen.', maal: 'lav-trin', bev: 'skridt' },
     { tekst: 'Står der en tid? Tryk her for at starte et ur.', maal: 'ur', bev: 'dans', valgfri: true },
-    { tekst: 'Tryk på Næste, når du er klar til næste trin.', maal: ['opskrifter/:id/lav|start', 'opskrifter/:id/lav|næste', 'opskrifter/:id/lav|færdig'], bev: 'salto' }]);;
+    { tekst: 'Tryk her, når trinnet er klaret. Så går vi videre.', maal: ['opskrifter/:id/lav|start', 'lav-naeste'], bev: 'salto' }]);;
 }
 const urKnap = (tekst, navn, stor) => {
   const sek = tidISek(tekst);
@@ -1058,11 +1122,16 @@ function tegnLav() {
         || '<li class="lille">Der står ingen ingredienser.</li>'}</ul>`;
     naeste = n ? 'Start ›' : 'Færdig';
   } else if (i < n) {
-    const t = trin[i], navn = `${r.titel}, trin ${i + 1}`;
-    // Trinnet og dets deltrin står på samme side. Deltrin kan man sætte flueben ved, og de kan have eget ur.
-    midte = `${t.g ? `<p class="lav-over">${esc(t.g)}</p>` : ''}${Billeder.trinHtml(K.bil, i)}<p class="lav-trin">${medBegreber(t.t, kendteBegreber)}</p>${urKnap(t.t, navn, true)}
-      ${t.del.length ? `<ul class="ing tjek lav-del">${t.del.map((d, j) => `<li><label><input type="checkbox" data-del="${i}:${j}" ${K.afkr[i + ':' + j] ? 'checked' : ''}> <span>${medBegreber(d, kendteBegreber)}</span></label>${urKnap(d, `${navn}.${j + 1}`)}</li>`).join('')}</ul>` : ''}`;
-    if (i === n - 1) naeste = `Færdig ${ik('tjek')}`;
+    // Lav retten B (Sider B): alle trin på én side. De klarede er grå med et flueben, det aktuelle står stort i et kort med ur og deltrin, og de næste står under.
+    const farve = j => j < i ? 'var(--gem)' : j === i ? 'var(--hovedhandling)' : 'var(--rude-kant)', a = j => (j / n * 100).toFixed(3) + '%', b = j => `calc(${((j + 1) / n * 100).toFixed(3)}% - ${j < n - 1 ? 6 : 0}px)`;
+    const prikker = `<div class="lav-prikker" aria-hidden="true" style="background: linear-gradient(to right, ${trin.map((_, j) => `${farve(j)} ${a(j)} ${b(j)}, transparent ${b(j)} ${a(j + 1)}`).join(', ')})"></div>`; // én flade med n stykker (ingen børn, der skal på gitteret)
+    midte = `${prikker}<p class="lille lav-af">Trin ${i + 1} af ${n}</p><ol class="lav-fokus">${trin.map((t, j) => {
+      const navn = `${r.titel}, trin ${j + 1}`, over = t.g && t.g !== (trin[j - 1] || {}).g ? `<li class="lav-over" aria-hidden="true">${esc(t.g)}</li>` : '';
+      if (j !== i) return `${over}<li class="lav-t${j < i ? ' gjort' : ''}"><span class="lav-nr" aria-hidden="true">${j < i ? ik('tjek') : j + 1}</span><span>${j < i ? '<span class="sr">Klaret: </span>' : ''}${medBegreber(t.t, kendteBegreber)}</span></li>`;
+      return `${over}<li class="lav-t nu kort" aria-current="step" id="lav-nu"><span class="lav-nr" aria-hidden="true">${j + 1}</span><div class="lav-nu-t">${Billeder.trinHtml(K.bil, j)}<p class="lav-trin">${medBegreber(t.t, kendteBegreber)}</p>${urKnap(t.t, navn, true)}
+        ${t.del.length ? `<ul class="ing tjek lav-del">${t.del.map((d, k) => `<li><label><input type="checkbox" data-del="${j}:${k}" ${K.afkr[j + ':' + k] ? 'checked' : ''}> <span>${medBegreber(d, kendteBegreber)}</span></label>${urKnap(d, `${navn}.${k + 1}`)}</li>`).join('')}</ul>` : ''}</div></li>`;
+    }).join('')}</ol>`;
+    naeste = i === n - 1 ? `Færdig ${ik('tjek')}` : `Trin ${i + 1} er klaret ›`;
   } else {
     // Træk fra: i den viste husstand. I «Alle husstande» spørger knapperne, hvilken husstand (én knap pr. husstand)
     const hs = Konto.aktivId() ? Profil.viste() : [null];
@@ -1074,15 +1143,16 @@ function tegnLav() {
   }
   app.innerHTML = `<div class="lav">
     <div class="lav-top"><a class="rund rund-s luk" data-tpid="luk" href="#/opskrifter/${r.id}" aria-label="Luk" title="Luk">${ik('luk')}</a>
-      <span>${i === -1 ? 'Før du går i gang' : i < n ? `Trin ${i + 1} af ${n}` : 'Færdig'}</span></div>
-    <progress data-tpid="lav-fremgang" max="${n + 1}" value="${i + 1}" aria-label="Hvor langt du er"></progress>
+      <span class="lav-titel" data-tpdata>${i === -1 ? 'Før du går i gang' : i < n ? esc(r.titel) : 'Færdig'}</span></div>
+    ${i >= 0 && i < n ? '' : `<progress data-tpid="lav-fremgang" max="${n + 1}" value="${i + 1}" aria-label="Hvor langt du er"></progress>`}
     <div class="lav-midte" data-tpid="lav-trin">${midte}</div>
     <div class="lav-bund">
-      <button class="knap stor" data-h="lavTrin" data-v="-1" ${i === -1 ? 'disabled' : ''}>‹ Tilbage</button>
-      ${naeste ? `<button class="knap stor hoved" data-h="lavTrin" data-v="1">${naeste}</button>` : `<a class="knap stor hoved" href="#/opskrifter/${r.id}">Til opskriften</a>`}
+      ${i >= 0 && i < n ? Ikoner.rund('tilbage', i ? 'Forrige trin' : 'Tilbage til ingredienserne', 'data-tpid="lav-forrige" data-h="lavTrin" data-v="-1"', 'lav-forrige') : `<button class="knap stor" data-h="lavTrin" data-v="-1" ${i === -1 ? 'disabled' : ''}>‹ Tilbage</button>`}
+      ${naeste ? `<button class="knap stor hoved"${i >= 0 ? ' data-tpid="lav-naeste"' : ''} data-h="lavTrin" data-v="1">${naeste}</button>` : `<a class="knap stor hoved" href="#/opskrifter/${r.id}">Til opskriften</a>`}
     </div></div>`;
   tegnUre();
-  window.scrollTo(0, 0);
+  const nu = $('#lav-nu'); // det aktuelle trin rulles ind, uden glid ved reduceret bevægelse
+  if (nu && i > 0) nu.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); else window.scrollTo(0, 0);
   if (i === n && !K.talt) {
     K.talt = true;
     Hjaelper.glad('Flot klaret! Du har lavet hele retten.');
@@ -1111,14 +1181,15 @@ function rkHtml(ed, { art = 'ing', niv = 0, tekst = '' } = {}) {
     <button type="button" class="rk-knap" data-h="rkNy" data-v="trin" aria-label="Tilføj trin"><b>＋</b><small>trin</small></button>
     <button type="button" class="rk-knap" data-h="rkNy" data-v="del" aria-label="Tilføj deltrin"><b>${ik('deltrin')}</b><small>deltrin</small></button></div>`;
 }
+function edRader(ed, rad) { // linjerne i et redigeringsfelt (ingredienser eller trin) ud fra en opskrift
+  const rader = ed === 'ing' ? ingListe(rad).map(Katalog.medNavn).map(x => 'g' in x ? { art: 'over', tekst: x.g } : { art: 'ing', tekst: visIng(x) })
+    : trinAf(rad).flatMap((t, i, alle) => [...(t.g && t.g !== (alle[i - 1] || {}).g ? [{ art: 'over', tekst: t.g }] : []), { niv: 0, tekst: t.t }, ...t.del.map(d => ({ niv: 1, tekst: d }))]);
+  return (rader.length ? rader : [{}]).map(r => rkHtml(ed, r)).join('');
+}
 function edFelt(f, rad) {
   const ed = f.t === 'trin' ? 'trin' : 'ing';
-  let rader;
-  if (ed === 'ing') rader = ingListe(rad).map(Katalog.medNavn).map(x => 'g' in x ? { art: 'over', tekst: x.g } : { art: 'ing', tekst: visIng(x) });
-  else rader = trinAf(rad).flatMap((t, i, alle) => [...(t.g && t.g !== (alle[i - 1] || {}).g ? [{ art: 'over', tekst: t.g }] : []), { niv: 0, tekst: t.t }, ...t.del.map(d => ({ niv: 1, tekst: d }))]);
-  if (!rader.length) rader = [{}];
   return `<div class="edfelt"><h3 class="ed-titel">${f.l}</h3>${f.hint ? `<small>${f.hint}</small>` : ''}
-    <div class="ed ed-${ed}" data-ed="${ed}" data-tpid="ed-${ed === 'ing' ? 'ingredienser' : 'trin'}" id="ed_${f.n}">${rader.map(r => rkHtml(ed, r)).join('')}</div></div>`;
+    <div class="ed ed-${ed}" data-ed="${ed}" data-tpid="ed-${ed === 'ing' ? 'ingredienser' : 'trin'}" id="ed_${f.n}">${edRader(ed, rad)}</div></div>`;
 }
 const rkFelt = rk => rk.querySelector('.rk-tekst');
 function rkVokser(t) { if (!t.scrollHeight) return; t.style.height = 'auto'; const R = RAEKKE(); t.style.height = Math.max(2 * R, Math.ceil((t.scrollHeight + t.offsetHeight - t.clientHeight) / R - 0.02) * R) + 'px'; } // hele rækker
@@ -1228,10 +1299,9 @@ function navTilpas(v) {
   if (!v) return null;
   const knap = (ikon, tekst, attr, kl = '', tag = 'button') => `<${tag} class="nav-knap nav-tilpas${kl ? ' ' + kl : ''}" ${tag === 'button' && !/type=/.test(attr) ? 'type="button" ' : ''}${attr}><span>${ik(ikon)}</span><span>${tekst}</span></${tag}>`;
   const mark = document.getElementById('tilpas-fortryd') || null; // Designers knapper står efter
-  const html = knap('fortryd', 'Fortryd', 'id="nav-fortryd" aria-label="Fortryd" disabled') + knap('gentag', 'Gentag', 'id="nav-gentag" aria-label="Gentag" disabled')
-    + knap('tjek', 'Gem', 'id="nav-gem" data-tpid="nav-gem" type="submit" form="form"', 'gem')
-    + (v.tip ? knap('paere', 'Tilføj tip', 'data-h="nytBegreb"', 'hjaelp') : '')
-    + knap('annuller', 'Annuller', `href="${v.tilbage}"`, 'annuller', 'a');
+  // Sider B: bjælken er en gem-bjælke med to brede knapper (Annuller eller Tilbage, og Næste eller Gem). Fortryd og Gentag står i siden ved Tilbage.
+  const html = knap('annuller', 'Annuller', `id="nav-venstre" data-tpid="nav-annuller" href="${v.tilbage}"`, 'annuller bred', 'a')
+    + knap('tjek', 'Gem', 'id="nav-gem" data-tpid="nav-gem" type="submit" form="form"', 'gem bred');
   if (mark) mark.insertAdjacentHTML('beforebegin', html); else nav.insertAdjacentHTML('beforeend', html);
   let form, foer = [], efter = [], sidst = null, timer = 0, iGang = false;
   const u = $('#nav-fortryd'), g = $('#nav-gentag');
@@ -1246,13 +1316,17 @@ function navTilpas(v) {
     const sted = form.querySelector(BIL); if (bil && sted) sted.replaceWith(bil);
     elementer().forEach((e, i) => { if (e.type === 'checkbox' || e.type === 'radio') e.checked = b.v[i]; else if (b.v[i] !== undefined) e.value = b.v[i]; });
     form.querySelectorAll('.rk-tekst').forEach(rkVokser); vagt.takeRecords(); iGang = false; sidst = billede(); opdater();
+    if (svar.efter) svar.efter(); // fx Ny opskrift: det trin, man står på, vises igen
   };
   const vagt = new MutationObserver(r => { if (r.some(x => !x.target.closest(BIL))) aendret(); }); // linjer, der tilføjes eller fjernes. Tekstfelter melder change, når man trykker væk: det tæller ikke som en ny ændring.
   u.addEventListener('click', () => { if (timer) lagre(); if (!foer.length) return; efter.push(billede()); saet(foer.pop()); toast('Fortrudt'); });
   g.addEventListener('click', () => { if (!efter.length) return; foer.push(billede()); saet(efter.pop()); toast('Gentaget'); });
-  return { start(f) { form = f; sidst = billede(); f.addEventListener('input', e => { if (!e.target.closest(BIL)) aendret(); }); f.addEventListener('change', e => { if (e.target.matches('select, [type=checkbox], [type=radio]') && !e.target.closest(BIL)) aendret(); }); vagt.observe(f, { childList: true, subtree: true }); } };
+  const svar = { efter: null, start(f) { form = f; sidst = billede(); f.addEventListener('input', e => { if (!e.target.closest(BIL)) aendret(); }); f.addEventListener('change', e => { if (e.target.matches('select, [type=checkbox], [type=radio]') && !e.target.closest(BIL)) aendret(); }); vagt.observe(f, { childList: true, subtree: true }); } };
+  return svar;
 }
+let formVisTrin = null; // Ny opskrift: viser et trin (sættes af formular)
 async function formular(type, rid) {
+  formVisTrin = null;
   const id = visning, T = TYPER[type];
   henter();
   const [r, ekstra] = await Promise.all([
@@ -1275,32 +1349,145 @@ async function formular(type, rid) {
   const felter = T.felter.filter(f => f.n !== 'skjul_forslag' || forslagHus).map(f => f.n === 'skjul_forslag' && Profil.flere()
     ? { ...f, hint: `Sæt kryds, hvis retten ikke skal dukke op som forslag i madplanen for ${esc(Profil.husNavn(forslagHus))}.` } : f);
   // «Hvem kan se den?» (punkt 37 og 44): kun for en ny opskrift og for ejeren. Husstanden er den viste. I «Alle husstande» er intet valgt, og man skal vælge.
-  const hvem = type === 'opskrifter' && Konto.aktivId() && (!rid || rad.ejer === Konto.aktivId());
+  // Sider B: en række med valget og «Skift», som åbner et vindue (Kun mig eller en husstand). Venner og links vælges på opskriften.
+  const op = type === 'opskrifter', ny = op && !rid;
+  const hvem = op && Konto.aktivId() && (!rid || rad.ejer === Konto.aktivId());
   const hvemNu = rid ? (rad.husstand_id || 'privat') : Profil.husstandId() || (Profil.viste().length ? '' : 'privat');
-  const hvemFelt = hvem ? `<fieldset class="kilde-valg hvem-valg" data-tpid="ed-hvem"><legend>Hvem kan se den?</legend>
-      <small id="hvem-hint">Alle i husstanden kan se og tilpasse opskriften. Kun du kan ændre, hvem der kan se den.</small>
-      <p class="fejlboks" id="hvem-fejl" role="alert" hidden></p>
-      ${Profil.viste().concat(rid && rad.husstand_id && !Profil.viste().includes(rad.husstand_id) && Profil.husNavn(rad.husstand_id) ? [rad.husstand_id] : []).map(h => `<label class="skift"><input type="radio" name="hvem" value="${h}"${hvemNu === h ? ' checked' : ''}> <span>Husstanden <span data-tpdata>${esc(Profil.husNavn(h))}</span></span></label>`).join('')}
-      <label class="skift"><input type="radio" name="hvem" value="privat"${hvemNu === 'privat' ? ' checked' : ''}> <span>Privat, kun dig</span></label></fieldset>` : '';
-  app.innerHTML = `<h1>${rid ? T.rediger : T.ny}</h1>
+  const hvemHuse = Profil.viste().concat(rid && rad.husstand_id && !Profil.viste().includes(rad.husstand_id) && Profil.husNavn(rad.husstand_id) ? [rad.husstand_id] : []);
+  const hvemTekst = v => v === 'privat' ? `${ik('laas')} <span>Kun mig</span>` : v ? `${ik('hus')} <span>Husstanden <span data-tpdata>${esc(Profil.husNavn(v))}</span></span>` : `${ik('hus')} <span>Vælg, hvem der kan se den</span>`;
+  const hvemFelt = hvem ? `<div class="ff-hvem" data-tpid="ed-hvem"><h3 class="ed-titel" id="hvem-h">Hvem kan se den?</h3>
+      <input type="hidden" name="hvem" value="${esc(hvemNu)}">
+      <div class="hvem-r"><span class="hvem-t" id="hvem-tekst">${hvemTekst(hvemNu)}</span><button type="button" class="knap mini" data-tpid="hvem-skift" data-h="hvemFormSkift" aria-haspopup="dialog" aria-describedby="hvem-tekst">Skift</button></div>
+      <p class="fejlboks" id="hvem-fejl" role="alert" hidden></p></div>` : '';
+  const fMap = n => felter.find(f => f.n === n), fH = n => fMap(n) ? felt(fMap(n), rad, ekstra) : '';
+  const fra = ny ? (/^#\/opskrifter\/ny\/(link|fil|egen)$/.exec(location.hash) || [])[1] || '' : '';
+  const laest = '<p class="lille laest" hidden></p>';
+  const topr = `<div class="topr form-top">${Ikoner.tilbage(tilbage)}<div class="topr-h" data-tpid="form-knapper">${Ikoner.rund('fortryd', 'Fortryd', 'id="nav-fortryd" data-tpid="form-fortryd" disabled')}${Ikoner.rund('gentag', 'Gentag', 'id="nav-gentag" data-tpid="form-gentag" disabled')}${
+    op && rid && Profil.kanSlette(rad) ? `<button type="button" class="knap mini slet" data-tpid="form-slet" data-h="slet" data-v="opskrifter:${esc(rid)}">${ik('slet')} Slet</button>` : ''}</div></div>`;
+  if (!op) app.innerHTML = `${topr}<h1>${rid ? T.rediger : T.ny}</h1>
+    <form id="form" novalidate>${felter.map(f => felt(f, rad, ekstra)).join('')}<div id="formfejl"></div></form>`;
+  else if (ny) { // Ny opskrift C (Sider B): fire trin. 1 Hvorfra (uden for formularen, så Fortryd ikke rører det), 2 Om retten, 3 Ingredienser og 4 Trin.
+    const valgk = (v, ikon, titel, under) => `<label class="valgk kort" data-tpid="ny-${v}"><input type="radio" name="ny-hvorfra" value="${v}" class="sr"${fra === v ? ' checked' : ''}><span class="okc" aria-hidden="true" data-del>${ik('tjek')}</span>${ik(ikon)}<span class="ret-t"><span>${titel}</span><small>${under}</small></span></label>`;
+    app.innerHTML = `${topr}<h1>${T.ny}</h1>
+    <ol class="trinbar" aria-label="Trin">${['Hvorfra', 'Om retten', 'Ingredienser', 'Trin'].map((t, i) => `<li data-n="${i + 1}">${i + 1} ${t}</li>`).join('')}</ol>
+    <section class="ny-hvorfra" data-trin="1" aria-labelledby="ny-h1"><h2 class="fri" id="ny-h1" tabindex="-1">Hvor kommer den fra?</h2>
+      <div class="valgk-gruppe" role="radiogroup" aria-labelledby="ny-h1">
+        ${valgk('link', 'link', 'Et link', 'En opskrift fra nettet')}
+        <div class="ny-ind" data-for="link"${fra === 'link' ? '' : ' hidden'}><label for="ny-link">Linket til opskriften</label>
+          <input id="ny-link" type="url" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://…" autocomplete="off">
+          <p class="lille">Har du mange links? <a href="#/import" data-tpid="ny-mange">Importér dem alle på én gang</a>.</p></div>
+        ${valgk('fil', 'kamera', 'En fil', 'Word, PDF, tekst, mail eller en gemt hjemmeside')}
+        <div class="ny-ind" data-for="fil"${fra === 'fil' ? '' : ' hidden'}><button type="button" class="knap" data-tpid="ny-vaelg-fil" data-h="nyFil">Vælg fil</button>
+          <p class="lille" id="ny-filnavn" aria-live="polite">Ingen fil valgt endnu.</p>
+          <input type="file" id="ny-fil" hidden accept=".txt,.md,.html,.htm,.eml,.json,.csv,.tsv,.rtf,.docx,.pdf,text/plain,text/html,application/pdf,message/rfc822,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></div>
+        ${valgk('egen', 'blyant', 'Min egen', 'Du skriver den selv')}
+        <div class="ny-ind" data-for="egen"${fra === 'egen' ? '' : ' hidden'}><label for="ny-tekst">Skriv opskriften, som du vil</label>
+          <small id="ny-tekst-hint">Navnet øverst, så ingredienserne og trinnene på hver sin linje. Kogebogen sætter det op i trin 2-4.</small>
+          <textarea id="ny-tekst" rows="8" data-husk="nyTekst" aria-describedby="ny-tekst-hint"></textarea>
+          <button type="button" class="knap" data-tpid="ny-felter" data-h="nyFelter">Udfyld felterne én for én ›</button></div>
+      </div>
+      <p class="lille" id="ny-note">Kogebogen læser opskriften og udfylder trin 2-4. Du ser dem igennem, før du gemmer.</p>
+      <div id="ny-fejl" role="alert"></div></section>
     <form id="form" novalidate>
-      ${felter.map(f => felt(f, rad, ekstra) + (type === 'opskrifter' && f.n === 'titel' ? '<section id="bil-ed" class="edfelt bil-ed" data-tpid="ed-billeder" aria-labelledby="bil-h"></section>' + hvemFelt : '')).join('')}
+      <input type="radio" name="kilde" value="${fra === 'egen' || !fra ? 'egen' : 'importeret'}" checked hidden>
+      <section class="ny-sek" data-trin="2" aria-labelledby="ny-h2" hidden><h2 class="fri" id="ny-h2" tabindex="-1">Om retten</h2>${laest}
+        <section id="bil-ed" class="edfelt bil-ed" data-tpid="ed-billeder" aria-labelledby="bil-h"></section>
+        ${['titel', 'beskrivelse', 'kategori', 'koekken', 'svaerhed', 'portioner', 'tid_minutter'].map(fH).join('')}</section>
+      <section class="ny-sek" data-trin="3" aria-labelledby="ny-h3" hidden><h2 class="fri" id="ny-h3" tabindex="-1">Ingredienser</h2>${laest}${fH('ingredienser')}</section>
+      <section class="ny-sek" data-trin="4" aria-labelledby="ny-h4" hidden><h2 class="fri" id="ny-h4" tabindex="-1">Trin</h2>${laest}${fH('fremgangsmaade')}
+        ${['noter', 'kilde_url'].map(fH).join('')}${hvemFelt}${fH('skjul_forslag')}</section>
       <div id="formfejl"></div>
-    </form>`; // Billederne står under Navn, men uden for Fortryd (se navTilpas). Gem, Annuller, Tilføj tip, Fortryd og Gentag står i navigationsbjælken (opdatering 4b)
-  const hist = navTilpas({ tilbage, tip: type === 'opskrifter' });
-  Hjaelper.side(type === 'opskrifter' ? [
+    </form>`;
+    $('#ny-tekst').value = lager.hent('nyTekst', '');
+  } else { // Tilpas A (Sider B): alt på én side i kort. Slet øverst, Annuller og Gem i bjælken.
+    const kort = (tpid, titel, indhold) => `<section class="kort sek" data-tpid="${tpid}" aria-label="${titel}"><h2>${titel}</h2>${indhold}</section>`;
+    app.innerHTML = `${topr}<h1>${T.rediger}</h1>
+    <form id="form" novalidate>
+      <section class="kort sek" data-tpid="sek-billeder" aria-labelledby="bil-h"><div id="bil-ed" class="edfelt bil-ed" data-tpid="ed-billeder"></div></section>
+      ${kort('sek-om', 'Om retten', ['titel', 'beskrivelse', 'kategori', 'koekken', 'svaerhed', 'portioner', 'tid_minutter'].map(fH).join(''))}
+      ${kort('sek-ing', 'Ingredienser', fH('ingredienser'))}
+      ${kort('sek-trin', 'Trin', fH('fremgangsmaade'))}
+      ${kort('sek-mere', 'Mere', ['noter', 'kilde_url'].map(fH).join('') + hvemFelt + fH('skjul_forslag') + fH('kilde'))}
+      <div id="formfejl"></div>
+    </form>`;
+  } // Billederne ligger uden for Fortryd (se navTilpas). Gem og Annuller står i bjælken (gem-bjælken).
+  const hist = navTilpas({ tilbage });
+  const form = $('#form');
+  // Ny opskrift: trinnene. vis(n) viser trin n, sætter trinbjælken og knapperne i bjælken
+  let trinNu = ny ? (fra ? 1 : 1) : 0, imp = null; // imp: { kat } når scriptet har læst opskriften (link, fil eller tekst)
+  const vaelgt = () => (app.querySelector('input[name=ny-hvorfra]:checked') || {}).value || '';
+  function visTrin(n, fokus = true) {
+    if (!ny) return;
+    trinNu = n;
+    app.querySelectorAll('[data-trin]').forEach(x => { x.hidden = x.dataset.trin !== String(n); });
+    app.querySelectorAll('.trinbar li').forEach(li => { const m = Number(li.dataset.n); li.classList.toggle('paa', m <= n); li.classList.toggle('nu', m === n); if (m === n) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current'); });
+    const v = $('#nav-venstre'), g = $('#nav-gem');
+    if (v) { v.lastElementChild.textContent = n > 1 ? 'Tilbage' : 'Annuller'; v.firstElementChild.innerHTML = ik(n > 1 ? 'tilbage' : 'annuller'); v.classList.toggle('annuller', n === 1); }
+    if (g) {
+      const h = n === 1 ? (vaelgt() === 'egen' ? ($('#ny-tekst').value.trim() ? 'Læs teksten' : 'Næste') : vaelgt() ? 'Læs og gå videre' : 'Næste') : n < 4 ? 'Næste' : 'Gem';
+      g.lastElementChild.textContent = h; g.firstElementChild.innerHTML = ik(n < 4 ? 'frem' : 'tjek'); g.classList.toggle('gem', n === 4); g.classList.toggle('hoved', n < 4);
+    }
+    if (fokus) { window.scrollTo(0, 0); const hh = $(`#ny-h${n}`); if (hh) hh.focus({ preventScroll: true }); }
+  }
+  hist.efter = () => visTrin(trinNu, false);
+  if (ny) {
+    visTrin(1, false);
+    const hvorfra = () => { const v = vaelgt(); app.querySelectorAll('.ny-ind').forEach(x => { x.hidden = x.dataset.for !== v; }); visTrin(1, false); };
+    formVisTrin = visTrin;
+    app.querySelector('.valgk-gruppe').addEventListener('change', e => { if (e.target.name === 'ny-hvorfra') { if (!imp) form.elements.kilde.value = e.target.value === 'egen' ? 'egen' : 'importeret'; hvorfra(); $('#ny-fejl').innerHTML = ''; const f = app.querySelector(`.ny-ind[data-for="${e.target.value}"] input:not([type=file]), .ny-ind[data-for="${e.target.value}"] textarea`); if (f) f.focus(); } });
+    $('#ny-tekst').addEventListener('input', () => visTrin(1, false));
+    $('#ny-fil').addEventListener('change', e => { const f = e.target.files[0]; nyFil = f || null; $('#ny-filnavn').textContent = f ? `Valgt: ${f.name}` : 'Ingen fil valgt endnu.'; });
+    $('#nav-venstre').addEventListener('click', e => { if (trinNu > 1) { e.preventDefault(); visTrin(trinNu - 1); } });
+  }
+  Hjaelper.side(op ? [
+    ...(ny ? [{ tekst: 'Vælg, hvor opskriften kommer fra. Så læser jeg den for dig.', maal: 'ny-link', bev: 'salto', valgfri: true }] : []),
     { tekst: 'Start med navnet på retten.', maal: 'navn', bev: 'salto' },
     { tekst: 'Skriv én ingrediens i hvert felt. Tryk på retur for et nyt felt.', maal: 'ed-ingredienser', bev: 'skridt', valgfri: true },
     { tekst: 'Skriv ét trin i hvert felt. Korte trin er lettest at følge.', maal: 'ed-trin', bev: 'dans', valgfri: true },
-    { tekst: 'Tryk på Gem, når du er færdig.', maal: 'nav-gem', bev: 'rul' }] : [
+    { tekst: ny ? 'Tryk her for at gå videre. Til sidst står der Gem.' : 'Tryk på Gem, når du er færdig.', maal: 'nav-gem', bev: 'rul' }] : [
     { tekst: 'Giv tippet et navn. Står navnet i en opskrift, bliver ordet et link.', maal: 'navn', bev: 'salto' },
     { tekst: 'Tryk på Gem, når du er færdig.', maal: 'nav-gem', bev: 'rul' }]);
-  const form = $('#form');
   form.querySelectorAll('.rk-tekst').forEach(rkVokser);
   hist.start(form);
-  const trinNu = () => trinAf({ fremgangsmaade: laesTrinEd($('#ed_fremgangsmaade', form)) }).map(t => t.t);
-  const bil = type === 'opskrifter' ? Billeder.formular($('#bil-ed'), bilRader, trinNu) : null; // billederne sendes først ved «Gem» (ligger uden for formularen, så Fortryd ikke rører dem)
+  const trinNuTekst = () => trinAf({ fremgangsmaade: laesTrinEd($('#ed_fremgangsmaade', form)) }).map(t => t.t);
+  const bil = op ? Billeder.formular($('#bil-ed'), bilRader, trinNuTekst) : null; // billederne sendes først ved «Gem» (ligger uden for Fortryd)
   if (bil) { let bt; const trinAendret = () => { clearTimeout(bt); bt = setTimeout(bil.trinNu, 300); }; form.addEventListener('input', trinAendret); form.addEventListener('click', trinAendret); }
+  // Scriptet har læst opskriften (Ny opskrift, trin 1): felterne i trin 2-4 udfyldes og mærkes «Læst fra …»
+  function fyld(r, hvorfra, url) {
+    const d = r.data, el = form.elements;
+    for (const n of ['titel', 'kategori', 'koekken', 'svaerhed', 'portioner', 'tid_minutter']) if (el[n] && d[n] != null) el[n].value = d[n];
+    if (url && el.kilde_url) el.kilde_url.value = url;
+    $('#ed_ingredienser', form).innerHTML = edRader('ing', d); $('#ed_fremgangsmaade', form).innerHTML = edRader('trin', d);
+    form.querySelectorAll('.rk-tekst').forEach(rkVokser); markerKat();
+    form.elements.kilde.value = hvorfra === 'teksten' ? 'egen' : 'importeret';
+    imp = { kat: r.kat || {} };
+    form.querySelectorAll('.laest').forEach(p => { p.innerHTML = `${ik('tjek')} Læst fra ${hvorfra}. Ret, hvis noget er forkert.`; p.hidden = false; });
+    if (r.billede && bil) LinkImport.billedeBlob(r.billede).then(b => bil.fraKilde(b)).catch(e => { console.error(e); toast('Billedet fra linket kunne ikke hentes. Du kan tage dit eget.'); });
+  }
+  let nyFil = null;
+  const nyFejl = t => { $('#ny-fejl').innerHTML = t ? `<p class="fejlboks">${t}</p>` : ''; };
+  async function hvorfraVidere() { // «Læs og gå videre» i trin 1
+    const v = vaelgt(), g = $('#nav-gem');
+    nyFejl('');
+    if (!v) return nyFejl('Vælg, hvor opskriften kommer fra.');
+    if (v === 'egen' && !$('#ny-tekst').value.trim()) return visTrin(2);
+    let r, hvorfra, url = null;
+    const laeser = t => { g.disabled = true; g.lastElementChild.textContent = t; };
+    try {
+      if (v === 'link') {
+        url = $('#ny-link').value.trim();
+        if (!url) { $('#ny-link').focus(); return nyFejl('Sæt et link ind, fx https://eksempel.dk/opskrift.'); }
+        if (LinkImport.flere(url)) return nyFejl('Der står flere links. Brug <a href="#/import">Importér dem alle på én gang</a>, eller sæt kun ét link ind.');
+        if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+        laeser('Læser opskriften…'); r = await LinkImport.laesLink(url); hvorfra = 'linket';
+      } else if (v === 'fil') {
+        if (!nyFil) return nyFejl('Vælg en fil først.');
+        laeser('Læser filen…'); r = await LinkImport.laesFil(nyFil); hvorfra = 'filen';
+      } else { r = LinkImport.laesTekst($('#ny-tekst').value); hvorfra = 'teksten'; }
+    } finally { g.disabled = false; visTrin(1, false); }
+    if (r.fejl) return nyFejl(esc(r.fejl));
+    fyld(r, hvorfra, url); visTrin(2);
+  }
   form.addEventListener('input', e => { if (e.target.classList.contains('rk-tekst')) rkInput(e.target); });
   form.addEventListener('keydown', e => {
     if (e.key === 'Enter' && !e.isComposing && e.target.classList.contains('rk-tekst')) { e.preventDefault(); rkEnter(e.target.closest('.rk')); }
@@ -1308,7 +1495,7 @@ async function formular(type, rid) {
   form.addEventListener('beforeinput', e => { // telefoner sender ikke altid Enter som tast
     if (e.target.classList.contains('rk-tekst') && (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph')) { e.preventDefault(); rkEnter(e.target.closest('.rk')); }
   });
-  if (type === 'opskrifter') { // hjælperen siger til, hvis navnet allerede findes
+  if (op) { // hjælperen siger til, hvis navnet allerede findes
     let sidstNavn = '', dubTimer;
     const titelEl = form.elements.titel;
     titelEl.addEventListener('input', () => {
@@ -1322,17 +1509,24 @@ async function formular(type, rid) {
       }, 700);
     });
   }
+  if (hvem) form._hvem = { huse: hvemHuse, tekst: hvemTekst, rad }; // til vinduet «Hvem kan se den?» (H.hvemFormSkift)
   let ret = rid; // opskriftens id: nyt efter første «Gem»
   const visFejl = tekst => { $('#formfejl').innerHTML = `<div class="fejlboks">${tekst}</div>`; };
   form.addEventListener('submit', async e => {
     e.preventDefault();
+    if (ny && trinNu < 4) { // Ny opskrift: «Næste» går ét trin frem. Navnet skal stå der, før man går videre fra «Om retten».
+      if (trinNu === 1) return hvorfraVidere();
+      if (trinNu === 2 && !form.elements.titel.value.trim()) { visFejl('Skriv rettens navn i feltet «Navn».'); form.elements.titel.setAttribute('aria-invalid', 'true'); form.elements.titel.focus(); return; }
+      form.elements.titel.removeAttribute('aria-invalid'); $('#formfejl').innerHTML = '';
+      return visTrin(trinNu + 1);
+    }
     const data = laesFelter(form, felter, visFejl);
-    if (!data) return;
+    if (!data) { if (ny && !form.elements.titel.value.trim()) { visTrin(2); form.elements.titel.focus(); } return; }
     const skjul = data.skjul_forslag; delete data.skjul_forslag;
     if (hvem) {
       const v = form.elements.hvem && form.elements.hvem.value;
       const hf = $('#hvem-fejl');
-      if (!v) { const t = 'Vælg, hvem der kan se opskriften.'; visFejl(t); hf.textContent = t; hf.hidden = false; const f = form.querySelector('input[name=hvem]'); if (f) { f.focus({ preventScroll: true }); f.closest('fieldset').scrollIntoView({ block: 'center' }); } return; }
+      if (!v) { const t = 'Vælg, hvem der kan se opskriften. Tryk på «Skift».'; visFejl(t); hf.textContent = t; hf.hidden = false; const f = $('[data-h=hvemFormSkift]'); if (f) { f.focus({ preventScroll: true }); f.scrollIntoView({ block: 'center' }); } return; }
       hf.hidden = true;
       const ny = v === 'privat' ? null : v;
       if (!ret || ny !== (rad.husstand_id || null)) data.husstand_id = ny; // ved Tilpas sendes delingen kun, når den er ændret
@@ -1344,14 +1538,14 @@ async function formular(type, rid) {
     }
     let svar = {};
     if (type === 'opskrifter') { // ukendte ingredienser: ét ark med alle spørgsmål, før noget gemmes. «Tilbage» = tilbage til formularen
-      try { svar = await Katalog.afklar(ingAf(data).map(i => i.n), { gem: 'Gem opskriften', tilbage: 'Tilbage til opskriften' }); }
+      try { svar = await Katalog.afklar(ingAf(data).map(i => i.n), { gem: 'Gem opskriften', tilbage: 'Tilbage til opskriften', ...(imp && { imp: true, kat: imp.kat }) }); }
       catch (err) { console.error(err); return visFejl('Ingredienserne kunne ikke tjekkes, og intet er gemt. Tjek internettet, og tryk på «Gem» igen.'); }
       if (!svar) return;
     }
     const knap = $('#nav-gem'), kt = knap.lastElementChild;
     knap.disabled = true; kt.textContent = 'Gemmer…';
     try {
-      if (type === 'opskrifter') data.ingredienser = await Katalog.knyt(data.ingredienser, svar); // hver linje får ingrediensens id fra kataloget
+      if (type === 'opskrifter') data.ingredienser = await Katalog.knyt(data.ingredienser, svar, imp ? { claude: imp.kat } : null); // hver linje får ingrediensens id fra kataloget
       const res = ret
         ? await api(`${type}?id=eq.${enc(ret)}`, { method: 'PATCH', body: data })
         : await api(type, { method: 'POST', body: type === 'opskrifter' && !hvem ? { ...data, ...Profil.husstandFelt() } : data }); // husstanden kommer fra «Hvem kan se den?»
@@ -1371,6 +1565,7 @@ async function formular(type, rid) {
         }
       }
       if (bil) bil.frigiv();
+      if (ny) lager.gem('nyTekst', '');
       toast('Gemt'); Hjaelper.glad('Gemt!');
       location.hash = type === 'tips' ? '#/tips' : `#/${type}/${ret}`;
     } catch (err) {
@@ -1641,6 +1836,36 @@ const H = {
     Glid.saet(el.parentNode, el);
     tegnListe();
   },
+  nyFil() { $('#ny-fil').click(); },
+  nyFelter() { if (formVisTrin) formVisTrin(2); }, // «Jeg vil hellere udfylde felterne én for én»
+  hvemFormSkift(knap) { // «Hvem kan se den?» i formularen: Kun mig eller en husstand. Venner og links vælges på opskriften.
+    const form = $('#form'), h = form && form._hvem; if (!h) return;
+    const nu = form.elements.hvem.value;
+    const valg = (v, ikon, titel, under) => `<label class="valgk kort"><input type="radio" name="hv-valg" value="${esc(v)}" class="sr"${nu === v ? ' checked' : ''}><span class="okc" aria-hidden="true" data-del>${ik('tjek')}</span>${ik(ikon)}<span class="ret-t"><span>${titel}</span><small>${under}</small></span></label>`;
+    const d = ark(`<h2>Hvem kan se den?</h2><div class="valgk-gruppe" role="radiogroup" aria-labelledby="ark-titel">
+      ${valg('privat', 'laas', 'Kun mig', 'Privat')}${h.huse.map(x => valg(x, 'hus', `Husstanden <span data-tpdata>${esc(Profil.husNavn(x))}</span>`, 'Alle i husstanden kan se og tilpasse')).join('')}</div>
+      <p class="lille">${h.rad.id ? 'Venner og links vælger du på opskriften under «Skift».' : 'Venner og links vælger du på opskriften, når den er gemt.'}</p>
+      <button type="button" class="knap gem" data-tpid="hv-faerdig" data-h="lukArk">${ik('tjek')} Færdig</button>`);
+    $('.ark-bag', d).addEventListener('click', lukArk);
+    d.addEventListener('change', e => {
+      if (e.target.name !== 'hv-valg') return;
+      form.elements.hvem.value = e.target.value; $('#hvem-tekst').innerHTML = h.tekst(e.target.value);
+      $('#hvem-fejl').hidden = true; form.dispatchEvent(new Event('input', { bubbles: true })); // Fortryd ser valget
+    });
+  },
+  nyArk() { // «Ny opskrift»: tre veje ind i Ny opskrift (Sider B). Linkene går til trin 1 med valget sat.
+    const v = (k, ikon, titel, under) => `<a class="ark-r" data-tpid="ny-${k}" href="#/opskrifter/ny/${k}">${ik(ikon)}<span class="ret-t"><span>${titel}</span><small>${under}</small></span></a>`;
+    const d = ark(`<h2>Ny opskrift</h2><p class="lille">Hvordan vil du lave den?</p>
+      ${v('egen', 'blyant', 'Skriv selv', 'Start med en tom opskrift')}${v('link', 'link', 'Fra et link', 'Sæt en adresse ind fra nettet')}${v('fil', 'kamera', 'Fra en fil', 'Word, PDF, tekst, mail eller en gemt hjemmeside')}
+      <button type="button" class="knap annuller" data-tpid="ny-annuller" data-h="lukArk">Annuller</button>`);
+    $('.ark-bag', d).addEventListener('click', lukArk);
+  },
+  opVisning(el) { // Liste, Gitter eller Hylder
+    L.visning = el.dataset.v; lager.gem('opskriftVisning', L.visning);
+    el.parentNode.querySelectorAll('.vis-k').forEach(c => { c.classList.toggle('valgt', c === el); c.setAttribute('aria-pressed', c === el); });
+    const l = $('#liste'); OP_VIS.forEach(([k]) => l.classList.toggle('op-' + k, k === L.visning));
+    tegnListe();
+  },
   soegSkift(el) {
     const k = Object.keys(SOEG); L.soeg = k[(k.indexOf(L.soeg) + 1) % k.length]; lager.gem('soegtype', L.soeg);
     el.textContent = SOEG[L.soeg][0]; el.setAttribute('aria-label', `Søg i: ${SOEG[L.soeg][0]}. Tryk for at skifte.`);
@@ -1660,7 +1885,7 @@ const H = {
       let hus = null;
       try { [rader, [{ husstand_id: hus } = {}]] = await Promise.all([Profil.favoritter('id,profil_id,husstand_id', `opskrift_id=eq.${enc(id)}`), api(`opskrifter?id=eq.${enc(id)}&select=husstand_id`)]); }
       catch (e) { console.error(e); return fejlbesked('Favoritterne kunne ikke hentes. Tjek internettet, og prøv igen.'); }
-      const titel = (el.closest('.opskort') || el).querySelector('.opskort-link');
+      const titel = (el.closest('.op-raekke, .op-gkort') || el).querySelector('.op-link');
       const d = ark(`<h2>Favorit</h2><p class="tekst" data-tpdata>${esc(titel ? titel.textContent : '')}</p>${favKnapper(id, rader, hus)}
         <p class="lille">${hus && Profil.viste().includes(hus) ? 'Din favorit ser kun du. Husstandens favorit ser alle i husstanden.' : 'Din favorit ser kun du. Opskriften er ikke delt med den viste husstand, så den kan ikke blive husstandens favorit.'}</p>
         <div class="rakke">${Ikoner.rund('luk', 'Luk', 'data-tpid="fav-luk" data-h="lukArk"')}</div>`);
@@ -1918,7 +2143,7 @@ document.addEventListener('pointerdown', e => {
   if (el.classList.contains('tf-del')) return; // pillens runde dele trykkes ind (CSS), de får ikke en glans
   if (el.classList.contains('kort')) { // et kort glimter kun, når selve kortet er knappen. Et felt, en knap eller tom flade inde i det gør ikke.
     const inde = e.target.closest('button, a, input, select, textarea, label, summary, [data-h]');
-    if (!(el.matches('a, button, [data-h]') ? inde === el : !!inde && inde.matches('.opskort-link') && el.contains(inde))) return;
+    if (!(el.matches('a, button, [data-h]') ? inde === el : !!inde && inde.matches('.op-link') && el.contains(inde))) return;
   }
   const r = el.getBoundingClientRect();
   el.style.setProperty('--rx', (e.clientX - r.left) + 'px'); el.style.setProperty('--ry', (e.clientY - r.top) + 'px');

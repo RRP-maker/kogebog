@@ -114,30 +114,19 @@ const Billeder = (() => {
   // Tilstanden: liste = billederne i rækkefølge. Hvert har k (nøgle), og enten rad (findes i lageret) eller blob/lille (ny, sendes ved «Gem»).
   const ny = rader => ({ liste: rader.map(r => ({ k: r.id, rad: r, sti: r.sti, forside: !!r.forside, trin: r.trin, trinTekst: r.trin_tekst, bytes: r.bytes, src: url(r.sti, true) })), fjern: [] });
 
+  // Billedmenu C (Sider B): ingen menu. Billederne står som fliser i et gitter, og «Tag billede» og «Vælg» er de to sidste fliser.
+  // Et tryk på et billede åbner et vindue: gør det til forside, læg det på et trin, eller slet det.
+  const mrk = (b, trin) => b.forside ? 'Forside' : b.trin != null && trin[b.trin] !== undefined ? `Trin ${b.trin + 1}` : '';
   function tegn(el, st, trinTekster) {
-    const valg = (b) => `<option value="">Hele retten</option>${trinTekster.map((t, i) => `<option value="${i}"${b.trin === i ? ' selected' : ''}>Trin ${i + 1}: ${esc(t.length > 28 ? t.slice(0, 27) + '…' : t)}</option>`).join('')}`;
     el.innerHTML = `<h3 class="ed-titel" id="bil-h">Billeder</h3>
-      <small>Tryk på kameraet for at tage et billede eller vælge fra enheden. De bliver gjort mindre og sendes, når du trykker på Gem.</small>
-      <div class="bil-tilfoej">
-        ${Ikoner.rund('kamera', 'Tilføj billede', 'data-tpid="bil-tilfoej" data-bil="aabn" aria-haspopup="menu" aria-expanded="false"', 'bil-rund')}
-        <div class="bil-menu" role="menu" hidden>
-          <button type="button" class="knap" role="menuitem" data-tpid="bil-tag" data-bil="kamera">${ik('kamera')} Tag billede</button>
-          <button type="button" class="knap" role="menuitem" data-tpid="bil-vaelg" data-bil="vaelg">${ik('plus')} Vælg fra enheden</button>
-        </div>
-      </div>
-      <input type="file" id="bil-kamera" accept="image/*" capture="environment" hidden>
-      <input type="file" id="bil-vaelg" accept="image/*" multiple hidden>
+      <div class="bil-git" role="list">${st.liste.map((b, i) => `<div role="listitem" data-del><button type="button" class="bil-flise" data-tpid="bil-billede" data-bil="vis" data-k="${b.k}" aria-label="Billede ${i + 1}${mrk(b, trinTekster) ? ', ' + mrk(b, trinTekster) : ''}. Vælg forside, trin eller slet">
+        <img src="${b.src}" alt="">${mrk(b, trinTekster) ? `<span class="bil-mrk">${mrk(b, trinTekster)}</span>` : ''}</button></div>`).join('')}
+        <div role="listitem" data-del><button type="button" class="bil-flise ny" data-tpid="bil-tag" data-bil="kamera">${ik('kamera')}<small>Tag billede</small></button></div>
+        <div role="listitem" data-del><button type="button" class="bil-flise ny" data-tpid="bil-vaelg" data-bil="vaelg">${ik('plus')}<small>Vælg</small></button></div></div>
+      <p class="lille">${st.liste.length ? 'Tryk på et billede for at gøre det til forside, lægge det på et trin eller slette det.' : 'Billederne bliver gjort mindre og sendes, når du trykker på Gem.'}</p>
       <p class="lille bil-status" role="status"></p>
-      ${st.liste.length ? `<ul class="bil-liste">${st.liste.map((b, i) => `<li class="bil" data-k="${b.k}">
-        <img src="${b.src}" alt="Billede ${i + 1}">
-        <div class="bil-side">
-          <label for="bil-t-${b.k}">Hører til</label>
-          <select id="bil-t-${b.k}" data-bil="trin">${valg(b)}</select>
-          <button type="button" class="chip${b.forside ? ' valgt' : ''}" data-bil="forside" aria-pressed="${b.forside}">${ik('stjerne')} Forside</button>
-          <small>${b.bytes ? kb(b.bytes) : ''}${b.rad ? '' : ' · ny'}</small>
-        </div>
-        ${Ikoner.rund('slet', `Slet billede ${i + 1}`, 'data-bil="slet"')}
-      </li>`).join('')}</ul>` : ''}`;
+      <input type="file" id="bil-kamera" accept="image/*" capture="environment" hidden>
+      <input type="file" id="bil-vaelg" accept="image/*" multiple hidden>`;
   }
 
   // Sætter billedafsnittet ind i el og giver et objekt, formularen bruger ved «Gem»
@@ -147,47 +136,51 @@ const Billeder = (() => {
     const rul = () => tegn(el, st, trin);
     const status = t => { const s = $('.bil-status', el); if (s) s.textContent = t; };
     const forsideRet = () => { if (st.liste.length && !st.liste.some(b => b.forside)) st.liste[0].forside = true; };
-    async function tilfoej(filer) {
+    async function tilfoej(filer, fraKilde = false) {
       for (const [i, fil] of [...filer].entries()) {
         status(`Gør billede ${i + 1} af ${filer.length} mindre…`);
         try {
           const s = await skaler(fil);
-          st.liste.push({ k: 'n' + Math.random().toString(36).slice(2, 10), blob: s.stor, lille: s.lille, bytes: s.bytes, w: s.w, h: s.h, forside: false, trin: null, trinTekst: null, src: URL.createObjectURL(s.lille) });
+          st.liste.push({ k: 'n' + Math.random().toString(36).slice(2, 10), blob: s.stor, lille: s.lille, bytes: s.bytes, w: s.w, h: s.h, forside: false, trin: null, trinTekst: null, src: URL.createObjectURL(s.lille), ...(fraKilde && { fraKilde: true }) });
           forsideRet(); rul();
         } catch (err) { console.error(err); status(''); fejlbesked(`Billedet «${fil.name || 'uden navn'}» kunne ikke læses. Prøv et andet billede (JPEG eller PNG).`); }
       }
       status(''); rul();
     }
-    // Valget «Tag billede» / «Vælg fra enheden» under kameraknappen. Lukker ved valg, Esc og tryk udenfor.
-    const menu = aaben => {
-      const m = $('.bil-menu', el), k = $('.bil-rund', el); if (!m) return;
-      m.hidden = !aaben; k.setAttribute('aria-expanded', aaben); if (aaben) menuFra(m, k);
-      if (aaben) m.querySelector('button').focus({ preventScroll: true });
-    };
-    el.addEventListener('keydown', e => { const m = $('.bil-menu', el); if (e.key === 'Escape' && m && !m.hidden) { e.stopPropagation(); menu(false); $('.bil-rund', el).focus(); } });
-    document.addEventListener('click', e => { if (el.isConnected && !e.target.closest('.bil-tilfoej')) menu(false); });
+    // Et billede: vinduet med forside, trin og slet (åbnes fra flisen og lukker igen ved valg)
+    function valg(post) {
+      const i = st.liste.indexOf(post), nr = i + 1;
+      const d = ark(`<h2>Billede ${nr}</h2><img class="bil-ark-bil" src="${post.src}" alt="">
+        <button type="button" class="knap${post.forside ? ' valgt' : ''}" data-tpid="bil-forside" data-v="forside" aria-pressed="${post.forside}" ${post.forside ? 'disabled' : ''}>${ik('stjerne')} ${post.forside ? 'Det er forsiden' : 'Gør til forside'}</button>
+        <label for="bil-trinvalg">Hører til</label>
+        <select id="bil-trinvalg" data-tpid="bil-trin"><option value="">Hele retten</option>${trin.map((t, j) => `<option value="${j}"${post.trin === j ? ' selected' : ''}>Trin ${j + 1}: ${esc(t.length > 28 ? t.slice(0, 27) + '…' : t)}</option>`).join('')}</select>
+        <div class="rakke"><button type="button" class="knap slet" data-tpid="bil-slet" data-v="slet">${ik('slet')} Slet billedet</button><button type="button" class="knap gem" data-tpid="bil-faerdig" data-v="luk">${ik('tjek')} Færdig</button></div>`);
+      $('.ark-bag', d).addEventListener('click', lukArk);
+      $('#bil-trinvalg', d).addEventListener('change', e => { post.trin = e.target.value === '' ? null : Number(e.target.value); post.trinTekst = post.trin == null ? null : trin[post.trin] || null; rul(); });
+      d.addEventListener('click', e => {
+        const b = e.target.closest('[data-v]'); if (!b) return;
+        if (b.dataset.v === 'forside') { st.liste.forEach(x => { x.forside = x === post; }); rul(); lukArk(); toast('Forsiden er valgt'); }
+        else if (b.dataset.v === 'slet') {
+          st.liste = st.liste.filter(x => x !== post); if (post.rad) st.fjern.push(post.rad); if (post.blob) URL.revokeObjectURL(post.src);
+          forsideRet(); rul(); lukArk(); toast('Billedet slettes, når du trykker på Gem'); status('');
+        } else if (b.dataset.v === 'luk') lukArk();
+      });
+    }
     el.addEventListener('click', e => {
       const b = e.target.closest('[data-bil]'); if (!b) return;
-      const li = b.closest('.bil'), post = li && st.liste.find(x => x.k === li.dataset.k);
-      if (b.dataset.bil === 'aabn') menu(!$('.bil-menu', el).hidden ? false : true);
-      else if (b.dataset.bil === 'kamera') { menu(false); $('#bil-kamera', el).click(); }
-      else if (b.dataset.bil === 'vaelg') { menu(false); $('#bil-vaelg', el).click(); }
-      else if (b.dataset.bil === 'forside' && post) { st.liste.forEach(x => { x.forside = x === post; }); rul(); }
-      else if (b.dataset.bil === 'slet' && post) {
-        st.liste = st.liste.filter(x => x !== post); if (post.rad) st.fjern.push(post.rad); if (post.blob) URL.revokeObjectURL(post.src);
-        forsideRet(); rul(); toast('Billedet slettes, når du trykker på Gem'); status('');
-      }
+      if (b.dataset.bil === 'kamera') $('#bil-kamera', el).click();
+      else if (b.dataset.bil === 'vaelg') $('#bil-vaelg', el).click();
+      else if (b.dataset.bil === 'vis') { const post = st.liste.find(x => x.k === b.dataset.k); if (post) valg(post); }
     });
     el.addEventListener('change', e => {
-      if (e.target.matches('input[type=file]')) { const f = [...e.target.files]; e.target.value = ''; if (f.length) tilfoej(f); return; }
-      const s = e.target.closest('[data-bil=trin]'), li = s && s.closest('.bil'), post = li && st.liste.find(x => x.k === li.dataset.k);
-      if (post) { post.trin = s.value === '' ? null : Number(s.value); post.trinTekst = post.trin == null ? null : trin[post.trin] || null; }
+      if (e.target.matches('input[type=file]')) { const f = [...e.target.files]; e.target.value = ''; if (f.length) tilfoej(f); }
     });
     rul();
     return {
       st,
       // Trinnene er ændret: valgene i «Hører til» følger med
       trinNu() { const nu = trinTekster(); if (nu.join('\n') === trin.join('\n')) return; trin = nu; const aaben = el.contains(document.activeElement) && document.activeElement.matches('select'); if (!aaben) rul(); },
+      fraKilde(blob) { return tilfoej([blob], true); }, // billedet fra et link (Ny opskrift): deles ikke uden for husstanden
       antalNye: () => st.liste.filter(b => !b.rad).length + st.fjern.length,
       aendret: () => st.liste.some(b => !b.rad || b.forside !== !!b.rad.forside || b.trin !== b.rad.trin) || st.fjern.length > 0,
       frigiv() { st.liste.forEach(b => { if (b.blob) URL.revokeObjectURL(b.src); }); }

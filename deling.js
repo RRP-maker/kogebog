@@ -178,27 +178,35 @@ ${tom ? find + mine : mine + find}`}`;
     catch (e) { console.error(e); return fejlbesked(svarTekst(e, 'Delingen kunne ikke hentes. Prøv igen om lidt.')); }
     const hs = Profil.alleHus(), valgt = new Set(modt.map(m => m.id));
     const andre = modt.filter(m => !v.venner.some(x => x.id === m.id)), importeret = !r.ophav || r.ophav === 'importeret';
-    const d = ark(`<h2>Hvem kan se den?</h2>
-      <form id="hv-form" novalidate>
-        <p class="fejlboks" id="hv-fejl" role="alert" tabindex="-1" hidden></p>
-        <fieldset class="kilde-valg" data-tpid="hv-hus"><legend>I husstanden</legend>
-          ${hs.map(h => `<label class="skift"><input type="radio" name="hv-hus" value="${esc(h.id)}"${r.husstand_id === h.id ? ' checked' : ''}> <span>Husstanden <span data-tpdata>${esc(h.navn)}</span></span></label>`).join('')}
-          <label class="skift"><input type="radio" name="hv-hus" value=""${r.husstand_id ? '' : ' checked'}> <span>Privat. Ingen husstand</span></label></fieldset>
-        <small>Alle i husstanden kan se og tilpasse opskriften.</small>
-        ${!v.maa_dele ? '<p class="tekst">Din forælder skal give lov, før du kan dele uden for husstanden.</p>' : `
-        <fieldset class="kilde-valg" data-tpid="hv-venner"><legend>Venner</legend>
+    // Hvem kan se den? A (Sider B): tre trin som valg (Kun mig, husstanden, husstanden og venner). Venner vælges under det tredje. Publicér kommer i fase 13.
+    const nuTrin = r.deles_med_venner || modt.length ? 'venner' : r.husstand_id ? 'hus:' + r.husstand_id : 'privat';
+    const valg = (v, ikon, titel, under) => `<label class="valgk kort" data-tpid="hv-${v === 'privat' || v === 'venner' ? v : 'hus'}"><input type="radio" name="hv-trin" value="${esc(v)}" class="sr"${nuTrin === v ? ' checked' : ''}><span class="okc" aria-hidden="true" data-del>${ik('tjek')}</span>${ik(ikon)}<span class="ret-t"><span>${titel}</span><small>${under}</small></span></label>`;
+    const vennerHtml = !v.maa_dele ? '' : `<div class="hv-venner" data-tpid="hv-venner">
+          ${hs.length > 1 ? `<label for="hv-hus">Husstanden</label><select id="hv-hus" name="hv-hus">${hs.map(h => `<option value="${esc(h.id)}"${r.husstand_id === h.id ? ' selected' : ''}>${esc(h.navn)}</option>`).join('')}<option value=""${r.husstand_id ? '' : ' selected'}>Ingen husstand</option></select>` : ''}
+          <fieldset class="kilde-valg"><legend>Venner</legend>
           ${v.venner.length ? `<label class="skift"><input type="checkbox" name="hv-alle"${r.deles_med_venner ? ' checked' : ''}> <span>Alle dine venner</span></label>
             ${v.venner.map(p => `<label class="skift"><input type="checkbox" name="hv-ven" value="${esc(p.id)}"${valgt.has(p.id) ? ' checked' : ''}> <span data-tpdata>${esc(p.navn)}</span></label>`).join('')}`
             : '<p class="lille">Du har ingen venner endnu. <a href="#/profil/venner">Find venner</a></p>'}</fieldset>
-        ${andre.length ? `<fieldset class="kilde-valg" data-tpid="hv-andre"><legend>Har fået den med et link</legend>
-          ${andre.map(p => `<label class="skift"><input type="checkbox" name="hv-ven" value="${esc(p.id)}" checked> <span data-tpdata>${esc(p.navn)}</span></label>`).join('')}</fieldset>
-          <small>Fjern fluebenet, så kan personen ikke se opskriften mere.</small>` : ''}
+          ${andre.length ? `<fieldset class="kilde-valg" data-tpid="hv-andre"><legend>Har fået den med et link</legend>
+            ${andre.map(p => `<label class="skift"><input type="checkbox" name="hv-ven" value="${esc(p.id)}" checked> <span data-tpdata>${esc(p.navn)}</span></label>`).join('')}</fieldset>
+            <small>Fjern fluebenet, så kan personen ikke se opskriften mere.</small>` : ''}
+        </div>`; // vises kun under «Husstanden og venner» (sættes ind, så motoren giver den nøgler)
+    const d = ark(`<h2>Hvem kan se den?</h2>
+      <form id="hv-form" novalidate>
+        <p class="fejlboks" id="hv-fejl" role="alert" tabindex="-1" hidden></p>
+        <div class="valgk-gruppe" role="radiogroup" aria-labelledby="ark-titel">
+          ${valg('privat', 'laas', 'Kun mig', 'Privat')}
+          ${hs.map(h => valg('hus:' + h.id, 'hus', `<span data-tpdata>${esc(h.navn)}</span>`, 'Alle i husstanden kan se og tilpasse')).join('')}
+          ${v.maa_dele ? valg('venner', 'venner', hs.length ? 'Husstanden og venner' : 'Venner', 'Venner kan kun læse') : ''}
+        </div>
+        ${!v.maa_dele ? '<p class="lille">Din forælder skal give lov, før du kan dele uden for husstanden.</p>' : `
+        ${nuTrin === 'venner' ? vennerHtml : ''}
+        <label class="skift" data-tpid="hv-kopier"><input type="checkbox" name="hv-kopier"${r.maa_kopieres ? ' checked' : ''}> <span>Venner må kopiere den</span></label>
+        <small>De får deres egen kopi, som de selv ejer.</small>
         <button type="button" class="knap" data-tpid="hv-send" data-h="sendTilPerson">${ik('person')} Send til en person</button>
         <small>Et link, der virker én gang i 14 dage. Personen behøver ikke være din ven eller kunne findes.</small>
-        <label class="skift" data-tpid="hv-kopier"><input type="checkbox" name="hv-kopier"${r.maa_kopieres ? ' checked' : ''}> <span>Må kopieres</span></label>
-        <small>Dem, der kan se opskriften uden for husstanden, kan gemme en kopi, de selv ejer.</small>
         ${importeret ? '<p class="lille">Opskriften er importeret. Uden for husstanden ser de alt undtagen billedet fra kilden. Det vises kun i husstanden af hensyn til den, der tog det.</p>' : ''}`}
-        <div class="rakke"><button class="knap annuller" type="button" data-tpid="fortryd" data-h="lukArk">Annuller</button><button class="knap gem" data-tpid="gem" type="submit">${ik('tjek')} Gem</button></div>
+        <button class="knap gem bred" data-tpid="gem" type="submit">${ik('tjek')} Færdig</button>
       </form>
       <h3>Giv opskriften videre</h3>
       <p class="lille">Så ejer en anden den. Du kan ikke ændre den mere.</p>
@@ -209,9 +217,11 @@ ${tom ? find + mine : mine + find}`}`;
     // Gemmer valgene. «Send til en person» og «Giv opskriften videre» kalder den først, så intet går tabt, når arket skifter
     d._gem = async knap => {
       boks.hidden = true; knap.disabled = true;
-      const hus = form.elements['hv-hus'].value || null, alle = !!(form.elements['hv-alle'] && form.elements['hv-alle'].checked);
+      const trin = (form.querySelector('input[name=hv-trin]:checked') || {}).value || 'privat', venner = trin === 'venner';
+      const hus = trin.startsWith('hus:') ? trin.slice(4) : venner ? (form.elements['hv-hus'] ? form.elements['hv-hus'].value || null : (hs[0] || {}).id || null) : null;
+      const alle = venner && !!(form.elements['hv-alle'] && form.elements['hv-alle'].checked); // «Kun mig» og en husstand fjerner delingen med venner
       const kopier = !!(form.elements['hv-kopier'] && form.elements['hv-kopier'].checked);
-      const nu = new Set([...form.querySelectorAll('input[name=hv-ven]:checked')].map(x => x.value));
+      const nu = new Set(venner ? [...form.querySelectorAll('input[name=hv-ven]:checked')].map(x => x.value) : []);
       const ret = {};
       if (hus !== (r.husstand_id || null)) ret.husstand_id = hus;
       if (v.maa_dele && alle !== !!r.deles_med_venner) ret.deles_med_venner = alle;
@@ -228,6 +238,7 @@ ${tom ? find + mine : mine + find}`}`;
         return { ok: true, aendret };
       } catch (err) { console.error(err); knap.disabled = false; boks.textContent = svarTekst(err, 'Delingen blev ikke gemt. Prøv igen om lidt.'); boks.hidden = false; boks.focus(); return { ok: false }; }
     };
+    form.addEventListener('change', e => { if (e.target.name !== 'hv-trin') return; const vv = $('.hv-venner', d); if (e.target.value === 'venner' && !vv && vennerHtml) $('.valgk-gruppe', d).insertAdjacentHTML('afterend', vennerHtml); else if (e.target.value !== 'venner' && vv) vv.remove(); });
     form.addEventListener('submit', async e => {
       e.preventDefault();
       const s = await d._gem(e.submitter || $('[type=submit]', form));
@@ -390,5 +401,5 @@ ${tom ? find + mine : mine + find}`}`;
     hvemKanSe() { if (S && S.r) hvemArk(S.r); }
   });
 
-  return { venner, landing, linkArk, linje, delte, begraenset, begraensetSide, svarTekst, hentVenner , personSide };
+  return { venner, landing, linkArk, linje, delte, begraenset, begraensetSide, svarTekst, hentVenner, personSide, husk: p => fundne.set(p.id, p) }; // husk: en person fundet i Opskrifternes søgning kan åbnes
 })();

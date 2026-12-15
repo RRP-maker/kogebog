@@ -11,8 +11,8 @@ const Tilpas = (() => {
   const KORT = '.kort:not([href^="#/opskrifter"]):not(.koebsforslag)', DELE = '.stepper[data-tpid] .rund, .stepper[data-tpid] input, .filter .chip', TRIN = '.stepper[data-tpid], .filter', TRINFLYT = TRIN.split(', ').map(x => x + '[data-flyt]').join(', '), FLYT = VALG + ', ' + DELE + ', ' + TRIN + ', ' + KORT + ', .opsk-felt'; // opsk-felt: opskriftens dele (datafelter)
   // Tæller på Madplan («−», skrivefelt, «+») og bjælker med mærker (kategorier, køkkener, søgning): delene kan tilpasses hver for sig (DELE), men et tryk-og-træk flytter hele tælleren eller bjælken (TRIN). // opskrifter kan ikke tilpasses
   const FELTSTR = [['s', 'Lille'], ['m', 'Normal'], ['l', 'Stor']]; // 32, 64 og 96 px: som mærker, knapper og faner
-  const naturligZ = el => el.matches('.fane') ? 'l' : el.matches('.tilbage, .vaerktoej .knap') ? 's' : 'm';
-  const standardFast = el => el.matches('.vaerktoej .knap');
+  const naturligZ = el => el.matches('.fane') ? 'l' : el.matches('.tilbage, .opsk-top .knap') ? 's' : 'm';
+  const standardFast = () => false; // «Tilføj tip» og «Tilpas» står nu selv i rækken med Tilbage (Sider B)
   const lavt = () => matchMedia('(max-height: 520px)').matches; // lav højde (telefon på langs): intet sidder fast på skærmen
   const erFast = (el, k) => !lavt() && !el.closest('.top, .ark-kort') && (get(k) && get(k).l !== undefined ? !!get(k).l : standardFast(el));
   // Fastlåst felt: position: fixed (browseren ruller det selv, så det hakker ikke). En usynlig kopi holder pladsen på siden.
@@ -154,9 +154,6 @@ const Tilpas = (() => {
     "Hvad har du derhjemme?": {"p": [0, -10]},
     "‹ Forside": {"l": true},
     "Du mangler lidt": {"t": "Der mangler"},
-    "rediger": {"p": [0, -64, 1, 0]}, // «Tilpas» (data-tpid rediger, hed «Rediger» før 2.2.0): helt til højre, på «Tilbage»s række (kant 1 = højre, afstand fra kanten)
-    "tip-alene": {"p": [0, -64, 1, 0]}, // «Tilføj tip» uden «Tilpas» ved siden af: helt til højre
-    "Tilføj tip": {"p": [0, -64, 1, 128]}, // lige til venstre for «Tilpas» (dennes bredde + mellemrum; nettet runder af til 16 px)
     "▶ Lav retten trin for trin": {"t": "Lav retten trin for trin"},
     "slet": {"z": "s", "p": [-106.74, 36.7]},
     "tips|nyt-tip": {"z": "s"},
