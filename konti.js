@@ -291,30 +291,31 @@ const Konti = (() => {
   function enhed() {
     const liste = Konto.konti(), a = Konto.aktivId();
     app.innerHTML = `${Ikoner.tilbage('#/profil')}
-      <h2>Konti på denne enhed</h2>
+      <h1>Konti på denne enhed</h1>
       ${liste.length ? '<p class="lille">Skift mellem konti uden at logge ind igen. Hver konto ser kun sit eget.</p>'
-        : '<p class="lille">Du er ikke logget ind. Appen virker uden login lidt endnu. Snart skal alle have en konto.</p>'}
-      <ul class="ko-liste">${liste.map(k => {
+        : '<p class="lille">Der er ingen konti på denne enhed endnu.</p>'}
+      ${liste.map(k => {
         const navn = esc(k.navn || 'Ny konto'), mig = k.id === a;
-        return `<li class="kort ko-konto" data-tpid="ko-konto" data-tpinst="${esc(k.id)}">
-          <span class="ko-top"><span class="ko-ikon" aria-hidden="true">${ik(k.ikon || IKON)}</span><strong data-tpdata>${navn}</strong></span>
-          <span class="lille">${mig ? 'Du bruger den nu' : k.fornyelse ? 'Logget ind' : k.beskyttet ? 'Beskyttet. Log ind for at bruge den.' : 'Logget ud'}</span>
-          ${mig ? `<label class="skift"><input type="checkbox" id="ko-beskyt" data-tpid="ko-beskyt" ${k.beskyttet ? 'checked' : ''}> <span>Beskyt kontoen</span></label>
-            <p class="lille">Når du skifter til en anden konto, skal du logge ind igen for at komme tilbage, og tekst, du ikke har gemt, slettes. Slå det til, hvis andre bruger denne enhed.</p>` : ''}
-          <div class="rakke">
-            ${mig ? '' : `<button type="button" class="knap hoved" data-h="kontoSkift" data-v="${esc(k.id)}" data-tpid="ko-skift">${k.fornyelse ? 'Skift til' : 'Log ind som'} <span data-tpdata>${navn}</span></button>`}
+        return `<article class="kort konto" data-tpid="ko-konto" data-tpinst="${esc(k.id)}">
+          <div class="besk-top">${Profil.avatar(k.ikon || IKON)}<span class="besk-t"><strong data-tpdata>${navn}</strong></span></div>
+          <p class="lille">${mig ? 'Du bruger den nu' : k.fornyelse ? 'Logget ind' : k.beskyttet ? 'Beskyttet. Log ind for at bruge den.' : 'Logget ud'}</p>
+          ${mig ? `<p class="lille">Beskyttet betyder, at du skal logge ind igen for at komme tilbage til kontoen, og at tekst, du ikke har gemt, slettes. Slå det til, hvis andre bruger denne enhed.</p>` : ''}
+          <div class="to-knap">
             <button type="button" class="knap" data-h="kontoUd" data-v="${esc(k.id)}" data-tpid="ko-log-ud" aria-label="Log ud af ${navn}">Log ud</button>
-          </div></li>`;
-      }).join('')}</ul>
-      <a class="knap" data-tpid="ko-tilfoej" href="#/log-ind">${ik('plus')} ${liste.length ? 'Tilføj konto' : 'Log ind'}</a>`;
-    $('#ko-beskyt')?.addEventListener('change', e => {
-      Konto.beskyt(a, e.target.checked);
-      toast(e.target.checked ? 'Kontoen er beskyttet' : 'Kontoen er ikke beskyttet mere');
-    });
+            ${mig ? `<button type="button" class="knap" data-h="kontoBeskyt" data-v="${esc(k.id)}" data-tpid="ko-beskyt" aria-pressed="${k.beskyttet ? 'true' : 'false'}">${ik('laas')} ${k.beskyttet ? 'Beskyttet' : 'Beskyt kontoen'}</button>`
+              : `<button type="button" class="knap hoved" data-h="kontoSkift" data-v="${esc(k.id)}" data-tpid="ko-skift">${k.fornyelse ? 'Skift til ' : 'Log ind som '}${navn}</button>`}
+          </div></article>`;
+      }).join('')}
+      <a class="knap bred" data-tpid="ko-tilfoej" href="#/log-ind">${ik('plus')} ${liste.length ? 'Tilføj konto' : 'Log ind'}</a>`;
   }
 
   Object.assign(H, {
     kontoSkift(el) { Konto.skift(el.dataset.v); },
+    kontoBeskyt(el) {
+      const k = Konto.konti().find(x => x.id === el.dataset.v); if (!k) return;
+      Konto.beskyt(k.id, !k.beskyttet);
+      toast(k.beskyttet ? 'Kontoen er ikke beskyttet mere' : 'Kontoen er beskyttet'); enhed();
+    },
     async kontoUd(el) {
       const id = el.dataset.v, k = Konto.konti().find(x => x.id === id), mig = id === Konto.aktivId();
       if (!k) return;

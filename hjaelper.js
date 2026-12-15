@@ -531,12 +531,12 @@ const Hjaelper = (() => {
 
   function start() {
     byg();
-    if (!lager.hent('intro_set', false)) {
-      lager.gem('intro_set', true);
-      sig('Hej! Jeg hedder Grydelil. Jeg hjælper dig i køkkenet.');
-      sig('Tryk på Opskrifter for at finde en ret. Blå ord i en opskrift kan du trykke på, så forklarer jeg dem.');
-      sig('Tryk på ?, så viser jeg dig rundt på siden.');
-    }
+    if (!lager.hent('intro_set', false)) { lager.gem('intro_set', true); velkomst(); }
   }
-  return { start, sig, glad, vis, skjult, luk: () => { if (tur) { stopTur(true); return true; } if (rod && er) { koe = []; stop(); return true; } return false; }, stille: () => { koe = []; if (rod) stop(); }, side: t => { sideTekst = t || ''; if (rod && !(er && aktiv && aktiv.bliv && !tur && !flytter && !kommer && !gaar)) nulstil(); } }; // et sideskift nulstiller alt, der er i gang
+  function velkomst() { // også «Vis velkomst igen» under Indstillinger
+    sig('Hej! Jeg hedder Grydelil. Jeg hjælper dig i køkkenet.');
+    sig('Tryk på Opskrifter for at finde en ret. Blå ord i en opskrift kan du trykke på, så forklarer jeg dem.');
+    sig('Tryk på ?, så viser jeg dig rundt på siden.');
+  }
+  return { start, velkomst, sig, glad, vis, skjult, luk: () => { if (tur) { stopTur(true); return true; } if (rod && er) { koe = []; stop(); return true; } return false; }, stille: () => { koe = []; if (rod) stop(); }, side: t => { sideTekst = t || ''; if (rod && !(er && aktiv && aktiv.bliv && !tur && !flytter && !kommer && !gaar)) nulstil(); } }; // et sideskift nulstiller alt, der er i gang
 })();

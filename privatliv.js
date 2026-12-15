@@ -41,22 +41,45 @@ Filen indeholder din mail. Gem den et sikkert sted.
 `;
   }
 
-  // ---------- Privatliv og data (#/profil/privatliv) ----------
-  function side() {
+  // ---------- Privatliv og data (#/profil/privatliv): Privatliv og data B, løfter øverst og links under ----------
+  const rk = (href, tekst, under, tpid) => `<a class="pr-rk" data-tpid="${tpid}" href="${href}"><span class="pr-rk-t"><span>${tekst}</span><small>${under}</small></span><span class="pil" aria-hidden="true">${ik('frem')}</span></a>`;
+  function side(c) {
+    if (c === 'slet') return slet();
+    if (c === 'hent') return hentSide();
+    if (c === 'hvem') return hvemSide();
+    if (c === 'rasmus') return rasmusSide();
     app.innerHTML = `${Ikoner.tilbage('#/profil')}
-      <h2>Privatliv og data</h2>
-      <h3>Hvem kan se hvad</h3>
-      <p class="lille">Din husstand ser det, du deler med husstanden. Andre ser kun det, du selv deler med dem. Ingen ser din mail. Læs mere i <a href="#/om/privatliv">privatlivsteksten</a>.</p>
-      <h3>Når Rasmus åbner dine opskrifter</h3>
-      <p class="lille">Rasmus åbner kun en opskrift, du ikke har delt med ham, hvis du beder om hjælp, eller hvis en fejl ikke kan rettes på anden måde. Hver gang står her med en begrundelse.</p>
-      <div id="pv-log" aria-live="polite"><p class="lille henter-sen">Henter…</p></div>
-      <h3>Hent dine data</h3>
-      <p class="lille">Alt, Kogebogen har gemt om dig, i én zip-fil: dine opskrifter med billeder, tips, favoritter, husstande og indstillinger. Filen indeholder din mail, så gem den et sikkert sted.</p>
-      <button type="button" class="knap" data-tpid="pv-hent" data-h="privatlivHent">${ik('hent')} Hent dine data</button>
-      <p class="lille" id="pv-status" role="status" data-tpdata></p>
-      <h3>Slet konto</h3>
-      <p class="lille">Din konto og alt, du har lavet, slettes. Du kan give dine opskrifter videre først.</p>
-      <a class="knap" data-tpid="pv-slet" href="#/profil/privatliv/slet">Slet konto</a>`;
+      <h1>Privatliv og data</h1>
+      <section class="kort loefte" data-tpid="pv-loefter">
+        <h2>Kort sagt</h2>
+        <ul class="loefte-liste">${['Ingen reklamer, ingen sporing', 'Dine data bliver ikke solgt', 'Data ligger i Sverige', 'Du kan hente og slette alt'].map(t => `<li>${ik('tjek')}<span>${t}</span></li>`).join('')}</ul>
+        <a class="knap" data-tpid="pv-hele-teksten" href="#/om/privatliv">Læs hele privatlivsteksten</a>
+      </section>
+      <div class="kort pr-rk-liste indl" data-tpid="pv-liste">
+        ${rk('#/profil/privatliv/hvem', 'Hvem kan se hvad?', 'Husstand, venner og dig', 'pv-hvem')}
+        ${rk('#/profil/privatliv/hent', 'Hent dine data', 'Én zip-fil med alt', 'pv-hent-raekke')}
+        ${rk('#/profil/privatliv/rasmus', 'Rasmus’ adgang', 'Se, hvornår han har åbnet noget', 'pv-rasmus')}
+        ${rk('#/profil/privatliv/slet', 'Slet konto', 'Giv opskrifterne videre først', 'pv-slet-raekke')}
+      </div>`;
+  }
+  function hvemSide() {
+    app.innerHTML = `${Ikoner.tilbage('#/profil/privatliv')}
+      <h1>Hvem kan se hvad?</h1>
+      <p class="tekst">Din husstand ser det, du deler med husstanden. Andre ser kun det, du selv deler med dem. Ingen ser din mail.</p>
+      <p class="lille">Læs mere i <a href="#/om/privatliv">privatlivsteksten</a>.</p>`;
+  }
+  function hentSide() {
+    app.innerHTML = `${Ikoner.tilbage('#/profil/privatliv')}
+      <h1>Hent dine data</h1>
+      <p class="tekst">Alt, Kogebogen har gemt om dig, i én zip-fil: dine opskrifter med billeder, tips, favoritter, husstande og indstillinger. Filen indeholder din mail, så gem den et sikkert sted.</p>
+      <button type="button" class="knap hoved" data-tpid="pv-hent" data-h="privatlivHent">${ik('hent')} Hent dine data</button>
+      <p class="lille" id="pv-status" role="status" data-tpdata></p>`;
+  }
+  function rasmusSide() {
+    app.innerHTML = `${Ikoner.tilbage('#/profil/privatliv')}
+      <h1>Rasmus’ adgang</h1>
+      <p class="tekst">Rasmus åbner kun en opskrift, du ikke har delt med ham, hvis du beder om hjælp, eller hvis en fejl ikke kan rettes på anden måde. Hver gang står her med en begrundelse.</p>
+      <div id="pv-log" aria-live="polite"><p class="lille henter-sen">Henter…</p></div>`;
     RasmusAdgang.log($('#pv-log'));
   }
 
@@ -111,45 +134,56 @@ Filen indeholder din mail. Gem den et sikkert sted.
     venner.forEach(x => { if (!til.has(x.id)) til.set(x.id, { navn: x.navn, hus: false }); });
     const valg = [...til].sort((a, b) => a[1].navn.localeCompare(b[1].navn, 'da'))
       .map(([pid, x]) => `<option value="${esc(pid)}">Giv til ${esc(x.navn)}${x.hus ? '' : ' (skal sige ja)'}</option>`).join('');
-    const vaelger = (vid, tpid, inst = '') => `<select id="${vid}" data-tpid="${tpid}"${inst}><option value="">Slettes</option>${valg}</select>`;
+    const giv = {}; // opskrift-id -> modtager. Står her og ikke i felterne, fordi felterne ligger i et ark, der lukkes.
+    const vaelger = (vid, tpid, v, inst = '') => `<select id="${vid}" data-tpid="${tpid}"${inst}><option value="">Slettes</option>${valg.replace(`value="${esc(v || '')}"`, `value="${esc(v || '')}" selected`)}</select>`;
+    const kanGive = opsk.length && til.size;
     app.innerHTML = `${Ikoner.tilbage('#/profil/privatliv')}
-      <h2>Slet konto</h2>
       <form id="sl-form" novalidate>
+        <div class="trist" aria-hidden="true">${ik('slet')}</div>
+        <h1 class="midt-t">Vil du slette din konto?</h1>
+        <p class="lille midt">Alt, du har lavet, bliver slettet. Det kan ikke fortrydes.</p>
         <p class="fejlboks" id="sl-fejl" role="alert" tabindex="-1" hidden></p>
-        <h3>Det sker</h3>
+        <h2>Det sker</h2>
         <ul class="sl-liste">
           <li>Din profil, din mail og dine indstillinger slettes.</li>
-          <li>Dine opskrifter og deres billeder slettes, medmindre du giver dem videre herunder.</li>
+          <li>Dine opskrifter og deres billeder slettes, medmindre du giver dem videre.</li>
           <li>Dine tips og dine egne favoritter slettes. Tips, Rasmus har godkendt til alle, bliver i appen uden dit navn.</li>
           <li>Du forlader dine husstande. Dine svar på «Hvordan smagte det?» bliver i husstanden uden dit navn.</li>
-          <li>Det kan ikke fortrydes.</li>
         </ul>
-        <p class="lille">Vil du have en kopi først? <a href="#/profil/privatliv">Hent dine data</a>.</p>
-        <h3>Dine opskrifter (${opsk.length})</h3>
-        ${!opsk.length ? '<p class="lille">Du har ingen opskrifter.</p>'
-          : !til.size ? '<p class="lille">Der er ingen i dine husstande eller blandt dine venner at give dem til, så de slettes.</p>'
-          : `<p class="lille">Nogen i din husstand får opskriften med det samme. En ven får et tilbud, som de skal sige ja til inden 14 dage. Siger de nej, slettes opskriften.</p>
-            <div class="sl-raekke" data-tpid="sl-alle"><label for="sl-alle">Alle opskrifter</label>${vaelger('sl-alle', 'sl-alle-valg')}</div>
-            <div class="sl-opskrifter">${opsk.map((o, i) => `<div class="sl-raekke" data-tpid="sl-opskrift" data-tpinst="${esc(o.id)}"><label for="sl-o${i}" data-tpdata>${esc(o.titel || 'Uden titel')}</label>${vaelger('sl-o' + i, 'sl-opskrift-valg', ` data-o="${esc(o.id)}"`)}</div>`).join('')}</div>`}
-        <h3>Slet kontoen</h3>
-        <p class="tekst" id="sl-opsummering" aria-live="polite"></p>
-        <div class="rakke"><a class="knap annuller" data-tpid="sl-annuller" href="#/profil/privatliv">Annuller</a>
-          <button type="submit" class="knap slet" data-tpid="sl-slet">Slet min konto</button></div>
+        <div class="kort pr-rk-liste indl" data-tpid="sl-liste">
+          ${kanGive ? `<button type="button" class="pr-rk" id="sl-giv" data-tpid="sl-giv"><span class="pr-rk-t"><span>Giv opskrifterne videre</span><small id="sl-opsummering" aria-live="polite" data-tpdata></small></span><span class="pil" aria-hidden="true">${ik('frem')}</span></button>`
+            : `<div class="pr-rk" data-tpid="sl-opskrifter"><span class="pr-rk-t"><span>Dine opskrifter (${opsk.length})</span><small id="sl-opsummering" aria-live="polite" data-tpdata></small></span></div>`}
+          <a class="pr-rk" data-tpid="sl-kopi" href="#/profil/privatliv/hent"><span class="pr-rk-t"><span>Hent en kopi</span><small>Zip-fil med alt</small></span><span class="pil" aria-hidden="true">${ik('frem')}</span></a>
+        </div>
+        <label for="sl-bekraeft">Skriv SLET for at bekræfte</label>
+        <input id="sl-bekraeft" data-tpid="sl-bekraeft" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <button type="submit" class="knap slet bred" data-tpid="sl-slet" disabled>${ik('slet')} Slet min konto</button>
+        <a class="knap bred" data-tpid="sl-annuller" href="#/profil/privatliv">Nej, behold den</a>
       </form>`;
-    const form = $('#sl-form'), boks = $('#sl-fejl'), knap = $('[type=submit]', form), alle = $('#sl-alle');
-    const enkelte = [...form.querySelectorAll('select[data-o]')];
+    const form = $('#sl-form'), boks = $('#sl-fejl'), knap = $('[type=submit]', form), tekstFelt = $('#sl-bekraeft');
     const opsummer = () => {
-      const g = enkelte.filter(s => s.value).length, s = opsk.length - g;
-      $('#sl-opsummering').textContent = !opsk.length ? 'Din konto slettes.'
-        : `${s === 1 ? '1 opskrift' : s + ' opskrifter'} slettes.${g ? ` ${g === 1 ? '1 opskrift' : g + ' opskrifter'} gives videre.` : ''}`;
+      const g = Object.keys(giv).length, s = opsk.length - g;
+      $('#sl-opsummering').textContent = !opsk.length ? 'Du har ingen opskrifter'
+        : !kanGive ? `${s === 1 ? '1 opskrift' : s + ' opskrifter'} slettes. Der er ingen at give dem til.`
+        : `${s === 1 ? '1 opskrift' : s + ' opskrifter'} slettes${g ? `, ${g === 1 ? '1 gives' : g + ' gives'} videre` : ''}`;
     };
-    if (alle) alle.addEventListener('change', () => { enkelte.forEach(s => { s.value = alle.value; }); opsummer(); });
-    enkelte.forEach(s => s.addEventListener('change', () => { if (alle) alle.value = enkelte.every(x => x.value === s.value) ? s.value : ''; opsummer(); }));
+    $('#sl-giv')?.addEventListener('click', () => {
+      const d = ark(`<h2>Giv opskrifterne videre</h2>
+        <p class="lille">Nogen i din husstand får opskriften med det samme. En ven får et tilbud, som de skal sige ja til inden 14 dage. Siger de nej, slettes opskriften.</p>
+        <div class="sl-raekke" data-tpid="sl-alle"><label for="sl-alle">Alle opskrifter</label>${vaelger('sl-alle', 'sl-alle-valg', opsk.every(o => giv[o.id] === giv[opsk[0].id]) ? giv[opsk[0].id] : '')}</div>
+        <div class="sl-opskrifter">${opsk.map((o, i) => `<div class="sl-raekke" data-tpid="sl-opskrift" data-tpinst="${esc(o.id)}"><label for="sl-o${i}" data-tpdata>${esc(o.titel || 'Uden titel')}</label>${vaelger('sl-o' + i, 'sl-opskrift-valg', giv[o.id], ` data-o="${esc(o.id)}"`)}</div>`).join('')}</div>
+        <div class="rakke"><button type="button" class="knap hoved" data-h="lukArk">Færdig</button></div>`);
+      const enkelte = [...d.querySelectorAll('select[data-o]')], alle = $('#sl-alle', d);
+      const saet = (id, v) => { if (v) giv[id] = v; else delete giv[id]; };
+      alle.addEventListener('change', () => { enkelte.forEach(s => { s.value = alle.value; saet(s.dataset.o, alle.value); }); opsummer(); });
+      enkelte.forEach(s => s.addEventListener('change', () => { saet(s.dataset.o, s.value); alle.value = enkelte.every(x => x.value === s.value) ? s.value : ''; opsummer(); }));
+    });
     opsummer();
+    tekstFelt.addEventListener('input', () => { knap.disabled = tekstFelt.value.trim().toUpperCase() !== 'SLET'; });
     const fejl = t => { boks.textContent = t; boks.hidden = false; boks.focus(); };
     form.addEventListener('submit', async e => {
       e.preventDefault(); boks.hidden = true;
-      const giv = {}; enkelte.forEach(s => { if (s.value) giv[s.dataset.o] = s.value; });
+      if (tekstFelt.value.trim().toUpperCase() !== 'SLET') return;
       knap.disabled = true;
       try { await api('rpc/konto_slet', { method: 'POST', body: { giv } }); }
       catch (err) {

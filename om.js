@@ -137,37 +137,39 @@ const Om = (() => {
     <p class="lille">Skrifterne Caveat Brush og Patrick Hand har licensen SIL Open Font License.</p>`;
 
   const SIDER = {
-    vilkaar: { titel: 'Vilkår', html: () => VILKAAR },
-    privatliv: { titel: 'Privatlivstekst', html: () => PRIVATLIV },
+    vilkaar: { titel: 'Vilkår', html: () => VILKAAR, fra: true },
+    privatliv: { titel: 'Privatlivstekst', html: () => PRIVATLIV, fra: true },
     gennemsigtighed: { titel: 'Gennemsigtighed' },
-    kontakt: { titel: 'Kontakt', html: () => KONTAKT },
+    kontakt: { titel: 'Kontakt', html: () => KONTAKT, spoerg: false },
     boern: { titel: 'Til børn og unge', html: () => BOERN },
     kilder: { titel: 'Kilder', html: () => KILDER }
   };
-  const link = (href, ikon, tekst, under, tpid) => `<a class="knap pr-link" data-tpid="${tpid}" href="${href}"><span class="pr-link-i">${ik(ikon)}</span><span class="pr-link-t">${esc(tekst)}${under ? `<small>${esc(under)}</small>` : ''}</span></a>`;
+  const raekke = (href, tekst, under, tpid) => `<a class="pr-rk" data-tpid="${tpid}" href="${href}"><span class="pr-rk-t"><span>${esc(tekst)}</span><small>${esc(under)}</small></span><span class="pil" aria-hidden="true">${ik('frem')}</span></a>`;
 
   // ---------- #/om og #/om/<side> ----------
   async function side(b) {
     const tilbage = Konto.aktivId() ? '#/profil' : '#/log-ind';
     if (!b) {
       app.innerHTML = `${Ikoner.tilbage(tilbage)}
-        <h2>Om Kogebogen</h2>
-        <p class="tekst">Kogebogen er en gratis app, som Rasmus laver i sin fritid. Her står reglerne, og hvad der sker med dine data.</p>
-        <div class="pr-liste">
-          ${link('#/om/vilkaar', 'kokkehue', 'Vilkår', 'Reglerne for appen', 'om-vilkaar')}
-          ${link('#/om/privatliv', 'laas', 'Privatlivstekst', 'Dine data', 'om-privatliv')}
-          ${link('#/om/boern', 'hoene', 'Til børn og unge', 'Under 15 år', 'om-boern')}
-          ${link('#/om/gennemsigtighed', 'kurv', 'Gennemsigtighed', 'Anmeldelser i tal', 'om-gennemsigtighed')}
-          ${link('#/om/kontakt', 'hjaelp', 'Kontakt', 'Skriv til Rasmus', 'om-kontakt')}
-          ${link('#/om/kilder', 'gulerod', 'Kilder', 'Ingrediensnavne', 'om-kilder')}
+        <h1>Om Kogebogen</h1>
+        <p class="lille">Kogebogen er en gratis app uden reklamer. Rasmus laver den i sin fritid.</p>
+        <div class="kort pr-rk-liste indl" data-tpid="om-liste">
+          ${raekke('#/om/vilkaar', 'Vilkår', 'Reglerne for appen', 'om-vilkaar')}
+          ${raekke('#/om/privatliv', 'Privatlivstekst', 'Dine data', 'om-privatliv')}
+          ${raekke('#/om/boern', 'Til børn og unge', 'Under 15 år', 'om-boern')}
+          ${raekke('#/om/gennemsigtighed', 'Gennemsigtighed', 'Anmeldelser i tal', 'om-gennemsigtighed')}
+          ${raekke('#/om/kontakt', 'Kontakt', 'Skriv til Rasmus', 'om-kontakt')}
+          ${raekke('#/om/kilder', 'Kilder', 'Ingrediensnavne', 'om-kilder')}
         </div>
-        <p class="lille">${versionstekst()}</p>`;
+        <a class="kort pr-rk brev-k" data-tpid="om-ide" href="mailto:${MAIL}">${ik('brev')}<span class="pr-rk-t"><span>Har du en idé eller en fejl?</span><small>Skriv til Rasmus. Han svarer selv.</small></span></a>
+        <p class="lille midt">${versionstekst()}</p>`;
       return;
     }
     const s = SIDER[b];
     if (!s) { location.replace('#/om'); return; }
     if (b === 'gennemsigtighed') return gennemsigtighed();
-    app.innerHTML = `${Ikoner.tilbage('#/om')}<h2>${s.titel}</h2>${s.html()}`;
+    app.innerHTML = `${Ikoner.tilbage('#/om')}<h1>${s.titel}</h1>${s.fra ? `<p class="lille">Gælder fra ${versionDato}.</p>` : ''}${s.html()}
+      ${s.spoerg === false ? '' : '<p class="lille">Spørgsmål? <a href="#/om/kontakt">Skriv til Rasmus</a></p>'}`;
   }
 
   // Tekst i et ark, fx fra tilmeldingen, så formularen ikke forlades
@@ -204,7 +206,7 @@ const Om = (() => {
     try { g = await api('rpc/gennemsigtighed', { method: 'POST', body: { aar } }); }
     catch (e) {
       console.error(e);
-      if (id === visning) app.innerHTML = `${Ikoner.tilbage('#/om')}<h2>Gennemsigtighed</h2><p class="tekst">${ingenNet(e) ? 'Ingen forbindelse. Tjek nettet, og prøv igen.' : 'Tallene kunne ikke hentes. Prøv igen om lidt.'}</p>`;
+      if (id === visning) app.innerHTML = `${Ikoner.tilbage('#/om')}<h1>Gennemsigtighed</h1><p class="tekst">${ingenNet(e) ? 'Ingen forbindelse. Tjek nettet, og prøv igen.' : 'Tallene kunne ikke hentes. Prøv igen om lidt.'}</p>`;
       return;
     }
     if (id !== visning) return;
@@ -215,7 +217,7 @@ const Om = (() => {
     const kat = Object.entries(a.pr_kategori || {});
     const raekke = (navn, v) => `<tr><th scope="row">${navn}</th><td>${tal(v)}</td></tr>`;
     app.innerHTML = `${Ikoner.tilbage('#/om')}
-      <h2>Gennemsigtighed</h2>
+      <h1>Gennemsigtighed</h1>
       <p class="tekst">Her står, hvor mange anmeldelser, afgørelser og klager Kogebogen har haft, efter forordningen om digitale tjenester (DSA art. 15 og 24). Tallene har ingen navne.</p>
       <label for="gs-aar" class="lille">År</label>
       <select id="gs-aar" class="felt felt-m" data-tpid="gs-aar">${(g.aar_med_tal || [aar]).map(y => `<option value="${y}" ${y === aar ? 'selected' : ''}>${y}</option>`).join('')}</select>

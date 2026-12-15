@@ -586,10 +586,10 @@ async function route() {
     if (a === 'opret-konto') return Konti.opret(b);
     if (a === 'profil') {
       if (!b) return await Profil.side();
-      if (b === 'indstillinger') return mereSide();
+      if (b === 'indstillinger') return c === 'glas' ? glasSide() : mereSide();
       if (b === 'konti') return Konti.enhed();
       if (b === 'husstande') return await (c && d === 'forlad' ? Profil.forlad(c) : c ? Profil.husstand(c) : Profil.husstande());
-      if (b === 'privatliv') return await (c === 'slet' ? Privatliv.slet() : Privatliv.side());
+      if (b === 'privatliv') return await Privatliv.side(c);
       if (b === 'beskeder') return await Privatliv.beskeder();
       if (b === 'venner') return await Deling.venner();
       if (b === 'person' && c) return await Deling.personSide(c);
@@ -1761,42 +1761,52 @@ const versionstekst = () => {
   const d = new Date(k.dato + 'T12:00:00');
   return `Version ${esc(k.version)}${isNaN(d) ? '' : ' · ' + d.toLocaleDateString('da-DK', { day: 'numeric', month: 'long', year: 'numeric' })}`;
 };
+// Indstillinger C: tætte rækker som i iOS. Valg med flere svar åbner et ark (`valgArk`), til/fra er kontakter, Glas har sin egen side.
+const TEMAER = [['lys', 'Lys'], ['auto', 'Automatisk'], ['moerk', 'Mørk']];
+const temaNavn = () => (TEMAER.find(t => t[0] === Tema.valg()) || TEMAER[1])[1];
+function valgArk(titel, navn, valg, nu, ved) {
+  const d = ark(`<h2>${esc(titel)}</h2>
+    <div class="valgk-gruppe" role="radiogroup" aria-label="${esc(titel)}">${valg.map(([v, t]) => `<label class="valgk kort"><input type="radio" name="${navn}" value="${esc(v)}" class="sr"${v === nu ? ' checked' : ''}><span class="okc" aria-hidden="true" data-del>${ik('tjek')}</span><span class="ret-t"><span>${esc(t)}</span></span></label>`).join('')}</div>
+    <div class="rakke"><button type="button" class="knap" data-h="lukArk">Luk</button></div>`);
+  d.addEventListener('change', e => { if (e.target.name === navn) { ved(e.target.value); lukArk(); } });
+}
 function mereSide() {
+  const vaerdi = (id, tpid, tekst, v) => `<button type="button" class="pr-rk" id="${id}" data-tpid="${tpid}"><span class="pr-rk-t"><span>${tekst}</span></span><span class="pr-v" data-tpdata>${esc(v)}</span><span class="pil" aria-hidden="true">${ik('frem')}</span></button>`;
+  const kontakt = (id, tpid, tekst, til, under = '', kl = '') => `<label class="pr-rk${kl}" for="${id}"><span class="pr-rk-t"><span>${tekst}</span>${under ? `<small>${under}</small>` : ''}</span><input type="checkbox" class="kontakt" id="${id}" data-tpid="${tpid}"${til ? ' checked' : ''}></label>`;
+  const sti = (href, tpid, tekst, under) => `<a class="pr-rk" data-tpid="${tpid}" href="${href}"><span class="pr-rk-t"><span>${tekst}</span>${under ? `<small data-tpdata>${under}</small>` : ''}</span><span class="pil" aria-hidden="true">${ik('frem')}</span></a>`;
   app.innerHTML = `${Ikoner.tilbage('#/profil')}
-    <h2>Indstillinger</h2>
-    <p class="lille">Udseende</p>
-    <div class="tema-valg felt" role="radiogroup" data-tpid="udseende" data-glid="label:has(input:checked)" aria-label="Udseende">
-      ${[['lys', 'Lys'], ['auto', 'Auto'], ['moerk', 'Mørk']].map(([v, n]) => `<label data-v="${v}"><input type="radio" name="tema" value="${v}" ${Tema.valg() === v ? 'checked' : ''}><span>${n}</span></label>`).join('')}
+    <h1>Indstillinger</h1>
+    <div class="kort pr-rk-liste indl" data-tpid="ind-valg">
+      ${vaerdi('udseende', 'udseende', 'Udseende', temaNavn())}
+      ${kontakt('vishj', 'vis-hjaelper', 'Vis Grydelil', !Hjaelper.skjult())}
+      ${kontakt('lydtil', 'lyde', 'Lyde', Lyd.til())}
+      ${vaerdi('filterstd', 'egne-standard', 'Standardfilter', visNavn(visStandard()))}
+      ${kontakt('toruder', 'to-ruder', 'To ruder', toRuder(), 'Kun på store skærme', ' kun-bred')}
     </div>
-    <p class="lille">Auto følger din telefon.</p>
-    <label class="skift"><input type="checkbox" data-tpid="vis-hjaelper" id="vishj" ${Hjaelper.skjult() ? '' : 'checked'}> <span>Vis hjælperen</span></label>
-    <label class="skift"><input type="checkbox" data-tpid="lyde" id="lydtil" ${Lyd.til() ? 'checked' : ''}> <span>Lyde</span></label>
-    <label for="filterstd">Standardfilter i opskrifter</label>
-    <small id="filterstd-hint">Det filter, der er valgt, når du åbner opskrifterne.</small>
-    <select id="filterstd" data-tpid="egne-standard" aria-describedby="filterstd-hint">${VIS.map(k => `<option value="${k}"${visStandard() === k ? ' selected' : ''}>${esc(visNavn(k))}</option>`).join('')}</select>
-    <div class="kun-bred"><label class="skift"><input type="checkbox" id="toruder" ${toRuder() ? 'checked' : ''}> <span>Vis to ruder</span></label>
-    <p class="lille">Når du åbner en opskrift: listen til venstre og opskriften til højre.</p></div>
-    ${Glas.html()}
-    <h2>Genindlæs</h2>
-    <p class="lille">Henter appen forfra, så du får den nyeste version.</p>
-    <button type="button" class="knap" id="genstart">${ik('genindlaes')} Genindlæs appen</button>
-    <p class="lille" id="versionstekst">${versionstekst()}</p>
-    <p class="lille">Kilderne står under <a href="#/om/kilder">Om Kogebogen</a>.</p>
-`;
-  Glid.alle(app);
-  Glas.start(app);
-  document.querySelectorAll('input[name=tema]').forEach(r => r.addEventListener('change', e => {
-    Tema.saet(e.target.value); Glid.saet(e.target.closest('.tema-valg'), e.target.closest('label'));
-    $('#glas-frost')?.dispatchEvent(new Event('input')); // kontrasten under Glas følger temaet
+    <div class="kort pr-rk-liste indl" data-tpid="ind-mere">
+      ${sti('#/profil/indstillinger/glas', 'ind-glas', 'Glas', Glas.tekst())}
+      <button type="button" class="pr-rk" id="velkomst" data-tpid="ind-velkomst"><span class="pr-rk-t"><span>Vis velkomst igen</span></span><span class="pil" aria-hidden="true">${ik('frem')}</span></button>
+      <button type="button" class="pr-rk" id="genstart" data-tpid="ind-genstart"><span class="pr-rk-t"><span>Genindlæs appen</span><small>Henter den nyeste version</small></span><span class="pil" aria-hidden="true">${ik('genindlaes')}</span></button>
+    </div>
+    <p class="lille midt" id="versionstekst">${versionstekst()}</p>`;
+  $('#udseende').addEventListener('click', e => valgArk('Udseende', 'tema', TEMAER, Tema.valg(), v => {
+    Tema.saet(v); $('#udseende .pr-v').textContent = temaNavn();
+  }));
+  $('#filterstd').addEventListener('click', e => valgArk('Standardfilter', 'filterstd', VIS.map(k => [k, visNavn(k)]), visStandard(), v => {
+    lager.gem('filterStandard', v); FIL = null; $('#filterstd .pr-v').textContent = visNavn(v); toast(`«${visNavn(v)}» er valgt, når du åbner opskrifterne`);
   }));
   $('#vishj').addEventListener('change', e => Hjaelper.vis(e.target.checked));
   $('#toruder').addEventListener('change', e => { lager.gem('toRuder', e.target.checked); toast(e.target.checked ? 'To ruder er slået til' : 'To ruder er slået fra'); });
-  $('#filterstd').addEventListener('change', e => { lager.gem('filterStandard', e.target.value); FIL = null; toast(`«${visNavn(e.target.value)}» er valgt, når du åbner opskrifterne`); });
   $('#lydtil').addEventListener('change', e => { Lyd.saet(e.target.checked); Lyd.spil('klik'); });
+  $('#velkomst').addEventListener('click', () => { if (Hjaelper.skjult()) return toast('Slå «Vis Grydelil» til, så kommer han.'); Hjaelper.velkomst(); });
   Hjaelper.side([
     { tekst: 'Vælg lyst eller mørkt udseende.', maal: 'udseende', bev: 'salto' },
     { tekst: 'Her kan du skjule mig. Du kan altid hente mig igen.', maal: 'vis-hjaelper', bev: 'skridt' },
     { tekst: 'Slå lydene til og fra her.', maal: 'lyde', bev: 'hop' }]);
+}
+function glasSide() {
+  app.innerHTML = `${Ikoner.tilbage('#/profil/indstillinger')}${Glas.html()}`;
+  Glas.start(app);
 }
 
 // ---------- Klik ----------

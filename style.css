@@ -2066,3 +2066,17 @@ a.kort.venkort:active, button.kort.venkort:active { transform: scale(.97); }
 .eller { display: flex; align-items: center; gap: var(--afs-1); margin: 0; color: var(--blyant); font-size: 17px; line-height: 24px; }
 .eller::before, .eller::after { content: ""; flex: 1; border-top: 1px dashed var(--blyant); opacity: .6; }
 .ark-kort .knap.bred { display: flex; width: 100%; justify-content: center; }
+
+/* Sider D (2.59.0): Indstillinger, Privatliv og data, Konti, Slet konto og Om */
+label.pr-rk .pr-rk-t > span { font-size: 20px; line-height: 24px; color: var(--blaek); }
+button.pr-rk { width: 100%; background: none; border: 0; padding: 0; font: inherit; color: var(--blaek); text-align: left; cursor: pointer; }
+.pr-rk .pr-v { flex: none; color: var(--blyant); font-size: 17px; }
+.pr-rk input.kontakt { flex: none; }
+@media (max-width: 1023px) { .pr-rk.kun-bred { display: none; } }
+.loefte-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.loefte-liste li { display: flex; align-items: center; gap: var(--afs-1); min-height: 32px; font-size: 20px; line-height: 32px; }
+.loefte-liste .ikon { width: 24px; height: 24px; flex: none; }
+.kort.pr-rk.brev-k { text-decoration: none; color: var(--blaek); }
+.knap.bred { display: flex; width: 100%; justify-content: center; box-sizing: border-box; }
+.kort.konto { display: flex; flex-direction: column; }
+.kort.konto .lille { margin: 0; }

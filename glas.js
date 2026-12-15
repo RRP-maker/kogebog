@@ -22,7 +22,7 @@ const Glas = (() => {
   const tal = (v, d = 2) => v.toFixed(d).replace('.', ',');
 
   // Indstillinger: to skydere i hele rækker (etiket 32 px, skyder 32 px)
-  const html = () => `<h2>Glas</h2>
+  const html = () => `<h1>Glas</h1>
     <p class="lille">Gælder kun denne enhed. Standard er det glas, appen altid har haft.</p>
     <div class="glas-panel" data-tpid="glas">
       <div class="glas-rk"><label for="glas-frost">Frost og gennemsigtighed <small>(dækning for læsbarhed)</small></label><output id="glas-frost-v" for="glas-frost"></output></div>
@@ -50,6 +50,7 @@ const Glas = (() => {
     return vis;
   }
 
+  const tekst = () => `Frost ${tal(S.frost)} · Sløring ${tal(S.sloer, 1)}`;
   anvend();
-  return { anvend, html, start };
+  return { anvend, html, start, tekst };
 })();

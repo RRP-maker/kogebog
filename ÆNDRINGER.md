@@ -2,6 +2,14 @@
 
 Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
 
+## 2.59.0 · Sider D: Indstillinger, Privatliv og data, Konti, Slet konto og Om
+- **Indstillinger** (C, tætte rækker): Udseende og Standardfilter viser deres værdi og åbner et bundark med valg (`valgArk`). Vis Grydelil, Lyde og To ruder er kontakter. Glas har en side for sig (`#/profil/indstillinger/glas`). Nyt: «Vis velkomst igen» (Grydelils velkomst, `Hjaelper.velkomst`), og «Genindlæs appen» er en række. Linjen om kilder er væk (står under Om).
+- **Privatliv og data** (B): «Kort sagt» med fire løfter øverst og fire rækker under: Hvem kan se hvad?, Hent dine data, Rasmus' adgang og Slet konto. Hver har sin side (`#/profil/privatliv/hvem|hent|rasmus|slet`). Teksterne er de samme som før.
+- **Slet konto** (C): spørger tydeligt (cirkel, «Vil du slette din konto?»), viser stadig, hvad der sker, og man skriver SLET, før knappen kan trykkes. Opskrifterne gives videre i et ark (række «Giv opskrifterne videre»), og «Nej, behold den» står under. Funktionen `konto_slet` og alt, der sker ved sletning, er uændret.
+- **Konti på denne enhed** (A): et kort pr. konto med avatar, status, «Log ud» og enten «Skift til» eller «Beskyt kontoen» (knap med `aria-pressed` i stedet for kontakt).
+- **Om Kogebogen** (A): en rolig liste med seks rækker, kortet «Har du en idé eller en fejl?» (mailto) og versionen. De seks tekster (Vilkår, Privatliv, Børn, Gennemsigtighed, Kontakt, Kilder) har overskrift, «Gælder fra» (Vilkår og Privatliv) og «Spørgsmål?» nederst. Selve teksterne er ikke ændret, så `Om.VERSION` er ikke skiftet.
+- Afvigelser fra tegningen: «Rasmus' adgang» viser ikke antal gange (det kræver et kald, før man åbner siden). «Hvem kan se hvad?» er en kort side med et link til hele privatlivsteksten. Kontoens mail står ikke på kortet (den gemmes ikke på enheden).
+
 ## 2.58.2 · Pæne hylder
 - **Hylder:** pilene stod inde over kortene, og i en kort række lå de to pile oven i hinanden (ligner en ekstra pille). `Raekke` rykkede pilene lige så langt ind fra siden som ned fra toppen, så en høj række fik pilene langt inde. Nu højst et trin fra kanten, og udtoningen er smal igen. Gælder alle vandrette rækker.
 - Tid og stjerne står nederst i alle kort i en række (linket fylder kortet), og efter et swipe stopper hylden ved et helt kort lige inden for pilen (`scroll-snap`, `scroll-padding` = `--ud-fuld`).
