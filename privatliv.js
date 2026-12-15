@@ -205,8 +205,8 @@ Filen indeholder din mail. Gem den et sikkert sted.
   async function beskeder() {
     henter();
     const id = visning;
-    let t, m, v, ts;
-    try { [t, m, v, ts] = await Promise.all([tilbud(), Anmeld.hent(), Deling.hentVenner(), TipForslag.svar()]); }
+    let t, m, v, ts, hi;
+    try { [t, m, v, ts, hi] = await Promise.all([tilbud(), Anmeld.hent(), Deling.hentVenner(), TipForslag.svar(), invitationer()]); }
     catch (e) {
       console.error(e);
       if (id === visning) app.innerHTML = `${Ikoner.tilbage('#/profil')}<h2>Beskeder</h2><p class="tekst">${ingenNet(e) ? 'Ingen forbindelse. Tjek nettet, og prøv igen.' : 'Beskederne kunne ikke hentes. Prøv igen om lidt.'}</p>`;
@@ -214,7 +214,7 @@ Filen indeholder din mail. Gem den et sikkert sted.
     }
     if (id !== visning) return;
     // Beskeder A: «Venter på dit svar» (venneanmodninger og tilbud om opskrifter, med svarknapper) og «Tidligere» (afgørelser, advarsler og svar)
-    const venter = v.til_mig.length + t.length, tidligere = Anmeld.beskederHtml(m) + TipForslag.svarHtml(ts);
+    const venter = v.til_mig.length + t.length + hi.length, tidligere = Anmeld.beskederHtml(m) + TipForslag.svarHtml(ts);
     const venKort = p => Profil.besked({ ikon: p.ikon, navn: esc(p.navn), tekst: 'Vil være venner med dig', tpid: 've-anmodning', tpinst: p.id,
       nej: `<button type="button" class="knap" data-h="venSvar" data-v="nej:${esc(p.id)}" aria-label="Nej tak til ${esc(p.navn)}">Nej tak</button>`,
       ja: `<button type="button" class="knap gem" data-h="venSvar" data-v="ja:${esc(p.id)}" aria-label="Ja tak til ${esc(p.navn)}">Ja tak</button>` });
@@ -222,16 +222,37 @@ Filen indeholder din mail. Gem den et sikkert sted.
       lille: `Siger du ja, bliver den din og privat, til du deler den.${x.fra ? '' : ' Siger du nej, slettes den.'} Svar senest ${dato(x.udloeber)}.`,
       nej: `<button type="button" class="knap" data-tpid="pv-tilbud-nej" data-h="tilbudSvar" data-v="nej:${esc(x.opskrift)}">Nej tak</button>`,
       ja: `<button type="button" class="knap gem" data-tpid="pv-tilbud-ja" data-h="tilbudSvar" data-v="ja:${esc(x.opskrift)}">Tag imod</button>` });
+    // En invitation til en husstand (husstand_inviter, 2.60.1): Nej tak eller Gå med. Siger man ja, bliver man også venner.
+    const invKort = x => Profil.besked({ ikon: x.fra && x.fra.ikon, navn: x.fra ? esc(x.fra.navn) : 'En tidligere bruger', tekst: `Inviterer dig til husstanden «${esc(x.navn)}»`, tpid: 'pv-invitation', tpinst: x.husstand,
+      lille: `I deler opskrifter, tips, varer derhjemme, madplan og indkøb${x.fra ? ', og I bliver venner' : ''}. Svar senest ${dato(x.udloeber)}.`,
+      nej: `<button type="button" class="knap" data-tpid="pv-inv-nej" data-h="invitationSvar" data-v="nej:${esc(x.husstand)}">Nej tak</button>`,
+      ja: `<button type="button" class="knap gem" data-tpid="pv-inv-ja" data-h="invitationSvar" data-v="ja:${esc(x.husstand)}">Gå med</button>` });
     app.innerHTML = `${Ikoner.tilbage('#/profil')}
       <h1>Beskeder</h1>
       ${venter ? `<h2>Venter på dit svar <small class="tael" data-tpdata>${venter}</small></h2>
-        ${v.til_mig.map(venKort).join('')}${t.map(tilbudKort).join('')}` : ''}
+        ${hi.map(invKort).join('')}${v.til_mig.map(venKort).join('')}${t.map(tilbudKort).join('')}` : ''}
       ${tidligere.trim() ? `<h2>Tidligere</h2><div class="tidl" data-tpid="pv-tidligere">${tidligere}</div>` : ''}
-      ${!venter && !tidligere.trim() ? '<p class="tomt">Ingen beskeder lige nu. Her kommer venneanmodninger, tilbud om opskrifter og svar fra Rasmus.</p>' : ''}`;
+      ${!venter && !tidligere.trim() ? '<p class="tomt">Ingen beskeder lige nu. Her kommer invitationer, venneanmodninger, tilbud om opskrifter og svar fra Rasmus.</p>' : ''}`;
   }
+
+  const invitationer = () => api('rpc/mine_invitationer', { method: 'POST', body: {} }).then(r => r || []);
 
   Object.assign(H, {
     privatlivHent(el) { hent(el); },
+    async invitationSvar(el) {
+      const [svar, hid] = el.dataset.v.split(':'), ja = svar === 'ja';
+      el.disabled = true;
+      try {
+        const r = await api('rpc/husstand_invitation_svar', { method: 'POST', body: { husstand: hid, ja } });
+        if (!ja) { toast('Du har sagt nej tak'); return beskeder(); }
+        if (r && r.venter) { toast('Du er sat på ventelisten. En voksen skal sige ja.'); return beskeder(); }
+        lager.gem('besked', r && r.ven ? 'Du er med i husstanden, og I er nu venner.' : 'Du er med i husstanden.');
+        Konto.genstart('#/profil/husstande/' + enc(hid)); // husstandene hentes forfra
+      } catch (e) {
+        console.error(e); el.disabled = false;
+        fejlbesked(ingenNet(e) ? 'Ingen forbindelse. Tjek nettet, og prøv igen.' : /findes ikke længere/.test(e.message) ? 'Invitationen er udløbet eller trukket tilbage.' : 'Dit svar blev ikke gemt. Prøv igen om lidt.');
+      }
+    },
     async tilbudSvar(el) {
       const [svar, o] = el.dataset.v.split(':');
       el.disabled = true;
@@ -246,5 +267,5 @@ Filen indeholder din mail. Gem den et sikkert sted.
     }
   });
 
-  return { side, slet, beskeder, tilbud, zip };
+  return { side, slet, beskeder, tilbud, invitationer, zip };
 })();

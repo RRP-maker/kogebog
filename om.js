@@ -32,6 +32,7 @@ const Om = (() => {
       <li>Hvornår du sidst brugte appen: så konti, ingen bruger, kan slettes. Hvilke måneder du har brugt appen, tælles til rapporten om aktive brugere. Kun antallet gemmes, når måneden er slut.</li>
       <li>Anmeldelser og klager: dit navn, din mail og det, du skriver, for at behandle dem og svare dig.</li>
       <li>Forslag til appens tips: Rasmus' svar til dig. Svaret slettes efter 90 dage.</li>
+      <li>Invitationer til en husstand: hvem der inviterede hvem. De slettes, når der er svaret, eller efter 14 dage.</li>
       <li>Under 15 år: datoen for din 15-årsdag og hvem der gav samtykket og hvornår. Datoen slettes på dagen.</li>
       <li>Når Rasmus åbner en af dine opskrifter: hvornår, formålet og hans begrundelse, så du kan se det. Loggen slettes med din konto.</li>
     </ul>

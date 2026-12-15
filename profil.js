@@ -395,18 +395,18 @@ const Profil = (() => {
   }
 
   // Arket «Invitér» (Invitér B): søg blandt venner, eller send et link til en anden. Et link virker én gang i 14 dage.
-  // Der findes ikke en direkte invitation til en ven (den kræver en ny tabel). «Invitér» ved en ven laver derfor et link, som man sender til vennen.
+  // «Invitér» ved en ven sender en invitation, der står under vennens Beskeder (husstand_inviter, 2.60.1). Siger vennen ja, bliver I også venner.
   const invNavn = new Map(); // venners navne i arket, så linket kan vises med navn
   async function inviter(hid, knap) {
     knap.disabled = true;
-    let v = null;
-    try { v = await Deling.hentVenner(); } catch (e) { console.error(e); }
+    let v = null, inv = [];
+    try { [v, inv] = await Promise.all([Deling.hentVenner(), api('rpc/husstand_inviterede', { method: 'POST', body: { husstand: hid } }).catch(() => [])]); } catch (e) { console.error(e); }
     knap.disabled = false;
     const h = hus(hid); if (!h) return;
     const med = new Set(h.medlemmer.map(m => m.id)), venner = v && v.maa_venner ? v.venner : [];
-    venner.forEach(p => invNavn.set(p.id, p.navn));
-    const raekke = p => `<li class="pr-rk" data-tpid="inv-ven" data-tpinst="${esc(p.id)}" data-navn="${esc((p.navn + ' ' + (p.brugernavn || '')).toLowerCase())}">${avatar(p.ikon)}<span class="pr-rk-t"><span data-tpdata>${esc(p.navn)}</span><small>${med.has(p.id) ? 'Er allerede med' : p.brugernavn ? '@' + esc(p.brugernavn) : 'Ven'}</small></span>
-      ${med.has(p.id) ? `<span class="ok-m" role="img" aria-label="Er allerede med">${ik('tjek')}</span>` : `<button type="button" class="knap mini" data-tpid="inv-ven-knap" data-h="profilInviterVen" data-v="${esc(hid)}:${esc(p.id)}" aria-label="Invitér ${esc(p.navn)}">Invitér</button>`}</li>`;
+    inviterede = new Set(inv || []);
+    venner.forEach(p => { invNavn.set(p.id, p.navn); invVen.set(p.id, p); });
+    const raekke = p => `<li class="pr-rk" data-tpid="inv-ven" data-tpinst="${esc(p.id)}" data-navn="${esc((p.navn + ' ' + (p.brugernavn || '')).toLowerCase())}">${invRaekke(hid, p, med.has(p.id))}</li>`;
     const d = ark(`<h2>Invitér til <span data-tpdata>${esc(h.navn)}</span></h2>
       ${venner.length ? `<div class="soegblok" data-tpid="inv-soegblok">${ik('soeg')}<input id="inv-soeg" type="search" placeholder="Søg blandt dine venner" aria-label="Søg blandt dine venner" autocomplete="off" aria-controls="inv-liste"></div>
         <h3 class="under">Dine venner</h3>
@@ -422,6 +422,22 @@ const Profil = (() => {
       d.querySelectorAll('#inv-liste > li').forEach(li => { const vis = !q || li.dataset.navn.includes(q); li.hidden = !vis; if (vis) n++; });
       $('#inv-ingen', d).hidden = n > 0;
     });
+  }
+  let inviterede = new Set(); const invVen = new Map();
+  // Rækkens indhold: med, inviteret (kan trækkes tilbage) eller Invitér
+  const invRaekke = (hid, p, erMed) => { const n = esc(p.navn), inv = inviterede.has(p.id);
+    return `${avatar(p.ikon)}<span class="pr-rk-t"><span data-tpdata>${n}</span><small>${erMed ? 'Er allerede med' : inv ? 'Inviteret' : p.brugernavn ? '@' + esc(p.brugernavn) : 'Ven'}</small></span>
+      ${erMed ? `<span class="ok-m" role="img" aria-label="Er allerede med">${ik('tjek')}</span>`
+        : inv ? `<button type="button" class="knap mini" data-tpid="inv-ven-traek" data-h="profilInviterTraek" data-v="${esc(hid)}:${esc(p.id)}" aria-label="Træk invitationen til ${n} tilbage">Fortryd</button>`
+        : `<button type="button" class="knap mini" data-tpid="inv-ven-knap" data-h="profilInviterVen" data-v="${esc(hid)}:${esc(p.id)}" aria-label="Invitér ${n}">Invitér</button>`}`; };
+  async function invSend(el, rpc, ny) {
+    const [hid, pid] = el.dataset.v.split(':'), navn = invNavn.get(pid) || 'Personen', li = el.closest('li');
+    el.disabled = true;
+    try { await api('rpc/' + rpc, { method: 'POST', body: { husstand: hid, profil: pid } }); }
+    catch (e) { console.error(e); el.disabled = false; return fejlbesked(ingenNet(e) ? 'Ingen forbindelse. Tjek nettet, og prøv igen.' : Deling.svarTekst(e, 'Invitationen blev ikke sendt. Prøv igen om lidt.')); }
+    if (ny) inviterede.add(pid); else inviterede.delete(pid);
+    if (li) { li.innerHTML = invRaekke(hid, invVen.get(pid) || { id: pid, navn }, false); const k = li.querySelector('button'); if (k) k.focus(); }
+    toast(ny ? `${navn} har fået en invitation under Beskeder` : 'Invitationen er trukket tilbage');
   }
   async function inviterLink(hid, knap, navn) {
     knap.disabled = true;
@@ -454,7 +470,7 @@ const Profil = (() => {
     app.innerHTML = `${Ikoner.tilbage(Konto.aktiv() ? '#/profil' : '#/log-ind')}
       ${forhaand(v.fra && v.fra.ikon, `<span data-tpdata>${fra}</span> inviterer dig`, 'til husstanden', 'inv-top')}
       <div class="kort huskort" style="--bf:var(--ik-mynte)" data-tpid="inv-hus"><div class="hk-top">${hik('hus', '--ik-mynte', ' stor')}<span class="hk-t"><strong class="hk-navn" data-tpdata>${esc(v.husstand || '')}</strong></span></div></div>
-      <p class="lille">I en husstand deler I opskrifter, tips, varer derhjemme, madplan og indkøb.</p>
+      <p class="lille">I en husstand deler I opskrifter, tips, varer derhjemme, madplan og indkøb. Siger du ja, bliver du og <span data-tpdata>${fra}</span> også venner.</p>
       ${linkSvar('Gå med', 'invitationNej', 'invitationJa', token, 'inv')}`;
   }
 
@@ -462,7 +478,8 @@ const Profil = (() => {
     profilTilpas() { tilpasArk(); },
     profilInviter(el) { inviter(el.dataset.v, el); },
     profilInviterLink(el) { inviterLink(el.dataset.v, el); },
-    profilInviterVen(el) { const [hid, pid] = el.dataset.v.split(':'); inviterLink(hid, el, invNavn.get(pid) || ''); },
+    profilInviterVen(el) { invSend(el, 'husstand_inviter', true); },
+    profilInviterTraek(el) { invSend(el, 'husstand_invitation_traek', false); },
     profilHusNavn(el) {
       const hid = el.dataset.v;
       navnArk('Tilpas navn', husNavn(hid), 'Alle i husstanden ser navnet.', async navn => {
@@ -491,7 +508,7 @@ const Profil = (() => {
       try {
         const svar = await api('rpc/link_brug', { method: 'POST', body: { token: el.dataset.v } });
         if (svar && svar.venter) { toast('Du er sat på ventelisten. En voksen skal sige ja.'); location.hash = '#/profil'; return; }
-        lager.gem('besked', 'Du er med i husstanden.'); Konto.genstart('#/profil/husstande'); // husstanden hentes forfra
+        lager.gem('besked', svar && svar.ven ? 'Du er med i husstanden, og I er nu venner.' : 'Du er med i husstanden.'); Konto.genstart('#/profil/husstande'); // husstanden hentes forfra
       } catch (e) { console.error(e); el.disabled = false; fejlbesked(/dit eget link/.test(e.message) ? 'Det er dit eget link. Send det til den, du vil invitere.' : ingenNet(e) ? 'Ingen forbindelse. Tjek nettet, og prøv igen.' : 'Det virkede ikke. Linket kan være for gammelt. Prøv igen om lidt.'); }
     }
   });

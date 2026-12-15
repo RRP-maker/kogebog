@@ -2,6 +2,13 @@
 
 Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
 
+## 2.60.1 · Invitér sender en besked, og en husstand gør jer til venner
+- **Invitér (Rasmus 15. dec.):** «Invitér» ved en ven i arket «Invitér til …» sender nu en invitation, der står under vennens Beskeder («Venter på dit svar», Nej tak og Gå med). Rækken viser «Inviteret» med «Fortryd», som trækker den tilbage. «Send et link til en anden» er som før. En invitation virker i 14 dage, og en ny invitation til samme person fornyer den.
+- **Venner ved en husstand:** siger man ja til en husstand, med invitationen eller med linket, bliver man venner med den, der inviterede. Et barn uden lov til venner kommer med i husstanden (og venter på en voksen som før), men bliver ikke venner. Teksten på invitationslinket siger det igen.
+- **Forsidens kort «Beskeder»** tæller også invitationer.
+- **Databasen** (`supabase/profiler/14-husstandsinvitation.sql`, migration `profiler_fase14_husstandsinvitation`): tabellen `husstand_invitationer` (kun gennem funktioner) og `husstand_inviter`, `husstand_invitation_traek`, `husstand_inviterede`, `mine_invitationer` og `husstand_invitation_svar`. `adgang.goer_venner` gør to personer til venner, hvis begge må. `link_brug` gør jer til venner ved en husstand. `slet_data`, `min_eksport` og det daglige job (sletter udløbne) kender tabellen. Privatlivsteksten nævner invitationerne (en linje; `Om.VERSION` er ikke skiftet). Testmatrix: 35 ok, 1 forventning rettet (se filen). `get_advisors`: ingen nye fund ud over de kendte mønstre (tabel uden politikker, funktioner for `authenticated`).
+- **Målt** med opfangede svar ved 390 px: Invitér, Fortryd og Beskeder virker, gitterscriptet 0 fund på Beskeder.
+
 ## 2.60.0 · Sider E: uden bjælke (Log ind, Opret konto, Spærret konto og landingssiderne)
 - **Uden bjælke:** Log ind, Opret konto, statussiden for børn (`#/konto`) og linkene (`#/invitation`, `#/ven`, `#/del`, `#/samtykke`) har hverken bjælke eller Grydelil (`body.uden-bjaelke`, `UDEN_BJAELKE` i `app.js`). Tilbage og Frem er der stadig.
 - **Log ind (B):** en velkomst øverst og ét kort «Kom i gang» med Google, mail, «Send en kode» og «Brug adgangskode». Kode- og adgangskodesiderne er som før. Rasmus' gemte tekst gør overskriften «Hvad skal vi lave?» til «Kogebogen» (tilpasning gemt på teksten), også her.

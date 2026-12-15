@@ -672,10 +672,10 @@ async function forside() {
 document.addEventListener('click', e => { const v = e.target.closest && e.target.closest('a[data-vis]'); if (v) FIL = { vis: v.dataset.vis }; }, true);
 // Kortet «Beskeder» (udkast 2): på Profil altid, på forsiden kun når noget venter på ens svar
 const beskedLink = (under, tpid) => `<a class="kort pr-besked" data-tpid="${tpid}" href="#/profil/beskeder">${ik('brev')}<span class="pr-besked-t"><strong>Beskeder</strong><small data-tpdata>${esc(under)}</small></span><span class="pil" aria-hidden="true">${ik('frem')}</span></a>`;
-// Kortet «Beskeder» på forsiden (sidekort S6): kun når noget venter på ens svar (venneanmodninger og tilbud om opskrifter). Intet tal på fanen.
+// Kortet «Beskeder» på forsiden (sidekort S6): kun når noget venter på ens svar (invitationer, venneanmodninger og tilbud om opskrifter). Intet tal på fanen.
 async function beskedKort(id) {
-  const [t, v] = await Promise.all([Privatliv.tilbud().catch(() => []), Deling.hentVenner().catch(() => null)]);
-  const n = t.length + (v ? v.til_mig.length : 0), el = $('#fs-beskeder');
+  const [t, v, hi] = await Promise.all([Privatliv.tilbud().catch(() => []), Deling.hentVenner().catch(() => null), Privatliv.invitationer().catch(() => [])]);
+  const n = t.length + (v ? v.til_mig.length : 0) + hi.length, el = $('#fs-beskeder');
   if (id !== visning || !el || !n) return;
   el.innerHTML = beskedLink(n === 1 ? 'Noget venter på dit svar' : `${n} ting venter på dit svar`, 'forside-beskeder');
 }
