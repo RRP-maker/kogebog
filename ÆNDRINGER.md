@@ -2,6 +2,10 @@
 
 Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
 
+## 2.56.2 · Tællerne står lige
+- Knapperne i tællerne (− 1 +) stod 3,5 px for lavt. Motoren lagde stadig sin polstring i pillen (`--b-pt`), selv om tælleren er én kasse. Nu har pillen sin egen polstring (0 2 px), og tallet er 28 px højt. Målt i midten på Madplan og på portionerne i en opskrift. Gitterscriptet har nul fund ved 340 og 390 px.
+- Rasmus har selv fjernet den ekstra Madplan-knap fra forsiden. «Send besked» kommer i en senere fase, hvor det giver mening.
+
 ## 2.56.1 · Tællerne som før og tænd/sluk i midten
 - **Tællerne (− 1 +)** er igen den gamle glaspille på 32 px med små runde knapper (Rasmus 15. dec.). Motoren og gitterscriptet ser en tæller som én kasse (`.stepper` i `KONTROL` i `blod.js` og `tjek/gitter.js`), så knapperne ikke lægges om. Tryk-fladen på − og + er 48 × 44 px og går udad, væk fra tallet. 2.56.0 havde gjort dem 48 px og tælleren 72 px høj.
 - **Tænd/sluk** stod skævt: motoren gjorde banen 32 px høj, mens knappen var lavet til 28. Banen er nu 56 × 32 px med en knap på 28 px i midten. Fejlen fandtes siden 2.54.0.
