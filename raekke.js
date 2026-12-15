@@ -57,7 +57,7 @@ const Raekke = (() => {
     if (!v && !h) { sc.style.setProperty('--ud-v', '0px'); sc.style.setProperty('--ud-h', '0px'); return; }
     // Ligger rækken i en ramme (fx en kapsel), står pilene inde i rammens ender, lige langt fra kant og top, så rammen omfavner dem. Ellers i rækkens ender.
     const ramme = rammeAf(sc), R = ramme.getBoundingClientRect(), pil = v ? p.v : p.h, P = pil.getBoundingClientRect(), op = (pil.offsetParent || document.body).getBoundingClientRect();
-    const ind = Math.max(0, (R.height - P.height) / 2), top = R.top + ind, ven = R.left + ind, hoe = R.right - ind - P.width;
+    const ind = Math.max(0, (R.height - P.height) / 2), indX = Math.min(ind, T()), top = R.top + ind, ven = R.left + indX, hoe = R.right - indX - P.width; // ind fra siden højst et trin: i en høj række (fx kort på en hylde) står pilene i kanten, ikke inde over kortene
     const o = pil.offsetParent || document.body, ox = op.left + o.clientLeft - o.scrollLeft, oy = op.top + o.clientTop - o.scrollTop;
     p.v.style.top = p.h.style.top = (top - oy) + 'px'; p.v.style.left = (ven - ox) + 'px'; p.h.style.left = (hoe - ox) + 'px';
     // Udtoningen dækker indholdet under pilen og lidt til: den går fra rækkens kant til pilens inderste kant + et trin

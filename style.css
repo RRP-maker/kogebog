@@ -1869,13 +1869,14 @@ h2.op-gruppe mark, .op-kort mark { background: color-mix(in srgb, var(--smor) 45
 .op-gbil .ikon { width: 56px; height: 56px; }
 .op-gbund { display: flex; align-items: center; justify-content: space-between; gap: var(--afs-1); }
 .op-gbund .op-stj { margin: 0; }
-.op-gkort .op-link { display: flex; flex-direction: column; }
+.op-gkort .op-link { display: flex; flex-direction: column; flex: 1 0 auto; } /* linket fylder kortet, så tid og stjerne står nederst i alle kort i rækken */
 .op-gt { display: block; font-size: 18px; line-height: 24px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .op-gtid { display: flex; align-items: center; gap: 4px; font-size: 16px; line-height: 24px; color: var(--blyant); }
 .op-gtid .ikon { width: 16px; height: 16px; }
 .op-hylde { display: flex; gap: var(--afs-2); overflow-x: auto; scrollbar-width: none; padding-bottom: var(--afs-1); }
 .op-hylde::-webkit-scrollbar { display: none; }
-.op-hylde > .op-gkort { flex: none; width: 152px; margin: 0; }
+.op-hylde { scroll-snap-type: x proximity; scroll-padding-inline: var(--ud-fuld, 0px); } /* efter et swipe står et helt kort lige inden for pilen (Raekke sætter --ud-fuld) */
+.op-hylde > .op-gkort { flex: none; width: 152px; margin: 0; scroll-snap-align: start; }
 .op-hylde .op-gbil { height: 96px; }
 /* Arket «Ny opskrift»: tre store valg */
 .ark-r { display: flex; align-items: center; gap: var(--afs-2); min-height: 72px; padding: 0 var(--afs-2); border-radius: var(--kort-r); color: var(--blaek); text-decoration: none; background: var(--glas); border: 1px solid var(--glaskant); box-shadow: var(--glans); }

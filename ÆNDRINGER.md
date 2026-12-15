@@ -2,6 +2,11 @@
 
 Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
 
+## 2.58.2 · Pæne hylder
+- **Hylder:** pilene stod inde over kortene, og i en kort række lå de to pile oven i hinanden (ligner en ekstra pille). `Raekke` rykkede pilene lige så langt ind fra siden som ned fra toppen, så en høj række fik pilene langt inde. Nu højst et trin fra kanten, og udtoningen er smal igen. Gælder alle vandrette rækker.
+- Tid og stjerne står nederst i alle kort i en række (linket fylder kortet), og efter et swipe stopper hylden ved et helt kort lige inden for pilen (`scroll-snap`, `scroll-padding` = `--ud-fuld`).
+- Gitterscriptet: 0 ved 340, 390 og 1024 px. Rullet helt til enden af en hylde står kortene ikke på trin (rækkens bredde), som før.
+
 ## 2.58.1 · Tips som tags og runde avatarer
 - **Tips:** sedlerne ligner nu notesbogs-tags: skårne hjørner foroven, et hul med forstærkningsring og en let glans. Stadig ikke skæve.
 - **Avatarer:** cirklen om profilikonet var oval (48 × 56 px), fordi motoren lagde ikonet i cirklen som en beholder og gav den luft over sig. `.avatar`, `.hik`, `.trist` og `.ok-m` er nu kasser for motoren og gitterscriptet (`KONTROL`). Gælder alle sider.
