@@ -1968,3 +1968,97 @@ h2[tabindex="-1"]:focus { outline: none; } /* overskriften får fokus ved trinsk
 .ark-kort .knap.bred { width: 100%; justify-content: center; }
 .ark-kort .valgk-gruppe + * { margin-top: var(--afs-2); }
 .hv-venner[hidden] { display: none; }
+
+/* ---------- Sider C (2.58.0): Tips, husstande, beskeder, venner og børn ---------- */
+/* Små byggeklodser: avatar, ikon-flise og stak */
+.avatar.mini { flex: none; width: 48px; height: 48px; border-width: 2px; }
+.avatar.mini .ikon { width: 28px; height: 28px; }
+.hik { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: var(--r-12); background: color-mix(in srgb, var(--bf) 70%, transparent); border: 1.5px solid var(--glaskant); box-sizing: border-box; }
+.hik .ikon { width: 28px; height: 28px; }
+.hik.stor { width: 64px; height: 64px; border-radius: var(--r-16); }
+.hik.stor .ikon { width: 40px; height: 40px; }
+.stak-av { display: flex; flex: none; }
+.stak-av .avatar.mini { width: 32px; height: 32px; margin-left: -8px; }
+.stak-av .avatar.mini .ikon { width: 18px; height: 18px; }
+.tael { display: inline; font: inherit; color: var(--blyant); }
+.ok-m { display: grid; place-items: center; flex: none; width: 48px; height: 48px; color: var(--tp-groen); }
+.ok-m .ikon { width: 24px; height: 24px; --i1: none; }
+.pr-rk > .knap.mini { flex: none; margin-left: auto; min-width: 96px; justify-content: center; }
+.pr-rk .pil { margin-left: auto; }
+.pr-rk .stak-av + .pil { margin-left: 0; }
+.pr-rk-t > .pe-link { display: flex; align-items: center; min-height: var(--tryk-min); color: inherit; text-decoration: none; }
+
+/* Husstande, Én husstand og Forlad */
+.kort.huskort { background: linear-gradient(160deg, color-mix(in srgb, var(--bf) 60%, transparent), color-mix(in srgb, var(--bf) 15%, transparent)), var(--glas); }
+.hk-top { display: flex; align-items: center; gap: var(--afs-2); }
+.hk-t { display: flex; flex-direction: column; align-items: flex-start; flex: 1; min-width: 0; }
+.hk-navn { font-size: 29px; line-height: 32px; top: 0; margin: 0; overflow-wrap: anywhere; }
+.nu-m { display: inline-block; padding: 0 var(--afs-1); border-radius: var(--r-pille); font-size: 17px; line-height: 24px; background: var(--gem); color: var(--paa-gem); }
+.hus-tal { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); text-align: center; }
+.hus-tal > div { min-width: 0; }
+.hus-tal span { display: block; font-size: 17px; line-height: 24px; color: var(--blyant); }
+.hus-tal b { display: block; font: 36px/40px var(--hoved); font-weight: 400; color: var(--blaek); }
+.vengitter { display: grid; grid-template-columns: repeat(auto-fill, 104px); gap: var(--afs-1); align-items: stretch; justify-content: start; } /* faste spor à 104 px, så alle kort står på gitteret ved alle bredder */
+.vengitter > .kort { margin: 0; }
+.kort.venkort { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; padding: var(--afs-2) var(--afs-1); text-align: center; text-decoration: none; color: var(--blaek); font: inherit; }
+.venkort .avatar { width: 56px; height: 56px; }
+.venkort .avatar .ikon { width: 32px; height: 32px; }
+.venkort strong { top: 0; margin: 0; max-width: 100%; font-size: 20px; line-height: 24px; overflow-wrap: anywhere; }
+.venkort small { font-size: 17px; line-height: 24px; color: var(--blyant); }
+.venkort .knap.mini { margin-top: 4px; padding-inline: var(--afs-1); }
+a.kort.venkort:active, button.kort.venkort:active { transform: scale(.97); }
+.kort.venkort.ny { background: none; border: 2px dashed var(--blyant); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--blyant); cursor: pointer; }
+.venkort.ny .ikon { width: 32px; height: 32px; }
+.knap.bred-v, .knap.forlad { display: flex; width: 100%; justify-content: center; }
+.trist { display: grid; place-items: center; width: 96px; height: 96px; margin-inline: auto; border-radius: 50%; border: 3px solid var(--gem-kant); }
+.trist .ikon { width: 56px; height: 56px; }
+.hus-tr { background: color-mix(in srgb, var(--ik-mynte) 70%, transparent); }
+.midt-t { text-align: center; }
+.lille.midt { text-align: center; }
+.indl .pr-rk { min-height: 64px; }
+#fl-form .knap.bred { display: flex; width: 100%; justify-content: center; }
+
+/* Tips: seddeltavlen */
+#liste.tavle { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-columns: round(down, calc((100% - 8px) / 2), 8px) minmax(0, 1fr); /* første kolonne i hele trin, så anden kolonne står på gitteret */ gap: var(--afs-2) var(--afs-1); align-items: start; }
+#liste.tavle > .tomt { grid-column: 1 / -1; }
+#liste.tavle > .kort { margin: 0; }
+.kort.seddel { position: relative; padding: var(--afs-4) var(--afs-1) var(--afs-1); border: 0; border-radius: var(--r-8) var(--r-8) var(--r-24) var(--r-8); background: var(--s); color: var(--paa-felt); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: var(--skygge); min-width: 0; }
+.seddel .naal { position: absolute; top: var(--afs-1); left: 50%; translate: -50% 0; width: 16px; height: 16px; border-radius: 50%; background: var(--tomat); box-shadow: 0 2px 3px rgba(0, 0, 0, .3); }
+.seddel .tipt { display: block; top: 0; margin: 0; font: 22px/24px var(--hoved); font-weight: 400; overflow-wrap: anywhere; }
+.seddel p.tekst { margin: 0; font-size: 17px; line-height: 24px; }
+.tip-aaben { position: static; display: flex; align-items: center; min-height: var(--tryk-min); width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.tip-aaben::after { content: ""; position: absolute; inset: 0; z-index: 0; border-radius: inherit; }
+.tip-aaben:focus-visible::after { outline: 3px solid var(--gryde-mork); outline-offset: 2px; }
+.tip-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.tipfod { position: relative; z-index: 1; display: flex; align-items: flex-start; gap: var(--afs-1); }
+.brugt-i { align-self: center; min-width: 0; flex: 1; font-size: 17px; line-height: 24px; }
+.brugt-i summary { min-height: 32px; display: flex; align-items: center; cursor: pointer; text-decoration: underline; }
+.brugt-i ul { margin: 0; padding-left: var(--afs-2); }
+.brugt-i a { color: inherit; }
+@media (max-width: 359px) { #liste.tavle { grid-template-columns: minmax(0, 1fr); } }
+
+/* Beskeder, Børn og Venner: svarkort, rækker og kontakter */
+.kort.besk { display: flex; flex-direction: column; gap: var(--afs-1); }
+.besk-top { display: flex; align-items: center; gap: var(--afs-2); }
+.besk-t { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.besk-t strong { top: 0; margin: 0; font-size: 20px; line-height: 32px; }
+.besk-t small { font-size: 17px; line-height: 24px; color: var(--blaek); overflow-wrap: anywhere; }
+.besk .lille { margin: 0; }
+.to-knap { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: var(--afs-1); } /* første spor i hele trin, så begge knapper står på gitteret */
+.to-knap > .knap { min-width: 0; padding-inline: var(--afs-1); justify-content: center; }
+.kontaktr { display: flex; align-items: center; gap: var(--afs-2); min-height: 72px; }
+.kontaktr + .kontaktr { border-top: 1px solid var(--rude-kant); }
+.kr-t { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.kr-n { font-size: 20px; line-height: 32px; }
+.kr-t small { font-size: 17px; line-height: 24px; color: var(--blyant); }
+[role=tabpanel][hidden] { display: none; }
+#ve-panel-find form + #ve-resultat:empty { display: none; }
+.ark-kort .soegblok { margin-bottom: var(--afs-1); }
+.ark-kort h3.under { font: 17px var(--skrift); color: var(--blyant); margin: 0; }
+.ark-kort .ark-liste { max-height: 40vh; overflow-y: auto; }
+.ark-kort .ark-liste > li[hidden] { display: none; }
+.ark-kort .ark-liste > .pr-rk { list-style: none; }
+.ark-kort ul.ark-liste { padding-inline: var(--afs-2); margin: 0; }
+.eller { display: flex; align-items: center; gap: var(--afs-1); margin: 0; color: var(--blyant); font-size: 17px; line-height: 24px; }
+.eller::before, .eller::after { content: ""; flex: 1; border-top: 1px dashed var(--blyant); opacity: .6; }
+.ark-kort .knap.bred { display: flex; width: 100%; justify-content: center; }

@@ -225,6 +225,18 @@ const Profil = (() => {
   // ---------- Husstande (#/profil/husstande) ----------
   // Det eneste sted, man vælger husstand (valg 12). Valget gælder hele appen og følger profilen.
   const antalTekst = h => { const n = h.medlemmer.filter(m => m.godkendt).length; return n === 1 ? 'Kun dig' : `${n} medlemmer`; };
+  // Byggeklodser til Sider C (Husstande, Beskeder, Venner og Børn): et lille ikon i en farvet flise, en rund avatar og en stak af avatarer
+  const avatar = (ikon, kl = '') => `<span class="avatar mini${kl}" aria-hidden="true">${ik(ikon || 'person')}</span>`;
+  const hik = (ikon, bf, kl = '') => `<span class="hik${kl}" style="--bf:var(${bf})" aria-hidden="true">${ik(ikon)}</span>`;
+  const stak = ms => `<span class="stak-av" aria-hidden="true">${ms.slice(0, 3).map(m => avatar(m.ikon)).join('')}</span>`;
+  function navneTekst(h) { // «Dig, Mette og Ida» eller «Dig, Far og 2 andre»
+    const n = h.medlemmer.filter(m => m.godkendt).map(m => m.id === mig() ? 'Dig' : m.navn).sort((a, b) => (b === 'Dig') - (a === 'Dig'));
+    return n.length <= 3 ? n.length > 1 ? n.slice(0, -1).join(', ') + ' og ' + n[n.length - 1] : n[0] || '' : `${n.slice(0, 2).join(', ')} og ${n.length - 2} andre`;
+  }
+  // Et beskedkort (Beskeder A og Børn A): hvem, hvad, en lille tekst og to svar. «nej» og «ja» er færdige knapper.
+  const besked = ({ ikon, navn, tekst, lille = '', tid = '', nej, ja, tpid, tpinst }) => `<article class="kort besk" data-tpid="${tpid}" data-tpinst="${esc(tpinst)}"><div class="besk-top">${avatar(ikon)}<span class="besk-t"><strong data-tpdata>${navn}</strong><small data-tpdata>${tekst}</small></span>${tid ? `<small class="tid">${tid}</small>` : ''}</div>${lille ? `<p class="lille">${lille}</p>` : ''}<div class="to-knap">${nej}${ja}</div></article>`;
+  // Et kort i et gitter: personens ikon, navn og en lille tekst. Med et link bliver hele kortet et link.
+  const venkort = (p, under, { href = '', ekstra = '', tpid = 've-kort' } = {}) => `<${href ? 'a' : 'div'} class="kort venkort" data-tpid="${tpid}" data-tpinst="${esc(p.id)}"${href ? ` href="${href}"` : ''}><span class="avatar" aria-hidden="true">${ik(p.ikon || 'person')}</span><strong data-tpdata>${esc(p.navn)}</strong>${under ? `<small data-tpdata>${esc(under)}</small>` : ''}${ekstra}</${href ? 'a' : 'div'}>`;
   async function husstande() {
     henter();
     await klar;
@@ -232,15 +244,18 @@ const Profil = (() => {
     try { await hentHusstande(); } catch (e) { console.error(e); } // frisk liste, hvis en anden har ændret noget
     if (id !== visning) return;
     const h = P.husstande, v = valgt();
+    const valgHus = (vaerdi, ikon, navn, under, paa, tpinst) => `<label class="valgk kort" data-tpid="pr-vis-hus"${tpinst ? ` data-tpinst="${esc(tpinst)}"` : ''}><input type="radio" name="vis-hus" value="${esc(vaerdi)}" class="sr"${paa ? ' checked' : ''}><span class="okc" aria-hidden="true" data-del>${ik('tjek')}</span>${ik(ikon)}<span class="ret-t"><span data-tpdata>${navn}</span><small data-tpdata>${under}</small></span></label>`;
+    const raekke = x => `<a class="pr-rk" data-tpid="pr-hus" data-tpinst="${esc(x.id)}" href="#/profil/husstande/${enc(x.id)}">${hik('hus', '--ik-mynte')}<span class="pr-rk-t"><span data-tpdata>${esc(x.navn)}</span><small data-tpdata>${esc(navneTekst(x))}</small></span>${stak(x.medlemmer.filter(m => m.godkendt))}<span class="pil" aria-hidden="true">${ik('frem')}</span></a>`;
     app.innerHTML = `${Ikoner.tilbage('#/profil')}
-      <h2>Husstande</h2>
+      <h1>Husstande</h1>
       <p class="lille">En husstand deler varer derhjemme, madplan, indkøb, favoritter og svar på «Hvordan smagte det?». Alle i husstanden kan se og tilpasse husstandens opskrifter.</p>
-      ${flere() ? `<fieldset class="kilde-valg" data-tpid="pr-vis-husstand"><legend>Vis husstand</legend>
-          ${h.map(x => `<label class="skift"><input type="radio" name="vis-hus" value="${esc(x.id)}"${v === x.id ? ' checked' : ''}> <span data-tpdata>${esc(x.navn)}</span></label>`).join('')}
-          <label class="skift"><input type="radio" name="vis-hus" value="alle"${v === 'alle' ? ' checked' : ''}> <span>Alle husstande</span></label></fieldset>
-        <p class="lille">Valget gælder Madplan, varerne, favoritterne og tips. Ved «Alle husstande» står husstandens navn ved hvert punkt.</p>` : ''}
-      <h3>Dine husstande</h3>
-      ${h.length ? `<div class="pr-liste">${h.map(x => link('#/profil/husstande/' + enc(x.id), 'hus', x.navn, antalTekst(x), 'pr-hus')).join('')}</div>`
+      ${flere() ? `<h2>Vis husstand</h2>
+        <p class="lille">Det, du vælger, gælder hele appen: opskrifter, tips og madplan. Ved «Alle husstande» står husstandens navn ved hvert punkt.</p>
+        <div class="valgk-gruppe" role="radiogroup" aria-label="Vis husstand" data-tpid="pr-vis-husstand">
+          ${h.map(x => valgHus(x.id, 'hus', esc(x.navn), esc(antalTekst(x)), v === x.id, x.id)).join('')}
+          ${valgHus('alle', 'liste', 'Alle husstande', 'Navnet står ved hver ting', v === 'alle')}</div>` : ''}
+      <h2>${h.length === 1 ? 'Din husstand' : 'Dine husstande'}</h2>
+      ${h.length ? `<div class="kort pr-rk-liste" data-tpid="pr-hus-liste">${h.map(raekke).join('')}</div>`
         : '<p class="tomt">Du er ikke med i en husstand endnu. Opret en, eller få en invitation af en, du bor sammen med.</p>'}
       <button type="button" class="knap" data-tpid="pr-opret-hus" data-h="profilOpretHus">${ik('plus')} Opret husstand</button>
       <p class="lille">Vil du ind i en anden husstand? Bed en voksen i husstanden om en invitation. Linket åbner du her i appen.</p>`;
@@ -259,17 +274,24 @@ const Profil = (() => {
     if (id !== visning) return;
     const h = hus(hid);
     if (!h) { app.innerHTML = `${Ikoner.tilbage('#/profil/husstande')}<p class="tomt">Husstanden findes ikke, eller du er ikke med i den.</p>`; return; }
-    const voksne = h.medlemmer.some(m => m.godkendt && m.voksen);
+    const voksne = h.medlemmer.some(m => m.godkendt && m.voksen), med = h.medlemmer.filter(m => m.godkendt), ventende = h.medlemmer.filter(m => !m.godkendt);
+    // Tallene i husstandskortet: opskrifter og tips (de godkendte medlemmers) og medlemmer. Kan de ikke hentes, står der en streg.
+    const [ops, tips] = await Promise.all([api(`opskrifter?husstand_id=eq.${enc(hid)}&select=id`), api(`tips?ejer=in.(${med.map(m => enc(m.id)).join(',')})&select=id`)].map(p => p.then(r => r.length).catch(e => { console.error(e); return '–'; })));
+    if (id !== visning) return;
+    const nu = valgt() === hid || (!flere() && !!P.husstande.length);
     app.innerHTML = `${Ikoner.tilbage('#/profil/husstande')}
-      <h2 data-tpdata>${esc(h.navn)}</h2>
-      ${h.styrer ? `<button type="button" class="knap tilpas" data-tpid="pr-hus-navn" data-h="profilHusNavn" data-v="${esc(hid)}">${ik('blyant')} Tilpas navn</button>` : ''}
-      <h3>Medlemmer</h3>
-      <ul class="ko-liste pr-medlemmer">${h.medlemmer.filter(m => m.godkendt).map(m => `<li class="ko-top" data-tpid="pr-medlem" data-tpinst="${esc(m.id)}"><span class="ko-ikon" aria-hidden="true">${ik(m.ikon || 'person')}</span><span class="pr-medlem-t"><strong data-tpdata>${esc(m.navn)}</strong> <span class="lille">${m.voksen ? 'voksen' : 'barn'}${m.id === mig() ? ', dig' : ''}</span></span>
-        ${h.styrer && m.id !== mig() ? `<button type="button" class="knap mini annuller" data-tpid="pr-fjern" data-h="profilFjern" data-v="${esc(hid)}:${esc(m.id)}" aria-label="Fjern ${esc(m.navn)}">Fjern</button>` : ''}</li>`).join('')}</ul>
-      ${h.medlemmer.some(m => !m.godkendt) ? `<p class="lille">${h.medlemmer.filter(m => !m.godkendt).length} venter på, at en forælder siger ja.</p>` : ''}
-      ${h.styrer ? `<button type="button" class="knap hoved" data-tpid="pr-inviter" data-h="profilInviter" data-v="${esc(hid)}">${ik('plus')} Invitér</button>`
+      <section class="kort huskort" style="--bf:var(--ik-mynte)" data-tpid="hus-kort">
+        <div class="hk-top">${hik('hus', '--ik-mynte', ' stor')}<span class="hk-t"><h1 class="hk-navn" data-tpdata>${esc(h.navn)}</h1>${nu ? '<span class="nu-m">Vises nu</span>' : ''}</span>
+          ${h.styrer ? `<button type="button" class="rund" data-tpid="pr-hus-navn" data-h="profilHusNavn" data-v="${esc(hid)}" aria-label="Tilpas navnet på husstanden">${ik('blyant')}</button>` : ''}</div>
+        <div class="hus-tal" data-tpid="hus-tal"><div><b data-tpdata>${ops}</b><span>opskrifter</span></div><div><b data-tpdata>${tips}</b><span>tips</span></div><div><b data-tpdata>${med.length}</b><span>${med.length === 1 ? 'medlem' : 'medlemmer'}</span></div></div>
+      </section>
+      <h2>Hvem bor her?</h2>
+      <div class="vengitter" data-tpid="pr-medlemmer">${med.map(m => venkort(m, `${m.voksen ? 'voksen' : 'barn'}${m.id === mig() ? ', dig' : ''}`, { tpid: 'pr-medlem', href: m.id === mig() ? '' : '#/profil/person/' + enc(m.id),
+        ekstra: h.styrer && m.id !== mig() ? `<button type="button" class="knap mini annuller" data-tpid="pr-fjern" data-h="profilFjern" data-v="${esc(hid)}:${esc(m.id)}" aria-label="Fjern ${esc(m.navn)} fra husstanden">Fjern</button>` : '' })).join('')}</div>
+      ${ventende.length ? `<p class="lille">${ventende.length} venter på, at en voksen siger ja.</p>` : ''}
+      ${h.styrer ? `<button type="button" class="knap bred-v" data-tpid="pr-inviter" data-h="profilInviter" data-v="${esc(hid)}" aria-haspopup="dialog">${ik('plus')} Invitér en mere</button>`
         : `<p class="lille">Kun de voksne i husstanden kan invitere og fjerne medlemmer${voksne ? '' : ', og her er ingen voksne'}.</p>`}
-      <a class="knap" data-tpid="pr-forlad" href="#/profil/husstande/${enc(hid)}/forlad">Forlad husstanden</a>`;
+      <a class="knap forlad" data-tpid="pr-forlad" href="#/profil/husstande/${enc(hid)}/forlad">Forlad husstanden</a>`;
   }
 
   // Arket «Tilpas navn» (husstanden) og «Opret husstand»: ét felt
@@ -311,16 +333,19 @@ const Profil = (() => {
     try { mine = (await api(`opskrifter?ejer=eq.${enc(mig())}&husstand_id=eq.${enc(hid)}&select=id`)).length; } catch (e) { console.error(e); }
     if (id !== visning) return;
     const modtagere = andre.filter(m => m.godkendt);
+    const bliver = andre.filter(m => m.godkendt).map(m => `<div class="pr-rk" data-tpid="fl-bliver" data-tpinst="${esc(m.id)}">${avatar(m.ikon)}<span class="pr-rk-t"><span><span data-tpdata>${esc(m.navn)}</span> bliver</span><small>${m.voksen ? 'Voksen' : 'Barn'}</small></span></div>`).join('');
     app.innerHTML = `${Ikoner.tilbage('#/profil/husstande/' + enc(hid))}
-      <h2>Forlad <span data-tpdata>${esc(h.navn)}</span></h2>
+      <div class="trist hus-tr" aria-hidden="true">${ik('hus')}</div>
+      <h1 class="midt-t">Vil du forlade <span data-tpdata>${esc(h.navn)}</span>?</h1>
+      <p class="lille midt">${alene ? 'Du er den eneste i husstanden. Når du forlader den, slettes den.' : 'Du tager dine opskrifter og tips med. Husstanden beholder varerne, madplanen, indkøbet og favoritterne, og du får en kopi.'}</p>
+      ${bliver ? `<div class="kort pr-rk-liste indl" data-tpid="fl-liste" role="list" aria-label="Det her bliver i husstanden">${bliver}</div>` : ''}
       <form id="fl-form" novalidate>
         <p class="fejlboks" id="fl-fejl" role="alert" tabindex="-1" hidden></p>
-        <p class="tekst">${alene ? 'Du er den eneste i husstanden. Når du forlader den, slettes den.' : 'Husstanden beholder varerne, madplanen, indkøbet og favoritterne. Du får en kopi med.'}</p>
         <fieldset class="kilde-valg" data-tpid="fl-kopi"><legend>Hvor skal din kopi hen?</legend>
           <label class="skift"><input type="radio" name="fl-maal" value="ny" checked> <span>En ny husstand kun med dig</span></label>
           ${andreHus.map(x => `<label class="skift"><input type="radio" name="fl-maal" value="${esc(x.id)}"> <span>Ind i <span data-tpdata>${esc(x.navn)}</span></span></label>`).join('')}
           ${alene ? '<label class="skift"><input type="radio" name="fl-maal" value="ingen"> <span>Ingen kopi. Slet det hele</span></label>' : ''}</fieldset>
-        <p class="lille">Kopien er varerne, madplanen, indkøbet, husstandens favoritter og dine svar på «Hvordan smagte det?».</p>
+        <p class="lille">Kopien er varerne, madplanen, indkøbet, husstandens favoritter og dine svar på «Hvordan smagte det?».${alene ? ' Vælger du «Ingen kopi», bliver dine opskrifter fra husstanden private.' : ' Husstanden kan ikke se dine opskrifter mere. Dine svar på «Hvordan smagte det?» bliver i husstanden uden dit navn.'}</p>
         ${sidsteVoksne ? `<fieldset class="kilde-valg" data-tpid="fl-boern"><legend>Du er den sidste voksne. Hvad skal der ske med husstanden?</legend>
           <div class="valgrakke">
             <label><input type="radio" name="fl-boern" value="behold"> <span>Behold den til børnene</span></label>
@@ -331,10 +356,8 @@ const Profil = (() => {
           <label class="skift"><input type="radio" name="fl-giv" value="" checked> <span>Tag dem med</span></label>
           ${modtagere.map(x => `<label class="skift"><input type="radio" name="fl-giv" value="${esc(x.id)}"> <span>Giv dem til <span data-tpdata>${esc(x.navn)}</span></span></label>`).join('')}</fieldset>
           <p class="lille">Giver du dem videre, bliver de i husstanden, og du kan ikke se dem mere.</p>` : ''}
-        <h3>Det følger med dig</h3>
-        <p class="lille">${mine && modtagere.length ? 'Dine opskrifter (medmindre du giver dem videre)' : 'Dine opskrifter'}, dine tips og dine egne favoritter.${alene ? ' Vælger du «Ingen kopi», bliver dine opskrifter fra husstanden private.' : ' Husstanden kan ikke se dine opskrifter mere. Dine svar på «Hvordan smagte det?» bliver i husstanden uden dit navn.'}</p>
-        <div class="rakke"><a class="knap annuller" data-tpid="fl-annuller" href="#/profil/husstande/${enc(hid)}">Annuller</a>
-          <button type="submit" class="knap hoved" data-tpid="fl-forlad">Forlad husstanden</button></div>
+        <button type="submit" class="knap hoved bred" data-tpid="fl-forlad">Forlad ${esc(h.navn)}</button>
+        <a class="knap bred" data-tpid="fl-annuller" href="#/profil/husstande/${enc(hid)}">Nej, bliv</a>
       </form>`;
     const form = $('#fl-form'), boks = $('#fl-fejl'), knap = $('[type=submit]', form);
     const fejl = t => { boks.textContent = t; boks.hidden = false; boks.focus(); };
@@ -342,7 +365,7 @@ const Profil = (() => {
     form.addEventListener('change', () => {
       const tab = (form.elements['fl-maal'].value === 'ingen') || (form.elements['fl-boern'] && form.elements['fl-boern'].value === 'slet');
       knap.classList.toggle('slet', tab); knap.classList.toggle('hoved', !tab);
-      knap.textContent = tab ? 'Forlad og slet husstanden' : 'Forlad husstanden';
+      knap.textContent = tab ? 'Forlad og slet husstanden' : `Forlad ${h.navn}`;
     });
     form.addEventListener('submit', async e => {
       e.preventDefault(); boks.hidden = true;
@@ -363,16 +386,44 @@ const Profil = (() => {
     });
   }
 
-  // Arket «Invitér»: et link, der virker i 14 dage
+  // Arket «Invitér» (Invitér B): søg blandt venner, eller send et link til en anden. Et link virker én gang i 14 dage.
+  // Der findes ikke en direkte invitation til en ven (den kræver en ny tabel). «Invitér» ved en ven laver derfor et link, som man sender til vennen.
+  const invNavn = new Map(); // venners navne i arket, så linket kan vises med navn
   async function inviter(hid, knap) {
+    knap.disabled = true;
+    let v = null;
+    try { v = await Deling.hentVenner(); } catch (e) { console.error(e); }
+    knap.disabled = false;
+    const h = hus(hid); if (!h) return;
+    const med = new Set(h.medlemmer.map(m => m.id)), venner = v && v.maa_venner ? v.venner : [];
+    venner.forEach(p => invNavn.set(p.id, p.navn));
+    const raekke = p => `<li class="pr-rk" data-tpid="inv-ven" data-tpinst="${esc(p.id)}" data-navn="${esc((p.navn + ' ' + (p.brugernavn || '')).toLowerCase())}">${avatar(p.ikon)}<span class="pr-rk-t"><span data-tpdata>${esc(p.navn)}</span><small>${med.has(p.id) ? 'Er allerede med' : p.brugernavn ? '@' + esc(p.brugernavn) : 'Ven'}</small></span>
+      ${med.has(p.id) ? `<span class="ok-m" role="img" aria-label="Er allerede med">${ik('tjek')}</span>` : `<button type="button" class="knap mini" data-tpid="inv-ven-knap" data-h="profilInviterVen" data-v="${esc(hid)}:${esc(p.id)}" aria-label="Invitér ${esc(p.navn)}">Invitér</button>`}</li>`;
+    const d = ark(`<h2>Invitér til <span data-tpdata>${esc(h.navn)}</span></h2>
+      ${venner.length ? `<div class="soegblok" data-tpid="inv-soegblok">${ik('soeg')}<input id="inv-soeg" type="search" placeholder="Søg blandt dine venner" aria-label="Søg blandt dine venner" autocomplete="off" aria-controls="inv-liste"></div>
+        <h3 class="under">Dine venner</h3>
+        <ul class="kort pr-rk-liste ark-liste" id="inv-liste" data-del>${venner.map(raekke).join('')}</ul>
+        <p class="tomt" id="inv-ingen" hidden>Ingen af dine venner passer.</p>
+        <p class="eller"><span>eller</span></p>` : '<p class="lille">Du har ingen venner at vælge blandt endnu. Send et link i stedet.</p>'}
+      <button type="button" class="knap bred" data-tpid="inv-link" data-h="profilInviterLink" data-v="${esc(hid)}">${ik('link')} Send et link til en anden</button>
+      <button type="button" class="knap annuller bred" data-tpid="fortryd" data-h="lukArk">Luk</button>`);
+    $('.ark-bag', d).addEventListener('click', lukArk);
+    const f = $('#inv-soeg', d);
+    if (f) f.addEventListener('input', () => {
+      const q = f.value.trim().toLowerCase(); let n = 0;
+      d.querySelectorAll('#inv-liste > li').forEach(li => { const vis = !q || li.dataset.navn.includes(q); li.hidden = !vis; if (vis) n++; });
+      $('#inv-ingen', d).hidden = n > 0;
+    });
+  }
+  async function inviterLink(hid, knap, navn) {
     knap.disabled = true;
     let t;
     try { t = await api('rpc/link_opret', { method: 'POST', body: { art: 'husstand', husstand: hid } }); }
     catch (e) { console.error(e); knap.disabled = false; return fejlbesked(ingenNet(e) ? 'Ingen forbindelse. Tjek nettet, og prøv igen.' : 'Linket blev ikke lavet. Prøv igen om lidt.'); }
     knap.disabled = false;
-    Deling.linkArk({ titel: 'Invitér til husstanden', url: location.origin + location.pathname + '#/invitation/' + enc(t), qrNavn: 'QR-kode med invitationen',
+    Deling.linkArk({ titel: navn ? `Invitér ${esc(navn)}` : 'Send et link', url: location.origin + location.pathname + '#/invitation/' + enc(t), qrNavn: 'QR-kode med invitationen',
       delTekst: 'Du er inviteret til min husstand i Kogebogen.',
-      tekst: `<p class="lille">Send linket til den, du vil invitere, eller lad dem skanne QR-koden. Den, der åbner det og siger ja, kommer med i husstanden. Linket virker i 14 dage.</p>
+      tekst: `<p class="lille">${navn ? `Send linket til <span data-tpdata>${esc(navn)}</span>` : 'Send linket til den, du vil invitere'}, eller lad dem skanne QR-koden. Den, der åbner det og siger ja, kommer med i husstanden. Linket virker én gang i 14 dage.</p>
         <p class="lille">Kogebogen er stadig lukket for nye konti. Den, du inviterer, skal også have en invitation fra Rasmus for at kunne oprette sig.</p>` });
   }
 
@@ -409,6 +460,8 @@ const Profil = (() => {
   Object.assign(H, {
     profilTilpas() { tilpasArk(); },
     profilInviter(el) { inviter(el.dataset.v, el); },
+    profilInviterLink(el) { inviterLink(el.dataset.v, el); },
+    profilInviterVen(el) { const [hid, pid] = el.dataset.v.split(':'); inviterLink(hid, el, invNavn.get(pid) || ''); },
     profilHusNavn(el) {
       const hid = el.dataset.v;
       navnArk('Tilpas navn', husNavn(hid), 'Alle i husstanden ser navnet.', async navn => {
@@ -444,7 +497,7 @@ const Profil = (() => {
   // Kontoens status (fase 11): et barn, der venter på en forælder, er på pause eller lige er fyldt 15, kan kun se sin egen statusside
   const spaerret = () => !!Konto.aktivId() && !!P.konto && P.konto.status !== 'aktiv';
   const erVoksen = () => !P.konto || !P.konto.voksen_fra;
-  return { start, klar, side, link, konto: () => P.konto, spaerret, erVoksen, husstande, husstand, forlad, invitation, indAendret, navIkon, erUdvikler, husstandId, husstandFelt, favoritter, saetFavorit, erMin, ikonValg, tilfaeldigtIkon, indlaesNavne, maerkeTekst,
+  return { start, klar, side, link, konto: () => P.konto, spaerret, erVoksen, husstande, husstand, forlad, invitation, avatar, hik, stak, venkort, besked, indAendret, navIkon, erUdvikler, husstandId, husstandFelt, favoritter, saetFavorit, erMin, ikonValg, tilfaeldigtIkon, indlaesNavne, maerkeTekst,
     flere, alle, viste, valgt, husNavn, erMedlem, alleHus: () => P.husstande, medlemmer, medlem, arbejdsHus, saetArbejdsHus, opskriftVises, kanRette, kanSlette, tipVises, husVaelger, mig,
     navn: () => P.navn || (Konto.aktiv() || {}).navn || '', navnPaa: id => navne[id] || '' };
 })();

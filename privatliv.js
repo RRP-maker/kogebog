@@ -179,21 +179,21 @@ Filen indeholder din mail. Gem den et sikkert sted.
       return;
     }
     if (id !== visning) return;
+    // Beskeder A: «Venter på dit svar» (venneanmodninger og tilbud om opskrifter, med svarknapper) og «Tidligere» (afgørelser, advarsler og svar)
+    const venter = v.til_mig.length + t.length, tidligere = Anmeld.beskederHtml(m) + TipForslag.svarHtml(ts);
+    const venKort = p => Profil.besked({ ikon: p.ikon, navn: esc(p.navn), tekst: 'Vil være venner med dig', tpid: 've-anmodning', tpinst: p.id,
+      nej: `<button type="button" class="knap" data-h="venSvar" data-v="nej:${esc(p.id)}" aria-label="Nej tak til ${esc(p.navn)}">Nej tak</button>`,
+      ja: `<button type="button" class="knap gem" data-h="venSvar" data-v="ja:${esc(p.id)}" aria-label="Ja tak til ${esc(p.navn)}">Ja tak</button>` });
+    const tilbudKort = x => Profil.besked({ ikon: x.fra && x.fra.ikon, navn: x.fra ? esc(x.fra.navn) : 'En tidligere bruger', tekst: `Vil give dig opskriften «${esc(x.titel)}»`, tpid: 'pv-tilbud', tpinst: x.opskrift,
+      lille: `Siger du ja, bliver den din og privat, til du deler den.${x.fra ? '' : ' Siger du nej, slettes den.'} Svar senest ${dato(x.udloeber)}.`,
+      nej: `<button type="button" class="knap" data-tpid="pv-tilbud-nej" data-h="tilbudSvar" data-v="nej:${esc(x.opskrift)}">Nej tak</button>`,
+      ja: `<button type="button" class="knap gem" data-tpid="pv-tilbud-ja" data-h="tilbudSvar" data-v="ja:${esc(x.opskrift)}">Tag imod</button>` });
     app.innerHTML = `${Ikoner.tilbage('#/profil')}
-      <h2>Beskeder</h2>
-      ${v.til_mig.length ? `<h3>Vil være venner med dig</h3>
-        <ul class="ko-liste pr-medlemmer">${v.til_mig.map(p => `<li class="ko-top" data-tpid="ve-anmodning" data-tpinst="${esc(p.id)}"><span class="ko-ikon" aria-hidden="true">${ik(p.ikon || 'person')}</span><span class="pr-medlem-t"><strong data-tpdata>${esc(p.navn)}</strong></span>
-          <span class="ve-knapper"><button type="button" class="knap mini annuller" data-h="venSvar" data-v="nej:${esc(p.id)}" aria-label="Nej tak til ${esc(p.navn)}">Nej tak</button><button type="button" class="knap mini hoved" data-h="venSvar" data-v="ja:${esc(p.id)}" aria-label="Ja tak til ${esc(p.navn)}">Ja tak</button></span></li>`).join('')}</ul>` : ''}
-      ${t.length ? `<h3>Opskrifter til dig</h3>
-        <ul class="ko-liste pv-tilbud">${t.map(x => `<li data-tpid="pv-tilbud" data-tpinst="${esc(x.opskrift)}">
-          <p class="tekst">${x.fra ? `<span data-tpdata>${esc(x.fra.navn)}</span> vil give dig opskriften` : 'En tidligere bruger vil give dig opskriften'} <strong data-tpdata>«${esc(x.titel)}»</strong>.</p>
-          <p class="lille">Siger du ja, bliver den din og privat, til du deler den.${x.fra ? '' : ' Siger du nej, slettes den.'} Svar senest ${dato(x.udloeber)}.</p>
-          <div class="rakke"><button type="button" class="knap annuller" data-tpid="pv-tilbud-nej" data-h="tilbudSvar" data-v="nej:${esc(x.opskrift)}">Nej tak</button>
-            <button type="button" class="knap hoved" data-tpid="pv-tilbud-ja" data-h="tilbudSvar" data-v="ja:${esc(x.opskrift)}">${ik('tjek')} Ja tak</button></div></li>`).join('')}</ul>`
-        : ''}
-      ${Anmeld.beskederHtml(m)}
-      ${TipForslag.svarHtml(ts)}
-      ${!t.length && !Anmeld.antal(m) && !v.til_mig.length && !ts.length ? '<p class="tomt">Ingen beskeder lige nu.</p>' : ''}`;
+      <h1>Beskeder</h1>
+      ${venter ? `<h2>Venter på dit svar <small class="tael" data-tpdata>${venter}</small></h2>
+        ${v.til_mig.map(venKort).join('')}${t.map(tilbudKort).join('')}` : ''}
+      ${tidligere.trim() ? `<h2>Tidligere</h2><div class="tidl" data-tpid="pv-tidligere">${tidligere}</div>` : ''}
+      ${!venter && !tidligere.trim() ? '<p class="tomt">Ingen beskeder lige nu. Her kommer venneanmodninger, tilbud om opskrifter og svar fra Rasmus.</p>' : ''}`;
   }
 
   Object.assign(H, {

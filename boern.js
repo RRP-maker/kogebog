@@ -140,6 +140,8 @@ const Boern = (() => {
   let B = [];
   const hent = async () => (B = await api('rpc/mine_boern', { method: 'POST', body: {} }) || []);
   const venterAntal = b => (b.venter || []).length;
+  // Alderen regnes ud fra datoen, barnet fylder 15 (det eneste, appen gemmer om alderen)
+  function alder(b) { if (!b.femten) return ''; const f = new Date(b.femten + 'T12:00:00'), nu = new Date(); let a = 15 - (f.getFullYear() - nu.getFullYear()); if (new Date(nu.getFullYear(), f.getMonth(), f.getDate()) > nu) a -= 1; return a >= 0 && a < 15 ? `${a} år` : ''; }
   function underTekst(liste) {
     const n = liste.reduce((s, b) => s + venterAntal(b), 0);
     return n ? (n === 1 ? 'Et barn venter på dit ja' : `${n} ting venter på dit ja`) : liste.map(b => b.navn).join(', ');
@@ -148,19 +150,28 @@ const Boern = (() => {
     if (!b.foraelder) return 'Du kan give lov';
     if (b.status === 'pause') return `På pause. Slettes den ${dato(b.slettes)}`;
     if (venterAntal(b)) return 'Venter på dit ja';
-    return 'Du er forælder';
+    return 'Du administrerer';
   }
   async function liste() {
     henter();
     const id = visning;
-    try { await hent(); } catch (e) { console.error(e); if (id === visning) app.innerHTML = `${Ikoner.tilbage('#/profil')}<h2>Børn</h2><p class="tekst">${fejlTekst(e, 'Børnene kunne ikke hentes. Prøv igen om lidt.')}</p>`; return; }
+    try { await hent(); } catch (e) { console.error(e); if (id === visning) app.innerHTML = `${Ikoner.tilbage('#/profil')}<h1>Børn</h1><p class="tekst">${fejlTekst(e, 'Børnene kunne ikke hentes. Prøv igen om lidt.')}</p>`; return; }
     if (id !== visning) return;
+    // Børn A: «Venter på dit ja» står øverst (et kort pr. barn og husstand), så børnene i dine husstande
+    const venter = B.filter(b => b.foraelder).flatMap(b => (b.venter || []).map(h => ({ b, h })));
+    const kort = ({ b, h }) => Profil.besked({ ikon: b.ikon, navn: esc(b.navn), tekst: `Vil med i husstanden ${esc(h.navn)}`, tpid: 'bn-venter', tpinst: b.id + h.id,
+      lille: h.voksne.length ? `Voksne i husstanden: ${esc(h.voksne.join(', '))}.` : 'Der er ingen voksne i husstanden.',
+      nej: `<button type="button" class="knap" data-tpid="bn-hus-nej" data-h="boernHus" data-v="${esc(b.id)}:${esc(h.id)}:nej" aria-label="Nej tak til ${esc(h.navn)} for ${esc(b.navn)}">Nej tak</button>`,
+      ja: `<button type="button" class="knap gem" data-tpid="bn-hus-ja" data-h="boernHus" data-v="${esc(b.id)}:${esc(h.id)}:ja" aria-label="Ja tak til ${esc(h.navn)} for ${esc(b.navn)}">Ja tak</button>` });
+    const raekke = b => `<a class="pr-rk" data-tpid="pr-barn" data-tpinst="${esc(b.id)}" href="#/profil/boern/${enc(b.id)}">${Profil.avatar(b.ikon)}<span class="pr-rk-t"><span data-tpdata>${esc(b.navn)}${alder(b) ? `, ${alder(b)}` : ''}</span><small data-tpdata>${esc(statusTekst(b))}</small></span><span class="pil" aria-hidden="true">${ik('frem')}</span></a>`;
     app.innerHTML = `${Ikoner.tilbage('#/profil')}
-      <h2>Børn</h2>
-      <p class="lille">Børn under 15 år, du er forælder til, eller som er med i en af dine husstande.</p>
-      ${B.length ? `<div class="pr-liste">${B.map(b => Profil.link('#/profil/boern/' + enc(b.id), b.ikon || 'person', b.navn, statusTekst(b), 'pr-barn')).join('')}</div>`
+      <h1>Børn</h1>
+      <p class="lille">Børn under 15 år, du administrerer, eller som er med i en af dine husstande.</p>
+      ${venter.length ? `<h2>Venter på dit ja</h2>${venter.map(kort).join('')}` : ''}
+      <h2>${Profil.alleHus().length > 1 ? 'Børn i dine husstande' : 'Børn i din husstand'}</h2>
+      ${B.length ? `<div class="kort pr-rk-liste" data-tpid="pr-boern-liste">${B.map(raekke).join('')}</div>`
         : '<p class="tomt">Her er ingen børn. Har et barn sendt dig et link, så åbn det her på enheden.</p>'}
-      <p class="lille">Vil et barn have en konto, opretter barnet den selv og sender dig et link. Så siger du ja her i appen.</p>`;
+      <p class="lille">Alt er slået fra, til en voksen slår det til. Vil et barn have en konto, opretter barnet den selv og sender dig et link. Så siger du ja her i appen.</p>`;
   }
 
   async function barn(bid) {
@@ -171,39 +182,40 @@ const Boern = (() => {
     const b = B.find(x => x.id === bid);
     if (!b) { app.innerHTML = `${Ikoner.tilbage('#/profil/boern')}<p class="tomt">Barnet findes ikke her. Det kan være fyldt 15 eller slettet.</p>`; return; }
     const n = esc(b.navn), g = esc(gen(b.navn)), t = b.tilladelser || {};
-    const pause = b.status === 'pause';
+    const pause = b.status === 'pause', hus = (b.husstande || []).map(h => h.navn).join(', ');
+    const lov = ([k, navn, hint]) => `<label class="kontaktr" for="bn-k-${k}" data-tpid="bn-lov-raekke" data-tpinst="${k}"><span class="kr-t"><span class="kr-n">${navn}</span><small id="bn-h-${k}">${hint}</small></span>
+      <input type="checkbox" class="kontakt" id="bn-k-${k}" data-lov="${k}" aria-describedby="bn-h-${k}"${t[k] ? ' checked' : ''}${pause ? ' disabled' : ''}></label>`;
+    const voksenRk = (p, hoejre) => `<li class="pr-rk" data-tpid="bn-foraelder" data-tpinst="${esc(p.id)}">${Profil.avatar(p.ikon)}<span class="pr-rk-t"><span data-tpdata>${p.id === Profil.mig() ? 'Dig' : esc(p.navn)}</span><small data-tpdata>${hoejre.under}</small></span>${hoejre.knap || ''}</li>`;
     app.innerHTML = `${Ikoner.tilbage('#/profil/boern')}
-      <div class="ko-top" data-tpid="bn-top"><span class="ko-ikon" aria-hidden="true">${ik(b.ikon || 'person')}</span><h2 data-tpdata>${n}</h2></div>
+      <section class="kort pr-kort" data-tpid="bn-top"><div class="pr-top"><span class="avatar" aria-hidden="true">${ik(b.ikon || 'person')}</span>
+        <div class="pr-navn"><h1 class="pr-navnet" data-tpdata>${n}</h1><small data-tpdata>${[alder(b), hus].filter(Boolean).map(esc).join(' · ')}</small></div></div></section>
       ${b.foraelder ? (pause ? `<p class="fejlboks" data-tpid="bn-pause">Kontoen er på pause og bliver slettet den ${dato(b.slettes)}.</p>`
         : b.femten ? `<p class="lille" data-tpdata>Bestemmer selv fra den ${dato(b.femten)}.</p>` : '') : ''}
-      ${b.foraelder && venterAntal(b) ? `<h3>Venter på dit ja</h3>
-        <ul class="ko-liste">${b.venter.map(h => `<li class="kort" data-tpid="bn-venter" data-tpinst="${esc(h.id)}">
-          <p class="tekst"><span data-tpdata>${n}</span> vil med i husstanden <span data-tpdata>${esc(h.navn)}</span>.</p>
-          <p class="lille" data-tpdata>${h.voksne.length ? 'Voksne i husstanden: ' + esc(h.voksne.join(', ')) + '.' : 'Der er ingen voksne i husstanden.'}</p>
-          <div class="rakke"><button type="button" class="knap annuller" data-tpid="bn-hus-nej" data-h="boernHus" data-v="${esc(b.id)}:${esc(h.id)}:nej">Nej tak</button>
-            <button type="button" class="knap hoved" data-tpid="bn-hus-ja" data-h="boernHus" data-v="${esc(b.id)}:${esc(h.id)}:ja">${ik('tjek')} Ja tak</button></div></li>`).join('')}</ul>` : ''}
-      <h3>Det må <span data-tpdata>${n}</span></h3>
-      <fieldset class="kilde-valg" data-tpid="bn-lov"><legend class="lille">Alt er slået fra, til en voksen slår det til. Det gælder med det samme.</legend>
-        ${TILLADELSER.map(([k, navn, hint]) => `<label class="skift"><input type="checkbox" data-lov="${k}" aria-describedby="bn-h-${k}"${t[k] ? ' checked' : ''}${pause ? ' disabled' : ''}> <span>${navn}</span></label>
-          <p class="lille" id="bn-h-${k}">${hint}</p>`).join('')}</fieldset>
-      ${!b.foraelder ? `<p class="lille">Du er voksen i en af <span data-tpdata>${g}</span> husstande, så du kan give lov. Kun en forælder kan se de private opskrifter og trække samtykket tilbage.</p>` : `
-      <h3><span data-tpdata>${g}</span> opskrifter</h3>
-      ${b.opskrifter.length ? `<div class="pr-liste">${b.opskrifter.map(o => Profil.link('#/opskrifter/' + enc(o.id), o.privat ? 'laas' : 'gryde', o.titel || 'Uden titel', o.privat ? 'Privat' : '', 'bn-opskrift')).join('')}</div>`
+      ${b.foraelder && venterAntal(b) ? `<h2>Venter på dit ja</h2>${b.venter.map(h => Profil.besked({ ikon: b.ikon, navn: n, tekst: `Vil med i husstanden ${esc(h.navn)}`, tpid: 'bn-venter', tpinst: h.id,
+          lille: h.voksne.length ? `Voksne i husstanden: ${esc(h.voksne.join(', '))}.` : 'Der er ingen voksne i husstanden.',
+          nej: `<button type="button" class="knap" data-tpid="bn-hus-nej" data-h="boernHus" data-v="${esc(b.id)}:${esc(h.id)}:nej">Nej tak</button>`,
+          ja: `<button type="button" class="knap gem" data-tpid="bn-hus-ja" data-h="boernHus" data-v="${esc(b.id)}:${esc(h.id)}:ja">Ja tak</button>` })).join('')}` : ''}
+      <h2>Det må <span data-tpdata>${n}</span></h2>
+      <div class="kort" data-tpid="bn-lov" role="group" aria-label="Det må ${n}">${TILLADELSER.map(lov).join('')}</div>
+      <p class="lille">Alt er slået fra, til en voksen slår det til. Det gælder med det samme.</p>
+      ${!b.foraelder ? `<p class="lille">Du er voksen i en af <span data-tpdata>${g}</span> husstande, så du kan give lov. Kun en administrerende voksen kan se de private opskrifter og trække samtykket tilbage.</p>` : `
+      <h2>Administrerende voksne</h2>
+      <ul class="kort pr-rk-liste" data-tpid="bn-voksne">${b.foraeldre.map(p => voksenRk(p, { under: `Administrerer ${n}` })).join('')}</ul>
+      ${(b.kan_blive_foraelder || []).map(p => `<button type="button" class="knap bred" data-tpid="bn-goer-foraelder" data-tpinst="${esc(p.id)}" data-h="boernForaelder" data-v="${esc(b.id)}:${esc(p.id)}">Gør ${esc(p.navn)} til administrerende</button>`).join('')}
+      ${(b.kan_blive_foraelder || []).length ? `<p class="lille">Andre voksne i <span data-tpdata>${g}</span> husstande kan give lov. Gør du dem til administrerende, kan de også se de private opskrifter, sige ja til nye husstande og trække samtykket tilbage.</p>` : ''}
+      <h2><span data-tpdata>${g}</span> opskrifter</h2>
+      ${b.opskrifter.length ? `<div class="kort pr-rk-liste" data-tpid="bn-opskrifter">${b.opskrifter.map(o => `<a class="pr-rk" data-tpid="bn-opskrift" href="#/opskrifter/${enc(o.id)}">${ik(o.privat ? 'laas' : 'gryde')}<span class="pr-rk-t"><span data-tpdata>${esc(o.titel || 'Uden titel')}</span>${o.privat ? '<small>Privat</small>' : ''}</span><span class="pil" aria-hidden="true">${ik('frem')}</span></a>`).join('')}</div>`
         : `<p class="tomt"><span data-tpdata>${n}</span> har ingen opskrifter endnu.</p>`}
       <p class="lille">Du kan se dem, også de private, indtil <span data-tpdata>${n}</span> fylder 15. Det står i teksten til børn.</p>
-      <h3>Forældre</h3>
-      <ul class="ko-liste">${b.foraeldre.map(p => `<li class="ko-top" data-tpid="bn-foraelder" data-tpinst="${esc(p.id)}"><span class="ko-ikon" aria-hidden="true">${ik(p.ikon || 'person')}</span><span class="pr-medlem-t"><strong data-tpdata>${esc(p.navn)}</strong>${p.id === Profil.mig() ? ' <span class="lille">dig</span>' : ''}</span></li>`).join('')}</ul>
-      ${b.kan_blive_foraelder.length ? `<p class="lille">Andre voksne i <span data-tpdata>${g}</span> husstande kan give lov. Gør du dem til forælder, kan de også se de private opskrifter, sige ja til nye husstande og trække samtykket tilbage.</p>
-        <ul class="ko-liste">${b.kan_blive_foraelder.map(p => `<li class="ko-top" data-tpid="bn-voksen" data-tpinst="${esc(p.id)}"><span class="ko-ikon" aria-hidden="true">${ik(p.ikon || 'person')}</span><span class="pr-medlem-t"><strong data-tpdata>${esc(p.navn)}</strong></span>
-          <button type="button" class="knap mini" data-tpid="bn-goer-foraelder" data-h="boernForaelder" data-v="${esc(b.id)}:${esc(p.id)}" aria-label="Gør ${esc(p.navn)} til forælder">Gør til forælder</button></li>`).join('')}</ul>` : ''}
-      <h3>Samtykke</h3>
+      <h2>Samtykke</h2>
+      <div class="kort" data-tpid="bn-samtykke">
       ${pause ? `<p class="tekst">Giver du lov igen, kan <span data-tpdata>${n}</span> bruge Kogebogen igen med det samme.</p>
-          <button type="button" class="knap hoved" data-tpid="bn-igen" data-h="boernIgen" data-v="${esc(b.id)}">${ik('tjek')} Giv lov igen</button>`
-        : `<p class="tekst">Du kan trække dit ja tilbage når som helst. Så sættes kontoen på pause og bliver slettet efter 30 dage, medmindre en forælder giver lov igen.</p>
-          <button type="button" class="knap annuller" data-tpid="bn-traek" data-h="boernTraek" data-v="${esc(b.id)}">Træk dit ja tilbage</button>`}
-      <h3>Slet kontoen</h3>
+          <button type="button" class="knap hoved bred" data-tpid="bn-igen" data-h="boernIgen" data-v="${esc(b.id)}">${ik('tjek')} Giv lov igen</button>`
+        : `<p class="tekst">Du kan trække dit ja tilbage når som helst. Så sættes kontoen på pause og bliver slettet efter 30 dage, medmindre en administrerende voksen giver lov igen.</p>
+          <button type="button" class="knap annuller bred" data-tpid="bn-traek" data-h="boernTraek" data-v="${esc(b.id)}">Træk dit ja tilbage</button>`}</div>
+      <h2>Slet kontoen</h2>
       <p class="lille">Alt, <span data-tpdata>${n}</span> har lavet, bliver slettet med det samme.</p>
-      <button type="button" class="knap slet" data-tpid="bn-slet-barn" data-h="boernSlet" data-v="${esc(b.id)}">${ik('slet')} Slet <span data-tpdata>${g}</span> konto</button>`}`;
+      <button type="button" class="knap slet bred" data-tpid="bn-slet-barn" data-h="boernSlet" data-v="${esc(b.id)}">${ik('slet')} Slet <span data-tpdata>${g}</span> konto</button>`}`;
     app.querySelectorAll('input[data-lov]').forEach(f => f.addEventListener('change', async () => {
       f.disabled = true;
       try { await api('rpc/barn_tilladelse', { method: 'POST', body: { barn: b.id, hvad: f.dataset.lov, til: f.checked } }); toast(f.checked ? 'Slået til' : 'Slået fra'); }
@@ -247,9 +259,9 @@ const Boern = (() => {
     },
     async boernForaelder(el) {
       const [bid, pid] = el.dataset.v.split(':'), b = find(bid), p = (b.kan_blive_foraelder || []).find(x => x.id === pid) || { navn: 'den voksne' };
-      if (!(await bekraeft(`Vil du gøre ${p.navn} til forælder? ${p.navn} kan så se ${gen(b.navn)} private opskrifter, sige ja til nye husstande og trække samtykket tilbage.`, 'Gør til forælder'))) return;
+      if (!(await bekraeft(`Vil du gøre ${p.navn} til administrerende voksen? ${p.navn} kan så se ${gen(b.navn)} private opskrifter, sige ja til nye husstande og trække samtykket tilbage.`, 'Gør til administrerende'))) return;
       el.disabled = true;
-      try { await api('rpc/foraelder_tilfoej', { method: 'POST', body: { barn: bid, voksen: pid } }); toast(`${p.navn} er nu forælder`); barn(bid); }
+      try { await api('rpc/foraelder_tilfoej', { method: 'POST', body: { barn: bid, voksen: pid } }); toast(`${p.navn} administrerer nu ${b.navn}`); barn(bid); }
       catch (e) { console.error(e); el.disabled = false; fejlbesked(fejlTekst(e, 'Det blev ikke gemt. Prøv igen om lidt.')); }
     },
     async boernTraek(el) {

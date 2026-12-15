@@ -762,7 +762,7 @@ async function liste(type, maal = app) {
     if (id !== visning) return;
   } else rader = alleRader.filter(t => t.ejer ? Profil.tipVises(t) : Profil.erUdvikler());
   const fil = type === 'opskrifter' && FIL ? FIL : {}, rude = maal !== app;
-  L = { type, rader, q: fil.q || '', kat: fil.kat || '', koekken: fil.koekken || '', kunFav: !!fil.kunFav, vis: fil.vis ?? visStandard(), valgt: '', soeg: SOEG[lager.hent('soegtype', 'begge')] ? lager.hent('soegtype', 'begge') : 'begge', visning: opVis(), navne: {}, fav: new Set(), min: new Set(), bil };
+  L = { type, rader, tipVis: 'alle', q: fil.q || '', kat: fil.kat || '', koekken: fil.koekken || '', kunFav: !!fil.kunFav, vis: fil.vis ?? visStandard(), valgt: '', soeg: SOEG[lager.hent('soegtype', 'begge')] ? lager.hent('soegtype', 'begge') : 'begge', visning: opVis(), navne: {}, fav: new Set(), min: new Set(), bil };
   if (type === 'tips') L.iOpskrifter = tipsOpskrifter(rader, ekstra.filter(Profil.opskriftVises));
   if (type === 'opskrifter') { L.fav = new Set(ekstra.map(f => f.opskrift_id)); L.min = new Set((favArk() ? ekstra : ekstra.filter(Profil.erMin)).map(f => f.opskrift_id)); } // fav: filtret «Favoritter» (mine og husstandens). min: stjernen på kortet (med husstand: alle slags)
   const unik = n => [...new Set(rader.map(r => r[n]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'da')), kat = unik('kategori'), koek = unik('koekken');
@@ -790,11 +790,9 @@ async function liste(type, maal = app) {
     ${rader.length ? `${soeg}
       <div class="rude-valg" data-r="kat">${kat.length ? valg('valg-kat', 'katValg', 'Kategori', 'Alle kategorier', kat, L.kat) : ''}${koek.length ? valg('valg-koek', 'koekkenValg', 'Køkken', 'Alle køkkener', koek, L.koekken) : ''}</div>
       <div class="filter" data-tpid="bjaelke-favoritter" role="group" aria-label="Favoritter">${favChip}</div>` : ''}` : `${Ikoner.tilbage('#/')}
-    ${type === 'opskrifter' ? `<div class="titel-knap" data-tpid="op-titel"><h1>${T.navn}</h1>${nyKnap}</div>${husLinje('opskrifter-husnavn')}` : `<h1>${T.navn}</h1>${husLinje('tips-husnavn')}
-    <div class="rakke">
-      <a class="knap hoved" href="#/${type}/ny">+ ${T.ny}</a>
-      <a class="knap" data-tpid="tips-claude" href="#/tipsimport">${ik('gnist')} Tilføj med Claude</a>
-    </div>`}
+    ${type === 'opskrifter' ? `<div class="titel-knap" data-tpid="op-titel"><h1>${T.navn}</h1>${nyKnap}</div>${husLinje('opskrifter-husnavn')}` : `<div class="titel-knap" data-tpid="tips-titel"><h1>${T.navn}</h1><a class="knap hoved" data-tpid="tips-ny" href="#/tips/ny">${ik('plus')} ${T.ny}</a></div>${husLinje('tips-husnavn')}
+    <div class="filter filter-egne" data-tpid="tips-filter" role="group" aria-label="Vis tips">${kapsel(tipValg().map(([k, n]) =>
+      `<button type="button" class="chip${L.tipVis === k ? ' valgt' : ''}" data-tpid="tips-vis-${k}" data-h="tipFilter" data-v="${k}" aria-pressed="${L.tipVis === k}">${n}</button>`).join(''))}</div>`}
     ${type === 'opskrifter' && rader.length ? `${soeg}
       ${kat.length ? `<div class="filter" data-r="kat" data-tpid="bjaelke-kategori" role="group" aria-label="Kategori">${favChip}${kapsel(`<button class="chip${L.kat ? '' : ' valgt'}" data-h="kat" data-v="">Alle</button>${kat.map(k => `<button class="chip ${katKl(k)}${k === L.kat ? ' valgt' : ''}" data-h="kat" data-v="${esc(k)}">${esc(k)}</button>`).join('')}`)}</div>` : ''}
       ${koek.length ? `<div class="filter" data-r="koekken" data-tpid="bjaelke-koekken" role="group" aria-label="Køkken">${kapsel(`<button class="chip${L.koekken ? '' : ' valgt'}" data-tpid="koekken-alle" data-h="koekken" data-v="">Alle køkkener</button>${koek.map(k => `<button class="chip${k === L.koekken ? ' valgt' : ''}" data-h="koekken" data-v="${esc(k)}">${esc(k)}</button>`).join('')}`)}</div>` : ''}` : ''}`;
@@ -802,7 +800,7 @@ async function liste(type, maal = app) {
   const visvalg = type === 'opskrifter' && rader.length ? rude ? '<p class="lille" id="op-antal" data-tpid="op-antal" data-tpdata></p>' : `<p class="lille" id="op-antal" data-tpid="op-antal" data-tpdata></p><div class="op-antal" data-tpid="op-vis">${`<div class="visvalg" data-tpid="op-visvalg" role="group" aria-label="Vis som">${OP_VIS.map(([k, n]) =>
     `<button type="button" class="vis-k${L.visning === k ? ' valgt' : ''}" data-del data-h="opVisning" data-v="${k}" aria-pressed="${L.visning === k}" aria-label="${n}" title="${n}">${ik(k)}</button>`).join('')}</div>`}</div>` : '';
   maal.innerHTML = `${hoved}${visvalg}
-    <div id="liste"${type === 'opskrifter' ? ` class="oplist op-${rude ? 'liste' : L.visning}"` : ''}></div>`;
+    <div id="liste"${type === 'opskrifter' ? ` class="oplist op-${rude ? 'liste' : L.visning}"` : ' class="tavle"'}></div>`;
   Glid.alle(maal);
   tegnListe();
   const s = $('#soeg');
@@ -814,7 +812,7 @@ async function liste(type, maal = app) {
     { tekst: 'Vil du se retterne som liste, gitter eller hylder? Vælg her.', maal: 'op-visvalg', bev: 'hop', valgfri: true },
     { tekst: 'Tryk på en kategori eller et køkken for at sortere.', maal: 'bjaelke-kategori', bev: 'hop', valgfri: true },
     { tekst: 'Tryk på en ret for at åbne den.', maal: 'opskrift-raekke', bev: 'rul', valgfri: true }] : [
-    { tekst: 'Skriv dit eget tip her. Det er et lille råd.', maal: 'tips|nyt-tip', bev: 'salto' },
+    { tekst: 'Skriv dit eget tip her. Det er et lille råd.', maal: 'tips-ny', bev: 'salto' },
     { tekst: 'Står tipsets navn i en opskrift, bliver ordet blåt. Tryk på det.', maal: 'tip-kort', bev: 'rul', valgfri: true }]);
 }
 function tegnListe() {
@@ -822,12 +820,7 @@ function tegnListe() {
   if (type === 'opskrifter') FIL = { q, qr: ($('#soeg') || {}).value || '', kat, koekken, kunFav: L.kunFav, vis: L.vis };
   const iNavn = r => (r.titel || '').toLowerCase().includes(q), iIng = r => ingAf(r).some(i => Katalog.soegeord(i).some(t => t.includes(q))); // også aliaser, varianter og fællesnavn
   const filtre = r => (!kat || r.kategori === kat) && (!koekken || r.koekken === koekken) && (!L.kunFav || L.fav.has(r.id)) && (type !== 'opskrifter' || visOk(r));
-  if (type === 'tips') {
-    const vis = rader.filter(r => filtre(r) && (!q || iNavn(r)));
-    if (Konto.aktivId()) return tegnTips(vis); // med login: «Dine tips», «Fra husstanden» (og appens for Rasmus)
-    $('#liste').innerHTML = vis.length ? vis.map(tipKort).join('') : `<p class="tomt">${rader.length ? 'Ingen tips passer. Prøv et andet ord.' : T.tom}</p>`;
-    return;
-  }
+  if (type === 'tips') return tegnTips(rader.filter(r => !q || iNavn(r)));
   // Personer (Sider B): med «Alt» og «Personer» finder søgningen også dem, der har lavet opskrifterne. Personer står øverst, så «Opskrifter af …».
   const personer = q && (soeg === 'begge' || soeg === 'person') ? opPersoner(q) : [];
   const af = new Set(personer.map(p => p.id));
@@ -898,26 +891,40 @@ function opSoegFremmede(q) { // «Personer»: spørger også databasen (kun dem,
     L.fremmede = r; tegnListe();
   }, 350);
 }
-// Et tip-kort. Egne tips (og appens for Rasmus) kan tilpasses og slettes. Husstandens viser, hvem der skrev det.
+// Tips (Sider C, Tips C): en seddeltavle. Hvert tip er en seddel med en nål, hvem der skrev det og hvor mange opskrifter det bruges i.
+// Et tip, man selv ejer (og appens tips for Rasmus), kan åbnes: et ark med Tilpas, Foreslå og Slet. Husstandens tips kan kun læses.
 const TIP_STATUS = { personlig: 'Kun dig og husstanden kan se det.', foreslaaet: 'Foreslået til appens tips. Venter på Rasmus.', afvist: 'Ikke med i appens tips. Du og husstanden kan stadig se det.' };
-function tipKort(r) {
-  const til = L.iOpskrifter[r.id] || [], mig = Konto.aktivId(), egen = !mig || r.ejer === mig || (!r.ejer && Profil.erUdvikler());
-  const af = mig && r.ejer && r.ejer !== mig ? Profil.medlem(r.ejer) : null;
-  return `<article class="kort" data-tpid="tip-kort" id="tip-${r.id}">${r.titel ? `<strong>${esc(r.titel)}</strong>` : ''}<p class="tekst">${esc(r.tekst)}</p>
-    ${til.length ? `<p class="lille">Bruges i: ${til.map(o => `<a href="#/opskrifter/${o.id}">${esc(o.titel)}</a>`).join(', ')}</p>` : ''}
-    ${af ? `<p class="lille tip-af"><span class="ko-ikon" aria-hidden="true">${ik(af.ikon || 'person')}</span> <span data-tpdata>${esc(af.navn)}</span></p>` : ''}
-    ${mig && r.ejer === mig && TIP_STATUS[r.status] ? `<p class="lille">${TIP_STATUS[r.status]}</p>` : ''}${egen ? knapper('tips', r.id) : ''}${TipForslag.knap(r) ? `<div class="rakke venstre kortknapper">${TipForslag.knap(r)}</div>` : ''}</article>`;
+const TIP_FARVER = ['--fl-smoer', '--fl-mynte', '--fl-rosa', '--fl-himmel']; // feltfarverne: teksten (--paa-felt) kan altid læses på dem, i begge temaer
+const tipValg = () => [['alle', 'Alle'], ['mine', 'Mine'], ['hus', 'Husstanden'], ...(Profil.erUdvikler() ? [['app', 'Appens']] : [])];
+const tipEgen = r => { const mig = Konto.aktivId(); return r.ejer === mig || (!r.ejer && Profil.erUdvikler()); };
+function tipSeddel(r, i) {
+  const til = L.iOpskrifter[r.id] || [], mig = Konto.aktivId(), egen = tipEgen(r);
+  const af = r.ejer && r.ejer !== mig ? Profil.medlem(r.ejer) : null, hvem = r.ejer === mig ? { navn: 'dig', ikon: (Profil.medlem(mig) || {}).ikon } : af;
+  const titel = r.titel ? esc(r.titel) : 'Uden navn';
+  return `<article class="kort seddel" style="--s:var(${TIP_FARVER[i % TIP_FARVER.length]})" data-tpid="tip-kort" id="tip-${r.id}"><span class="naal" aria-hidden="true"></span>
+    ${egen ? `<button type="button" class="tip-aaben" data-tpid="tip-aaben" data-h="tipArk" data-v="${esc(r.id)}" aria-haspopup="dialog"><strong class="tipt" data-tpdata>${titel}</strong><span class="tip-sr"> Åbn valgene</span></button>` : `<strong class="tipt" data-tpdata>${titel}</strong>`}
+    <p class="tekst" data-tpdata>${esc(r.tekst)}</p>
+    <div class="tipfod">${hvem ? `<span class="avatar mini" role="img" aria-label="Skrevet af ${esc(hvem.navn)}">${ik(hvem.ikon || 'person')}</span>` : '<span class="avatar mini" role="img" aria-label="Appens tip">' + ik('paere') + '</span>'}
+      ${til.length ? `<details class="brugt-i" data-del><summary>i ${til.length} ${til.length === 1 ? 'opskrift' : 'opskrifter'}</summary><ul>${til.map(o => `<li><a href="#/opskrifter/${o.id}">${esc(o.titel)}</a></li>`).join('')}</ul></details>` : ''}</div></article>`;
 }
 function tegnTips(vis) {
-  const mig = Konto.aktivId(), g = [['Dine tips', vis.filter(t => t.ejer === mig)], ['Fra husstanden', vis.filter(t => t.ejer && t.ejer !== mig)]];
-  if (Profil.erUdvikler()) g.push(['Appens tips', vis.filter(t => !t.ejer)]);
-  const html = g.filter(([, l]) => l.length).map(([n, l]) => `<h2>${n}</h2>${n === 'Appens tips' ? '<p class="lille">Alle kan se dem i opskrifterne. Kun du kan rette dem.</p>' : ''}${l.map(tipKort).join('')}`).join('');
-  $('#liste').innerHTML = html || `<p class="tomt">${L.rader.length ? 'Ingen tips passer.' : 'Appens tips står i opskrifterne, ved de blå ord. Her samler du dine egne og husstandens.'}</p>`;
+  const mig = Konto.aktivId(), v = L.tipVis || 'alle';
+  const dem = vis.filter(t => v === 'mine' ? t.ejer === mig : v === 'hus' ? t.ejer && t.ejer !== mig : v === 'app' ? !t.ejer : true);
+  $('#liste').innerHTML = dem.length ? dem.map(tipSeddel).join('')
+    : `<p class="tomt">${!L.rader.length ? 'Du har ingen tips endnu. Tryk på «Nyt tip». Appens tips står i opskrifterne, ved de blå ord.' : v === 'mine' ? 'Du har ingen egne tips endnu.' : v === 'hus' ? 'Ingen i husstanden har skrevet tips endnu.' : 'Ingen tips passer.'}</p>`;
 }
-// Knapperne nederst i et tip-kort: små, side om side. Egne id'er, så de ikke følger opskriftens «Tilpas» og «Slet».
-const knapper = (type, id, ekstra = '') => `<div class="rakke skaerm kortknapper">
-  <a class="knap mini tilpas" data-tpid="tip-rediger" href="#/${type}/${id}/rediger">${ik('blyant')} Tilpas</a>${ekstra}
-  <button class="knap mini slet" data-tpid="tip-slet" data-h="slet" data-v="${type}:${id}">${ik('slet')} Slet</button></div>`;
+// Arket på et tip: status og valgene. Slet bruger den samme bekræftelse som før.
+function tipArk(id) {
+  const r = L.rader.find(x => x.id === id); if (!r || !tipEgen(r)) return;
+  const mig = Konto.aktivId(), f = TipForslag.knap(r);
+  ark(`<h2 data-tpdata>${esc(r.titel || 'Tippet')}</h2>
+    ${mig && r.ejer === mig && TIP_STATUS[r.status] ? `<p class="lille">${TIP_STATUS[r.status]}</p>` : !r.ejer ? '<p class="lille">Et af appens tips. Alle kan se det i opskrifterne.</p>' : ''}
+    <div class="valgk-gruppe">
+      <a class="knap tilpas bred" data-tpid="tip-rediger" href="#/tips/${esc(id)}/rediger">${ik('blyant')} Tilpas tippet</a>
+      ${f ? f.replace('knap mini', 'knap bred') : ''}
+      <button type="button" class="knap slet bred" data-tpid="tip-slet" data-h="slet" data-v="tips:${esc(id)}">${ik('slet')} Slet tippet</button></div>
+    <button type="button" class="knap annuller bred" data-h="lukArk">Luk</button>`).querySelector('.ark-bag').addEventListener('click', lukArk);
+}
 
 // Hvilke opskrifter et tip indgår i: dem, hvor tippets navn står i et trin (som det blå ord), og den opskrift, tippet er valgt til. {tip-id: [{id, titel}]}
 function tipsOpskrifter(tips, opskrifter) {
@@ -1815,6 +1822,13 @@ const H = {
     app.innerHTML = ''; // også listen i to ruder hentes forfra
     if (location.hash === '#/' + type) route(); else location.hash = '#/' + type;
   },
+  tipFilter(el) {
+    L.tipVis = el.dataset.v;
+    el.parentNode.querySelectorAll('.chip[data-h=tipFilter]').forEach(c => { c.classList.toggle('valgt', c === el); c.setAttribute('aria-pressed', c === el); });
+    Glid.saet(el.parentNode, el);
+    tegnListe();
+  },
+  tipArk(el) { tipArk(el.dataset.v); },
   katValg(el) { L.kat = el.value; tegnListe(); },
   koekkenValg(el) { L.koekken = el.value; tegnListe(); },
   visFilter(el) {
