@@ -1656,7 +1656,6 @@ button.link:focus-visible { outline: 3px solid var(--gryde); outline-offset: 2px
 .blod [data-b] { margin-top: 0 !important; margin-bottom: 0 !important; }
 .blod [data-btop] { top: 0 !important; }
 .blod [data-bgap] { gap: var(--b-gap) !important; } /* afstand i rækker i hele trin */
-.blod .stepper :is(.rund, input, input.felt-s, input[type=text]) { width: var(--tryk-min); height: var(--tryk-min); } /* tællere: 48 px tryk-mål */
 .blod :is(.knap.mini, .soegblok .knap, .felt-s) { height: var(--knap-lille-h); line-height: 32px; } /* små knapper: 48 px tryk-mål */
 .blod input[type=range] { height: var(--tryk-min); } /* skyderen: 48 px at ramme */
 .blod [data-bpol] { padding-top: var(--b-pt) !important; padding-left: var(--b-pl) !important; padding-right: var(--b-pr) !important; } /* kant + polstring i hele trin */
@@ -1850,7 +1849,6 @@ button.mp-ret-rk.tom { width: 100%; padding: 0; background: none; border-width: 
 .mp-ret-rk .ret-t a { position: relative; }
 .mp-ret-rk .ret-t a::after { content: ""; position: absolute; inset: -24px 0 -8px; } /* tryk-flade på hele rettens tekst (64 px), ikke kun linjen */
 .mp-indst .mp-valg { margin-top: var(--afs-1); } /* chippernes tryk-flade må ikke røre tællerne */
-.blod .stepper { height: auto; } /* tællerens højde kommer fra knapperne (48 px) og rammen (8 px) */
 .blod .skift { min-height: var(--tryk-min); } /* kontakten med sin tekst er tryk-fladen: mindst 48 px */
 .mp-indst .mp-rk { height: auto; } /* en lang tekst (ved 340 px) ombrydes, og rækken vokser med den */
 .mp-indst .mp-rk + .mp-rk { margin-top: var(--afs-1); }
@@ -1861,3 +1859,15 @@ button.mp-ret-rk.tom { width: 100%; padding: 0; background: none; border-width: 
 .blod .par .knap { border-radius: var(--r-24); }
 .kort.flise .fl-hoved strong { overflow-wrap: normal; }
 @media (max-width: 379px) { .par { grid-template-columns: 1fr; } } /* smalle skærme: Venskab og Husstand under hinanden */
+
+/* Tælleren (− 1 +) er den gamle glaspille på 32 px (2.56.1). Tryk-fladen på − og + er 48 × 44 px og går udad, så den ikke dækker tallet. */
+.stepper .rund { position: relative; }
+.blod .stepper .rund { width: 26px; height: 26px; } /* felt-s gør ellers knapperne 48 høje */
+.blod .stepper input { height: 28px; }
+.stepper .rund::after { content: ""; position: absolute; top: -11px; bottom: -11px; }
+.stepper .rund:first-of-type::after { left: -18px; right: 0; }
+.stepper .rund:last-of-type::after { left: 0; right: -18px; }
+/* Tænd/sluk: banen er 56 × 32 px (hele trin), knappen 28 px og står i midten (før 48 × 28, som motoren gjorde 32 høj, så knappen stod skævt) */
+.skift input[type=checkbox], input[type=checkbox].kontakt { width: 56px; height: 32px; margin: 0; }
+.skift input[type=checkbox]::after, input[type=checkbox].kontakt::after { left: 1px; top: 1px; width: 28px; height: 28px; }
+.skift input[type=checkbox]:checked::after, input[type=checkbox].kontakt:checked::after { transform: translateX(24px); }
