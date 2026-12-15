@@ -9,8 +9,15 @@ const RasmusAdgang = (() => {
   // ---------- Rasmus (#/vaerksted/adgang) ----------
   function side() {
     app.innerHTML = `${Ikoner.tilbage('#/vaerksted')}
-      <h2>Åbn en privat opskrift</h2>
-      <p class="lille">Kun når en fejl ikke kan findes med tal, id'er eller logs, eller når ejeren har bedt om hjælp. Ikke ved anmeldelser og ikke for at forbedre appen. Ejeren ser formålet og begrundelsen under Privatliv og data. Billeder vises ikke.</p>
+      <h1>Private opskrifter</h1>
+      <div class="kort vk-opm" data-tpid="ra-info">${ik('laasop')}<span class="pr-rk-t"><strong>Alt skrives i ejerens log</strong><small>Kun til læsning. Ingen kan rette.</small></span></div>
+      <p class="lille">Kun når en fejl ikke kan findes med tal, id'er eller logs, eller når ejeren har bedt om hjælp. Ikke ved anmeldelser og ikke for at forbedre appen. Ejeren ser formålet og begrundelsen under Privatliv og data. Billeder vises ikke. Loggen kan kun ejeren læse.</p>
+      <div id="ra-svar"></div>
+      <button type="button" class="knap hoved" data-tpid="ra-aabn-ark" data-h="raAabn">${ik('laasop')} Åbn en privat opskrift</button>`;
+  }
+
+  function formArk() {
+    const d = ark(`<h2>Åbn en privat opskrift</h2>
       <form id="ra-form" novalidate>
         <p class="fejlboks" id="ra-fejl" role="alert" tabindex="-1" hidden></p>
         <label for="ra-id">Link eller id til opskriften</label>
@@ -22,11 +29,11 @@ const RasmusAdgang = (() => {
         <label for="ra-grund">Begrundelse</label>
         <small id="ra-grund-hint">Ejeren læser den. Skriv fx «Du bad om hjælp på mail 1. dec.» eller hvilken fejl du leder efter.</small>
         <textarea id="ra-grund" data-tpid="ra-grund" rows="3" maxlength="500" data-hint="ra-grund-hint" aria-describedby="ra-grund-hint"></textarea>
-        <div class="rakke"><a class="knap annuller" data-tpid="ra-annuller" href="#/vaerksted">Annuller</a>
+        <div class="rakke"><button type="button" class="knap annuller" data-tpid="fortryd" data-h="lukArk">Annuller</button>
           <button type="submit" class="knap hoved" data-tpid="ra-aabn">${ik('laasop')} Åbn opskriften</button></div>
-      </form>
-      <div id="ra-svar"></div>`;
-    const form = $('#ra-form'), boks = $('#ra-fejl'), knap = $('[type=submit]', form);
+      </form>`);
+    $('.ark-bag', d).addEventListener('click', lukArk);
+    const form = $('#ra-form', d), boks = $('#ra-fejl', d), knap = $('[type=submit]', form);
     const fejl = (felt, t) => { // samme mønster som samtykket i boern.js
       form.querySelectorAll('[aria-invalid]').forEach(f => { f.removeAttribute('aria-invalid'); f.setAttribute('aria-describedby', f.dataset.hint || ''); });
       boks.textContent = t; boks.hidden = false;
@@ -34,17 +41,18 @@ const RasmusAdgang = (() => {
     };
     form.addEventListener('submit', async e => {
       e.preventDefault(); boks.hidden = true;
-      const idFelt = $('#ra-id'), grund = $('#ra-grund'), fm = form.querySelector('input[name=ra-formaal]:checked');
+      const idFelt = $('#ra-id', d), grund = $('#ra-grund', d), fm = form.querySelector('input[name=ra-formaal]:checked');
       const oid = (idFelt.value.match(UUID) || [])[0];
       if (!oid) return fejl(idFelt, 'Sæt linket eller id\'et til opskriften ind.');
       if (!fm) return fejl(form.querySelector('input[name=ra-formaal]'), 'Vælg et formål.');
       if (grund.value.trim().length < 5) return fejl(grund, 'Skriv en begrundelse. Ejeren kan læse den.');
       knap.disabled = true;
-      try { vis(await api('rpc/rasmus_aabn', { method: 'POST', body: { opskrift: oid, formaal: fm.value, begrundelse: grund.value.trim() } })); }
+      try { const r = await api('rpc/rasmus_aabn', { method: 'POST', body: { opskrift: oid, formaal: fm.value, begrundelse: grund.value.trim() } }); lukArk(); vis(r); }
       catch (err) { console.error(err); fejl(null, Deling.svarTekst(err, 'Opskriften kunne ikke åbnes. Prøv igen om lidt.')); }
       finally { knap.disabled = false; }
     });
   }
+  Object.assign(H, { raAabn() { formArk(); } });
 
   // Kun til læsning. Samme opbygning som en delt importeret opskrift (deling.js), uden knapper.
   function vis(r) {

@@ -178,7 +178,7 @@ const Profil = (() => {
         ${k ? '' : rk('#/profil/konti', 'laas', 'Konti på denne enhed', '', 'pr-konti')}
         ${rk('#/profil/indstillinger', 'tandhjul', 'Indstillinger', 'Udseende, lyde og hjælperen', 'pr-indstillinger')}
         ${k ? rk('#/profil/privatliv', 'hent', 'Privatliv og data', 'Hent dine data, slet konto', 'pr-privatliv') : ''}
-        ${k && erUdvikler() ? rk('#/vaerksted', 'designer', 'Værkstedet', 'Designer og anmeldelser', 'pr-vaerksted') : ''}
+        ${k && erUdvikler() ? rk('#/vaerksted', 'designer', 'Værkstedet', 'Det, der venter, og værktøjer', 'pr-vaerksted') : ''}
         ${rk('#/om', 'hjaelp', 'Om Kogebogen', 'Vilkår, privatliv og kontakt', 'pr-om')}
       </div>`;
     if (k) Konto.bruger().then(u => { const e = $('#pr-mail'); if (e && u && u.email) e.textContent = u.email; }).catch(() => {});

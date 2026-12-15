@@ -175,8 +175,9 @@ const Anmeld = (() => {
         ${i.noter ? `<p>Noter: ${esc(i.noter)}</p>` : ''}${i.kilde_url ? `<p>Kilde: ${esc(i.kilde_url)}</p>` : ''}
         ${i.billeder ? `<p>${i.billeder} billeder</p>` : ''}</div></details>`;
     };
-    const kort = a => `<li class="kort" data-tpid="ak-kort" data-tpinst="${esc(a.id)}">
-        <p class="tekst"><strong data-tpdata>${a.emne === 'tip' ? 'Appens tip' : 'Opskriften'} «${esc(a.titel || '')}»</strong></p>
+    // Hver anmeldelse og klage er en række, der folder sig ud (details). Selve indholdet er som før.
+    const raekke = (tpid, id, ikon, titel, under, krop, ny) => `<details class="vk-rk${ny ? ' ny' : ''}" data-tpid="${tpid}" data-tpinst="${esc(id)}"><summary class="pr-rk">${ik(ikon)}<span class="pr-rk-t"><span data-tpdata>${esc(titel)}</span><small data-tpdata>${esc(under)}</small></span><span class="pil" aria-hidden="true">${ik('frem')}</span></summary><div class="vk-rk-krop">${krop}</div></details>`;
+    const kortKrop = a => `
         ${a.paalidelig ? '<p class="lille">Pålidelig indberetter: behandles først.</p>' : ''}
         <p class="lille">${grundTekst(a.grund)} · modtaget ${tid(a.modtaget)}${a.ejer && Profil.navnPaa(a.ejer) ? ` · ejer <span data-tpdata>${esc(Profil.navnPaa(a.ejer))}</span>` : ''}</p>
         <p class="lille">Anmelder: <span data-tpdata>${esc(a.anmelder_navn || 'slettet konto')}${a.anmelder_mail ? `, ${esc(a.anmelder_mail)}` : ''}</span></p>
@@ -190,30 +191,31 @@ const Anmeld = (() => {
           <div class="rakke"><button type="button" class="knap" data-h="akTvist" data-v="${esc(a.id)}">Registrér tvist</button>
           ${a.ejer && a.handling !== 'ingen' ? `<button type="button" class="knap" data-h="akAdvar" data-v="${esc(a.ejer)}" data-grund="ulovligt_indhold" data-anm="${esc(a.id)}">Advar ejeren</button>` : ''}
           ${a.anmelder && a.handling === 'ingen' ? `<button type="button" class="knap" data-h="akAdvar" data-v="${esc(a.anmelder)}" data-grund="grundloese_anmeldelser" data-anm="${esc(a.id)}">Advar anmelderen</button>` : ''}</div>`
-          : `<button type="button" class="knap hoved" data-h="akAfgoer" data-v="${esc(a.id)}" data-emne="${a.emne}">Afgør</button>`}</li>`;
-    const klage = k => `<li class="kort" data-tpid="ak-klage" data-tpinst="${esc(k.id)}">
-        <p class="tekst"><strong>Klage fra ${k.rolle === 'ejer' ? 'ejeren' : 'anmelderen'}</strong></p>
+          : `<button type="button" class="knap hoved" data-h="akAfgoer" data-v="${esc(a.id)}" data-emne="${a.emne}">Afgør</button>`}`;
+    const kort = a => raekke('ak-kort', a.id, a.emne === 'tip' ? 'paere' : 'gryde', `${a.emne === 'tip' ? 'Tippet' : 'Opskriften'} «${a.titel || ''}»`,
+      `${grundTekst(a.grund)} · ${a.afgjort ? `afgjort ${tid(a.afgjort)}` : `modtaget ${tid(a.modtaget)}`}${a.paalidelig && !a.afgjort ? ' · pålidelig indberetter' : ''}`, kortKrop(a), !a.afgjort);
+    const klageKrop = k => `
         <p class="lille">Over «<span data-tpdata>${esc(k.anmeldelser && k.anmeldelser.titel || '')}</span>» · ${tid(k.modtaget)}</p>
         <p class="lille">Afgørelsen: ${HANDLING[k.anmeldelser && k.anmeldelser.handling] || ''}. <span data-tpdata>${esc(k.anmeldelser && k.anmeldelser.begrundelse || '')}</span></p>
         <p class="tekst" data-tpdata>«${esc(k.forklaring || '')}»</p>
         <button type="button" class="knap hoved" data-h="akKlage" data-v="${esc(k.id)}" data-rolle="${k.rolle}">Svar på klagen</button>
-        ${k.klager ? `<button type="button" class="knap" data-h="akAdvar" data-v="${esc(k.klager)}" data-grund="grundloese_klager" data-anm="${esc(k.anmeldelse_id)}">Advar for klager uden grund</button>` : ''}</li>`;
+        ${k.klager ? `<button type="button" class="knap" data-h="akAdvar" data-v="${esc(k.klager)}" data-grund="grundloese_klager" data-anm="${esc(k.anmeldelse_id)}">Advar for klager uden grund</button>` : ''}`;
+    const klage = k => raekke('ak-klage', k.id, 'flag', `Klage fra ${k.rolle === 'ejer' ? 'ejeren' : 'anmelderen'}`, `Over «${k.anmeldelser && k.anmeldelser.titel || ''}» · ${tid(k.modtaget)}`, klageKrop(k), true);
+    const f = Vaerksted.fane.ak, liste = h => `<div class="kort pr-rk-liste" data-tpid="ak-liste">${h}</div>`;
     app.innerHTML = `${Ikoner.tilbage('#/vaerksted')}
-      <h2>Anmeldelser</h2>
-      <p class="lille">Pålidelige indberettere står først (DSA art. 22). Afgør hurtigt og selv, uden automatik. Skriv fakta uden navne: de gemmes i gennemsigtighedsdatabasens format.</p>
-      <h3>Venter (${aabne.length})</h3>
-      ${aabne.length ? `<ul class="ko-liste pv-anm">${aabne.map(kort).join('')}</ul>` : '<p class="tomt">Ingen anmeldelser venter.</p>'}
-      <h3>Klager (${kl.length})</h3>
-      ${kl.length ? `<ul class="ko-liste pv-anm">${kl.map(klage).join('')}</ul>` : '<p class="tomt">Ingen klager venter.</p>'}
-      <h3>Afgjort de sidste 6 måneder</h3>
-      ${afgjorte.length ? `<ul class="ko-liste pv-anm">${afgjorte.map(kort).join('')}</ul>` : '<p class="tomt">Ingen endnu.</p>'}
-      <h3>Tilmelding</h3>
+      <h1>Anmeldelser</h1>
+      ${Vaerksted.faner('ak', f, [['venter', 'Venter', aabne.length || ''], ['afgjort', 'Afgjort'], ['klager', 'Klager', kl.length || ''], ['rapport', 'Rapport']])}
+      ${Vaerksted.panel('ak', f, 'venter', `${aabne.length ? liste(aabne.map(kort).join('')) : '<p class="tomt">Ingen anmeldelser venter.</p>'}
+        <p class="lille">Pålidelige indberettere står først (DSA art. 22). Afgør hurtigt og selv, uden automatik. Skriv fakta uden navne: de gemmes i gennemsigtighedsdatabasens format.</p>`)}
+      ${Vaerksted.panel('ak', f, 'afgjort', `${afgjorte.length ? liste(afgjorte.map(kort).join('')) : '<p class="tomt">Ingen afgjorte de sidste 6 måneder.</p>'}`)}
+      ${Vaerksted.panel('ak', f, 'klager', kl.length ? liste(kl.map(klage).join('')) : '<p class="tomt">Ingen klager venter.</p>')}
+      ${Vaerksted.panel('ak', f, 'rapport', `<h2>Tilmelding</h2>
       <label class="skift"><input type="checkbox" id="ak-tilmelding" ${aaben ? 'checked' : ''}> <span>Alle voksne kan oprette en konto</span></label>
-      <p class="lille">Slået fra: kun dem med en invitation. Børnekonti kommer i fase 11.</p>
-      <h3>Rapport og begrundelser</h3>
+      <p class="lille">Slået fra: kun dem med en invitation.</p>
+      <h2>Rapport og begrundelser</h2>
       <p class="lille">Gennemsigtighedsrapporten skal ud senest 28. februar for året før. Begrundelserne kan hentes samlet i databasens format.</p>
       <div class="rakke"><a class="knap" href="#/om/gennemsigtighed">Se rapporten</a>
-        <button type="button" class="knap" id="ak-sor">${ik('hent')} Hent begrundelser (JSON)</button></div>`;
+        <button type="button" class="knap" id="ak-sor">${ik('hent')} Hent begrundelser (JSON)</button></div>`)}`;
     $('#ak-tilmelding').addEventListener('change', async e => {
       const ja = e.target.checked;
       try { await api('rpc/tilmelding_saet', { method: 'POST', body: { aaben: ja } }); toast(ja ? 'Alle voksne kan nu oprette en konto' : 'Kun inviterede kan oprette en konto'); }

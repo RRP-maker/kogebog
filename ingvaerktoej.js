@@ -503,7 +503,7 @@ ${linjer.join('\n')}
   const tid = t => new Date(t).toLocaleString('da-DK', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   const del = (noegle, titel, antal, indhold, altid, tving) => antal || altid ? `<details class="iv-del" data-del="${noegle}"${aabne.has(noegle) || tving ? ' open' : ''}${tving ? ' data-tving' : ''}><summary>${titel} (${antal})</summary>${indhold}</details>` : '';
   const tabel = (hoveder, raekker) => `<table class="ing-tabel tekst-s" data-tpid="iv-tabel"><thead><tr>${hoveder.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${raekker.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-  const visFejl = liste => { $('#iv-fejl').innerHTML = liste.length ? `<div class="fejlboks" role="alert" tabindex="-1">${liste.slice(0, 8).map(esc).join('<br>')}${liste.length > 8 ? `<br>Og ${liste.length - 8} fejl mere.` : ''}</div>` : ''; const b = $('#iv-fejl .fejlboks'); if (b) b.focus(); };
+  const visFejl = liste => { if (!$('#iv-fejl')) return; $('#iv-fejl').innerHTML = liste.length ? `<div class="fejlboks" role="alert" tabindex="-1">${liste.slice(0, 8).map(esc).join('<br>')}${liste.length > 8 ? `<br>Og ${liste.length - 8} fejl mere.` : ''}</div>` : ''; const b = $('#iv-fejl .fejlboks'); if (b) b.focus(); };
 
   // Opskrifter, hvor en linje endnu ikke er ordnet: flere varer i ét navn («persille og forårsløg») eller ingen ingrediens i kataloget
   function venter() {
@@ -570,16 +570,19 @@ ${linjer.join('\n')}
       ${G.map(række).join('')}${G.length > 1 ? `<div class="rakke venstre"><button type="button" class="knap mini" data-tpid="iv-gg-alle" data-h="ivGodkendAlle">${ik('tjek')} Godkend alle</button></div>` : ''}`;
   }
   const tegnGennemgang = () => { const b = $('#iv-gennemgang'); if (b) b.innerHTML = gennemgangHtml(); };
+  // Forsiden og underviserne (Sider F): «Til gennemgang» og «Værktøj» først, resten på hver sin side. Hver underside har de samme ids som før.
+  const UNDER = { dtu: 'DTU-forslag', regler: 'Kategorier og aliaser', claude: 'Ret med Claude', kopier: 'Sikkerhedskopier' };
+  let vy = '', soegNaeste = '';
+  const rk = (under, ikon, tekst, sub) => Vaerksted.rk(`#/vaerksted/ingredienser/${under}`, ikon, tekst, sub, `iv-vaerktoej-${under}`);
   function tegn() {
-    app.innerHTML = `${Ikoner.tilbage('#/vaerksted')}
-      <h2>Ingrediensværktøj</h2>
-      <p class="lille">Her opretter du ingredienser og styrer deres aliaser.</p>
-      ${status()}
-      <div id="iv-foreloebig">${foreloebigHtml()}</div>
-      <div id="iv-tvivl">${tvivlHtml()}</div>
-      <div id="iv-gennemgang">${gennemgangHtml()}</div>
-      ${reglerHtml()}
-      <h2>Ret mange ingredienser med Claude</h2>
+    const top = `${Ikoner.tilbage(vy ? '#/vaerksted/ingredienser' : '#/vaerksted')}<h1>${UNDER[vy] || 'Ingredienser'}</h1>`;
+    if (vy === 'dtu') app.innerHTML = `${top}<div id="iv-tvivl">${tvivlHtml()}</div>`;
+    else if (vy === 'regler') app.innerHTML = `${top}${reglerHtml()}`;
+    else if (vy === 'kopier') app.innerHTML = `${top}
+      <p class="lille">En kopi har ingredienserne, «Derhjemme» og opskrifternes ingredienser, som de var. «Gendan» sætter dem tilbage og gemmer først en kopi af det, der er nu.</p>
+      <div id="iv-kopier">${kopiHtml()}</div>`;
+    else if (vy === 'claude') {
+      app.innerHTML = `${top}
       <p class="lille">Til at lægge dubletter sammen og flytte ord som «finthakket» fra navnet. Intet gemmes, før du har set ændringerne.</p>
       <ol class="trin vejledning">
         <li>Kopiér listen over ingredienser, og giv den til Claude.
@@ -593,23 +596,33 @@ ${linjer.join('\n')}
           <div class="rakke iv-knapper"><button type="button" class="knap mini hoved" data-tpid="iv-vis" data-h="ivVis">Vis ændringerne</button></div></li>
       </ol>
       <div id="iv-fejl"></div>
-      <section id="iv-vis" class="iv-vis"></section>
-      <h2>Sikkerhedskopier</h2>
-      <p class="lille">En kopi har ingredienserne, «Derhjemme» og opskrifternes ingredienser, som de var. «Gendan» sætter dem tilbage og gemmer først en kopi af det, der er nu.</p>
-      <div id="iv-kopier">${kopiHtml()}</div>`;
-    $('#ivsvar').value = lager.hent('ivSvar', '');
-    tegnVis();
+      <section id="iv-vis" class="iv-vis"></section>`;
+      $('#ivsvar').value = lager.hent('ivSvar', '');
+      tegnVis();
+    } else app.innerHTML = `${top}
+      <p class="lille">Her opretter du ingredienser og styrer deres aliaser.</p>
+      ${status()}
+      <div id="iv-gennemgang">${gennemgangHtml()}</div>
+      <div id="iv-foreloebig">${foreloebigHtml()}</div>
+      <h2 class="fri">Værktøj</h2>
+      <div class="kort pr-rk-liste" data-tpid="iv-vaerktoej">
+        ${rk('dtu', 'gulerod', 'DTU-forslag', T.length ? `${T.length} at gennemgå` : 'Ingen at gennemgå')}
+        ${rk('regler', 'liste', 'Kategorier og aliaser', `${D.kat.length} kategorier · ${D.regler.length} regler`)}
+        ${rk('claude', 'gnist', 'Ret med Claude', 'Læg dubletter sammen')}
+        ${rk('kopier', 'hent', 'Sikkerhedskopier', kopiListe.length ? `${kopiListe.length} kopier` : 'Ingen endnu')}
+      </div>`;
   }
   async function hentSiden() {
     [D, kopiListe, G, T] = await Promise.all([hentAlt(), api('ingrediens_backup?select=id,oprettet,note,antal&order=oprettet.desc&limit=20'),
       api('ingrediens_gennemgang?select=*&order=oprettet.desc&limit=200').catch(() => []), // uden tabellen er listen tom
       api('ingrediens_tvivl?select=*&order=kategori,forslag&limit=1000').catch(() => [])]);
   }
-  async function side() {
-    app.innerHTML = `${Ikoner.tilbage('#/vaerksted')}<h2>Ingrediensværktøj</h2><p class="lille henter-sen">Henter…</p>`;
-    R = null; valg = {}; rettelse = null; soeg = ''; ed = null;
+  async function side(under) {
+    vy = UNDER[under] ? under : '';
+    app.innerHTML = `${Ikoner.tilbage(vy ? '#/vaerksted/ingredienser' : '#/vaerksted')}<h1>${UNDER[vy] || 'Ingredienser'}</h1><p class="lille henter-sen">Henter…</p>`;
+    R = null; valg = {}; rettelse = null; soeg = vy === 'regler' ? soegNaeste : ''; soegNaeste = ''; ed = null;
     await hentSiden();
-    if (location.hash === '#/vaerksted/ingredienser') tegn(); // man kan have forladt siden, mens der blev hentet
+    if (location.hash.startsWith('#/vaerksted/ingredienser')) tegn(); // man kan have forladt siden, mens der blev hentet
   }
   const igen = async besked => { R = null; valg = {}; rettelse = null; await hentSiden(); tegn(); toast(besked); };
   const gemFejl = (e, hvad) => { console.error(e); visFejl([/ingrediens_(ret|gendan|backup)/.test(String(e.message)) && /404|PGRST202|42883|42P01/.test(String(e.message)) ? 'Databasen mangler Ingrediensværktøjets funktioner. Kør supabase/ingredienser.sql i Supabase.' : /ændret, siden/.test(String(e.message)) ? 'Kataloget er ændret, siden du trykkede «Vis ændringerne». Intet er rettet. Tryk på «Vis ændringerne» igen.' : `${hvad} Intet er ændret. Tjek internettet, og prøv igen.`]); };
@@ -658,11 +671,11 @@ ${linjer.join('\n')}
   }, true);
   document.addEventListener('input', e => { // søgningen i listen over regler
     if (e.target.id !== 'ivsoeg') return;
-    soeg = e.target.value; $('#iv-regler').innerHTML = reglerListe();
+    soeg = e.target.value; const l = $('#iv-regler'); if (l) l.innerHTML = reglerListe();
   });
   document.addEventListener('input', e => { // søgningen i DTU-forslagene
     if (e.target.id !== 'ivtvsoeg') return;
-    tvSoeg = e.target.value; $('#iv-tvliste').innerHTML = tvListeHtml();
+    tvSoeg = e.target.value; const l = $('#iv-tvliste'); if (l) l.innerHTML = tvListeHtml();
   });
   Object.assign(H, {
     ivRegel(el) { // tilpas en regel (data-v), lav et alias til en ingrediens (data-n) eller en ny regel
@@ -800,7 +813,8 @@ ${linjer.join('\n')}
     },
     ivSe(el) { // find ingrediensen i listen over aliaser
       const g = G.find(x => x.id === el.dataset.v), i = g && (g.ingrediens_id && D.ing.find(x => x.id === g.ingrediens_id));
-      soeg = i ? i.navn_norm : (g ? norm(g.tekst) : ''); const f = $('#ivsoeg'); if (f) { f.value = soeg; $('#iv-regler').innerHTML = reglerListe(); f.scrollIntoView({ block: 'center' }); }
+      soeg = i ? i.navn_norm : (g ? norm(g.tekst) : ''); const f = $('#ivsoeg');
+      if (f) { f.value = soeg; $('#iv-regler').innerHTML = reglerListe(); f.scrollIntoView({ block: 'center' }); } else { soegNaeste = soeg; location.hash = '#/vaerksted/ingredienser/regler'; }
     },
     async ivNyGem() {
       const navn = norm($('#nyNavn').value), kategori_id = $('#nyKat').value || null;

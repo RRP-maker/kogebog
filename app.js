@@ -602,7 +602,7 @@ async function route() {
     if (a === 'invitation' && b) return await Profil.invitation(b);
     if ((a === 'ven' || a === 'del') && b) return await Deling.landing(a, b);
     if (a === 'samtykke' && b) return await Boern.samtykke(b);
-    if (a === 'vaerksted') return await Vaerksted.side(b);
+    if (a === 'vaerksted') return await Vaerksted.side(b, c);
     if (!TYPER[a]) { document.body.dataset.side = 'forside'; return await forside(); }
     if (b === 'ny') return await formular(a);
     if (c === 'rediger') return await formular(a, b);

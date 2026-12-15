@@ -52,19 +52,23 @@ const TipForslag = (() => {
   async function koe() {
     const id = visning;
     henter();
-    let t;
-    try { t = await api('tips?status=eq.foreslaaet&select=id,titel,tekst,oprettet&order=oprettet'); }
-    catch (e) { console.error(e); if (id === visning) app.innerHTML = `${Ikoner.tilbage('#/vaerksted')}<h2>Foreslåede tips</h2><p class="tekst">${Deling.svarTekst(e, 'Forslagene kunne ikke hentes.')}</p>`; return; }
+    let t, ap;
+    try { [t, ap] = await Promise.all([api('tips?status=eq.foreslaaet&select=id,titel,tekst,oprettet&order=oprettet'), api('tips?ejer=is.null&select=id,titel,tekst&order=titel')]); }
+    catch (e) { console.error(e); if (id === visning) app.innerHTML = `${Ikoner.tilbage('#/vaerksted')}<h1>Foreslåede tips</h1><p class="tekst">${Deling.svarTekst(e, 'Forslagene kunne ikke hentes.')}</p>`; return; }
     if (id !== visning) return;
+    const f = Vaerksted.fane.tf;
     app.innerHTML = `${Ikoner.tilbage('#/vaerksted')}
-      <h2>Foreslåede tips</h2>
-      <p class="lille">Du ser kun tips, som ejeren selv har foreslået. Godkender du et, bliver det et af appens tips uden navn, og du er ansvarlig for indholdet. Tjek, at teksten er skrevet med egne ord.</p>
-      ${t.length ? t.map(x => `<article class="kort" data-tpid="tf-forslag" data-tpinst="${esc(x.id)}"><strong data-tpdata>${esc(x.titel)}</strong>
-          <p class="tekst" data-tpdata>${esc(x.tekst)}</p><p class="lille">Foreslået ${dato(x.oprettet)}.</p>
-          <div class="rakke skaerm kortknapper"><button class="knap mini gem" data-h="tipGodkend" data-v="${esc(x.id)}">${ik('tjek')} Godkend</button>
-            <button class="knap mini tilpas" data-h="tipRet" data-v="${esc(x.id)}">${ik('blyant')} Godkend med rettelse</button>
-            <button class="knap mini annuller" data-h="tipAfvis" data-v="${esc(x.id)}">Afvis</button></div></article>`).join('')
-        : '<p class="tomt">Ingen forslag lige nu.</p>'}`;
+      <h1>Foreslåede tips</h1>
+      <p class="lille">Godkend, ret eller afvis. Tips står uden navn.</p>
+      ${Vaerksted.faner('tf', f, [['venter', 'Venter', t.length || ''], ['appens', 'Appens tips', ap.length || '']])}
+      ${Vaerksted.panel('tf', f, 'venter', `<p class="lille">Du ser kun tips, som ejeren selv har foreslået. Godkender du et, bliver det et af appens tips uden navn, og du er ansvarlig for indholdet. Tjek, at teksten er skrevet med egne ord. Afviste tips ser kun ejeren, med dit svar.</p>
+        ${t.length ? t.map(x => `<article class="kort vk-tip" data-tpid="tf-forslag" data-tpinst="${esc(x.id)}"><strong class="vk-tip-t" data-tpdata>${esc(x.titel)}</strong>
+          <p class="tekst" data-tpdata>${esc(x.tekst)}</p><small class="lille">Fra en bruger · ${dato(x.oprettet)}</small>
+          <div class="vk-tre"><button class="knap annuller" data-tpid="tf-afvis" data-h="tipAfvis" data-v="${esc(x.id)}">Afvis</button>
+            <button class="knap tilpas" data-tpid="tf-ret" data-h="tipRet" data-v="${esc(x.id)}">${ik('blyant')} Ret</button>
+            <button class="knap gem" data-tpid="tf-godkend" data-h="tipGodkend" data-v="${esc(x.id)}">${ik('tjek')} Godkend</button></div></article>`).join('')
+          : '<p class="tomt">Ingen forslag lige nu.</p>'}`)}
+      ${Vaerksted.panel('tf', f, 'appens', ap.length ? `<div class="kort pr-rk-liste" data-tpid="tf-appens">${ap.map(x => `<div class="pr-rk" data-tpid="tf-appens-tip" data-tpinst="${esc(x.id)}">${ik('paere')}<span class="pr-rk-t"><span data-tpdata>${esc(x.titel)}</span></span></div>`).join('')}</div>` : '<p class="tomt">Appen har ingen egne tips endnu.</p>')}`;
     app._forslag = t;
   }
   const forslag = id => (app._forslag || []).find(x => x.id === id) || {};
