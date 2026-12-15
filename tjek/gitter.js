@@ -13,7 +13,7 @@ const Gitter = (() => {
   const TOL = .6, TOLB = 1.5;
   const mod = (a, m) => ((a % m) + m) % m, af = (v, m) => Math.min(mod(v, m), m - mod(v, m));
   const var_ = v => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(v)) || 0;
-  const KONTROL = 'a, button, input, select, textarea, summary, img, svg, canvas, video, table, [role=button], .knap, .chip, .rund, .fane, .tilbage, .stepper'; // en tæller er én kasse (som i blod.js)
+  const KONTROL = 'a, button, input, select, textarea, summary, img, svg, canvas, video, table, [role=button], .knap, .chip, .rund, .fane, .tilbage, .stepper, .avatar, .hik, .trist, .ok-m'; // en tæller er én kasse (som i blod.js)
   const TRYK = 'a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=link]';
   const SKIP = '.rk-pil, #gitter, #tp-pladser, .tp-ark, #toast, #hjaelper, #hjaelper-vis, .h-boble, .plads, .mellemrum, script, style, template';
   const pyntet = cs => cs.backgroundImage !== 'none' || !/^(transparent|rgba\(.*,\s*0\))$/.test(cs.backgroundColor) || parseFloat(cs.borderTopWidth) > 0 || cs.boxShadow !== 'none';

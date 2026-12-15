@@ -2022,8 +2022,11 @@ a.kort.venkort:active, button.kort.venkort:active { transform: scale(.97); }
 #liste.tavle { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-columns: round(down, calc((100% - 8px) / 2), 8px) minmax(0, 1fr); /* første kolonne i hele trin, så anden kolonne står på gitteret */ gap: var(--afs-2) var(--afs-1); align-items: start; }
 #liste.tavle > .tomt { grid-column: 1 / -1; }
 #liste.tavle > .kort { margin: 0; }
-.kort.seddel { position: relative; padding: var(--afs-4) var(--afs-1) var(--afs-1); border: 0; border-radius: var(--r-8) var(--r-8) var(--r-24) var(--r-8); background: var(--s); color: var(--paa-felt); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: var(--skygge); min-width: 0; }
-.seddel .naal { position: absolute; top: var(--afs-1); left: 50%; translate: -50% 0; width: 16px; height: 16px; border-radius: 50%; background: var(--tomat); box-shadow: 0 2px 3px rgba(0, 0, 0, .3); }
+.kort.seddel { position: relative; padding: var(--afs-4) var(--afs-1) var(--afs-1); border: 0; border-radius: 0 0 var(--r-8) var(--r-8); background: linear-gradient(180deg, rgba(255, 255, 255, .35), rgba(255, 255, 255, 0) 64px), var(--s); color: var(--paa-felt); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .1); min-width: 0;
+  /* en notesbogs-tag: skårne hjørner foroven og et hul, man kan trække en snor igennem */
+  clip-path: polygon(24px 0, calc(100% - 24px) 0, 100% 24px, 100% 100%, 0 100%, 0 24px);
+  -webkit-mask: radial-gradient(circle 9px at 50% 24px, transparent 98%, #000 100%); mask: radial-gradient(circle 9px at 50% 24px, transparent 98%, #000 100%); }
+.seddel .naal { position: absolute; top: 10px; left: 50%; translate: -50% 0; width: 28px; height: 28px; box-sizing: border-box; border: 5px solid color-mix(in srgb, var(--s) 55%, #fff); border-radius: 50%; background: none; box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); pointer-events: none; } /* forstærkningsringen om hullet */
 .seddel .tipt { display: block; top: 0; margin: 0; font: 22px/24px var(--hoved); font-weight: 400; overflow-wrap: anywhere; }
 .seddel p.tekst { margin: 0; font-size: 17px; line-height: 24px; }
 .tip-aaben { position: static; display: flex; align-items: center; min-height: var(--tryk-min); width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }

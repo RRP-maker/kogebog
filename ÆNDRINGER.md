@@ -2,6 +2,11 @@
 
 Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
 
+## 2.58.1 · Tips som tags og runde avatarer
+- **Tips:** sedlerne ligner nu notesbogs-tags: skårne hjørner foroven, et hul med forstærkningsring og en let glans. Stadig ikke skæve.
+- **Avatarer:** cirklen om profilikonet var oval (48 × 56 px), fordi motoren lagde ikonet i cirklen som en beholder og gav den luft over sig. `.avatar`, `.hik`, `.trist` og `.ok-m` er nu kasser for motoren og gitterscriptet (`KONTROL`). Gælder alle sider.
+- Gitterscriptet: 0 afvigelser (kun det gamle «Husstand: …»-link) ved 340 og 1024 px, mørkt tema.
+
 ## 2.58.0 · Sider C: Tips, Husstande, Beskeder, Venner og Børn (udkast 2, fase 9)
 - **Tips (C, seddeltavle):** «Tips» og «Nyt tip» i samme række, så filtrene Alle, Mine og Husstanden (og Appens for udvikleren). Tippene er sedler i to kolonner (én under 360 px) i farverne `--fl-…`, med en knappenål, forfatterens avatar og «i N opskrifter». Egne tips åbner et ark med Tilpas, Foreslå til alle og Slet. «Tilføj med Claude» er fjernet fra siden (Claude er kun i Værkstedet).
 - **Husstande (A):** «Vis husstand» som valg øverst (med «Alle husstande»), «Dine husstande» som rækker med avatarer, og «Opret husstand». **Én husstand (B):** husstandskort med tal for opskrifter, tips og medlemmer, «Hvem bor her?» som vennekort, «Invitér en mere» og «Forlad husstanden». **Forlad (C):** spørger tydeligt, viser hvem der bliver, og «Nej, bliv». Valgene om opskrifter og kopi er uændrede.

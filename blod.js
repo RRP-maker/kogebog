@@ -15,7 +15,7 @@ const Blod = (() => {
   const mod = (a, m) => ((a % m) + m) % m;
   const op = (v, m) => { const r = mod(v, m); return r < .5 || r > m - .5 ? Math.round(v / m) * m : Math.ceil(v / m) * m; }; // op til næste hele trin (en halv px er støj)
   const SKIP = 'script, style, template, br, wbr, .rk-pil, #gitter, #tp-pladser, .tp-ark, #toast, #hjaelper, #hjaelper-vis, .h-boble';
-  const KONTROL = 'a, button, input, select, textarea, summary, img, svg, canvas, video, iframe, table, [role=button], [role=link], .knap, .chip, .rund, .fane, .tilbage, .kontakt, .stepper'; // en tæller (− 1 +) er én kasse: dens knapper står, hvor CSS lægger dem
+  const KONTROL = 'a, button, input, select, textarea, summary, img, svg, canvas, video, iframe, table, [role=button], [role=link], .knap, .chip, .rund, .fane, .tilbage, .kontakt, .stepper, .avatar, .hik, .trist, .ok-m'; // en tæller (− 1 +) er én kasse: dens knapper står, hvor CSS lægger dem
   const pyntet = cs => cs.backgroundImage !== 'none' || !/^(transparent|rgba\(.*,\s*0\))$/.test(cs.backgroundColor) || parseFloat(cs.borderTopWidth) > 0 || parseFloat(cs.borderBottomWidth) > 0 || cs.boxShadow !== 'none';
   const pseudo = el => { for (const p of ['::before', '::after']) { const c = getComputedStyle(el, p); if (c.content !== 'none' && c.position === 'absolute' && pyntet(c) && parseFloat(c.width) >= el.offsetWidth * .8) return true; } return false; }; // en flade tegnet med ::before (fx mærker)
   const tekstNoder = el => [...el.childNodes].some(n => n.nodeType === 3 && n.nodeValue.trim());
