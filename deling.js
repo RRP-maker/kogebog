@@ -146,37 +146,35 @@ const Deling = (() => {
         : hus.length ? '' : `<p class="tomt">${navn} har ikke delt opskrifter med dig endnu.</p>`}`;
   }
 
-  // ---------- Landingssider for links (#/ven/<token>, #/del/<token>) ----------
+  // ---------- Landingssider for links (#/ven/<token>, #/del/<token>), Sider E (2.60.0) ----------
   // Uden login huskes linket, og man sendes tilbage hertil efter log ind (Profil.start). Siden viser, hvad linket er, før man siger ja (S10).
-  const LINK = { ven: { titel: 'En venneanmodning', slags: 'ven', ude: 'Nogen vil gerne være venner med dig i Kogebogen.' },
-    del: { titel: 'En opskrift til dig', slags: 'opskrift', ude: 'Nogen vil dele en opskrift med dig i Kogebogen.' } };
-  // Før login: afsenderens navn og hvad linket er (link_kort, kun for et gyldigt link)
+  // link_kort (uden login) og link_vis giver kun afsender, slags og opskriftens titel. Ingredienser og antal vises derfor ikke.
+  const LINK = { ven: { titel: 'En venneanmodning', slags: 'ven' }, del: { titel: 'En opskrift til dig', slags: 'opskrift' } };
   const kortVis = token => api('rpc/link_kort', { method: 'POST', body: { token } }).catch(() => null);
   async function landing(art, token) {
-    const L = LINK[art];
-    if (!Konto.aktiv()) {
-      lager.gem('ventendeLink', `#/${art}/${token}`);
-      const kv = await kortVis(token);
-      app.innerHTML = `${Ikoner.tilbage('#/')}<h2>${L.titel}</h2>
-        <p class="tekst">${kv && kv.fra ? (art === 'ven' ? `<span data-tpdata>${esc(kv.fra)}</span> vil gerne være venner med dig i Kogebogen.`
-          : `<span data-tpdata>${esc(kv.fra)}</span> vil dele opskriften «<span data-tpdata>${esc(kv.opskrift || '')}</span>» med dig.`) : L.ude} Log ind, eller opret en konto, så kan du sige ja.</p>
-        <a class="knap hoved" data-tpid="ln-log-ind" href="#/log-ind">${ik('laasop')} Log ind eller opret konto</a>`;
-      return;
-    }
-    henter();
+    const L = LINK[art], ude = !Konto.aktiv(), tilb = Ikoner.tilbage(ude ? '#/log-ind' : '#/profil');
     let v;
-    try { v = await api('rpc/link_vis', { method: 'POST', body: { token } }); }
-    catch (e) { console.error(e); app.innerHTML = `${Ikoner.tilbage('#/profil')}<h2>${L.titel}</h2><p class="tekst">${ingenNet(e) ? 'Ingen forbindelse. Tjek nettet, og prøv igen.' : 'Linket virker ikke mere. Det kan være for gammelt eller allerede brugt. Bed om et nyt.'}</p>`; return; }
-    if (v.slags !== L.slags) { app.innerHTML = `${Ikoner.tilbage('#/profil')}<h2>${L.titel}</h2><p class="tekst">Linket er til noget andet. Bed om et nyt.</p>`; return; }
-    const fra = `<span data-tpdata>${esc(v.fra ? v.fra.navn : 'En bruger')}</span>`;
-    app.innerHTML = `${Ikoner.tilbage('#/profil')}
-      <h2>${L.titel}</h2>
-      ${art === 'ven' ? `<p class="tekst">${fra} vil gerne være venner med dig.</p>
-          <p class="lille">Som venner kan I dele opskrifter med hinanden. I ser hinandens navn og ikon, ikke mail.</p>`
-        : `<p class="tekst">${fra} vil dele opskriften «<span data-tpdata>${esc(v.opskrift || '')}</span>» med dig.</p>
-          <p class="lille">Siger du ja, finder du den under Opskrifter, når du trykker på «Delt med mig». Linket virker kun én gang.</p>`}
-      <div class="rakke"><button class="knap annuller" type="button" data-tpid="ln-nej" data-h="linkNej">Nej tak</button>
-        <button class="knap hoved" type="button" data-tpid="ln-ja" data-h="linkJa" data-v="${esc(art)}:${esc(token)}">${ik('tjek')} Ja tak</button></div>`;
+    if (ude) {
+      lager.gem('ventendeLink', `#/${art}/${token}`);
+      v = await kortVis(token);
+      if (!v || v.slags !== L.slags) { app.innerHTML = tilb + Profil.linkDoed(L.titel); return; }
+      v = { fra: { navn: v.fra, ikon: 'person' }, opskrift: v.opskrift };
+    } else {
+      henter();
+      try { v = await api('rpc/link_vis', { method: 'POST', body: { token } }); }
+      catch (e) { console.error(e); app.innerHTML = tilb + Profil.linkDoed(L.titel, e); return; }
+      if (v.slags !== L.slags) { app.innerHTML = `${tilb}${Profil.forhaand('person', L.titel)}<p class="tekst">Linket er til noget andet. Bed om et nyt.</p>`; return; }
+    }
+    const fra = `<span data-tpdata>${esc(v.fra && v.fra.navn ? v.fra.navn : 'En bruger')}</span>`, ikon = v.fra && v.fra.ikon;
+    app.innerHTML = tilb + (art === 'ven'
+      ? `${Profil.forhaand(ikon, `${fra} vil være venner`, '', 'ln-top')}
+        <div class="kort glas" data-tpid="ln-om"><p class="lille">Venner kan dele opskrifter med hinanden. I ser hinandens navn og ikon, ikke mail, og kun det, I selv deler.</p></div>
+        ${Profil.linkSvar('Bliv venner', 'linkNej', 'linkJa', `ven:${token}`, 'ln')}`
+      : `<div class="kort glas delt-bar" data-tpid="ln-fra">${Profil.avatar(ikon)}<span>${fra} har delt en opskrift med dig</span></div>
+        <div class="lnd-hero" aria-hidden="true">${ik('gryde')}</div>
+        <h1 class="otitel" data-tpdata>${esc(v.opskrift || 'En opskrift')}</h1>
+        <p class="lille">Siger du ja, finder du den under Opskrifter, når du trykker på «Delt med mig». Linket virker kun én gang.</p>
+        ${Profil.linkSvar('Få opskriften', 'linkNej', 'linkJa', `del:${token}`, 'ln')}`);
   }
 
   // ---------- Arket «Hvem kan se den?» (valg 20, kun ejeren) ----------
@@ -403,7 +401,7 @@ const Deling = (() => {
       const a = el.closest('#ark'), g = await a._gem(el);
       if (g.ok) { if (g.aendret) toast('Dine valg er gemt'); givArk(a.dataset.opskrift); }
     },
-    linkNej() { location.hash = '#/profil'; },
+    linkNej() { lager.fjern('ventendeLink'); location.hash = '#/profil'; },
     async linkJa(el) {
       const [art, token] = el.dataset.v.split(':'); el.disabled = true;
       try {

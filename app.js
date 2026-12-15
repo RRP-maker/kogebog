@@ -539,6 +539,7 @@ function opdaterTf() {
 new MutationObserver(opdaterTf).observe(app, { childList: true, subtree: true });
 const FANER = new Set(['#/opskrifter', '#/tips', '#/forslag/madplan', '#/profil']); // menuens faner: skift mellem dem er hyppige og står på samme niveau, så kun en kort fade, ingen sidebevægelse
 const UD_MS = { samme: 70, andet: 90 }; // det gamle toner ud (samme tal som --ud-tid i style.css)
+const UDEN_BJAELKE = new Set(['log-ind', 'opret-konto', 'konto', 'invitation', 'ven', 'del', 'samtykke']);
 async function route() {
   if (/^#\/(forslag|hjemme)\/?$/.test(location.hash)) { location.replace('#/forslag/madplan'); return; } // «Hvad kan jeg lave?» er fjernet: ingredienserne står nu i madplanen
   if (/^#\/mere\/?$/.test(location.hash)) { location.replace('#/profil/indstillinger'); return; } // Indstillinger ligger nu under Profil
@@ -569,6 +570,7 @@ async function route() {
   const vis = async (medVT) => {
   foerste = false; indKlar = !bliv && !medVT;
   window.scrollTo(0, 0);
+  document.body.classList.toggle('uden-bjaelke', UDEN_BJAELKE.has(a)); // Sider E: log ind, opret konto, statussiden og links har hverken bjælke eller Grydelil
   document.body.dataset.side = c === 'lav' ? 'lav' : a === 'profil' && b === 'indstillinger' ? 'mere' : (a || 'forside'); // Indstillinger beholder sit gamle sidenavn, så Designers ids og Hjælperens mål passer
   // Navigationen viser, hvor man er
   const sted = a === 'forslag' && b === 'madplan' ? 'madplan' : ({ opskrifter: 'opskrifter', opdater: 'opskrifter', import: 'opskrifter', tips: 'tips', tipsimport: 'tips', mere: 'profil', vaerksted: 'profil', profil: 'profil', invitation: 'profil', ven: 'profil', samtykke: 'profil', konto: 'profil', del: 'opskrifter', 'log-ind': 'profil', 'opret-konto': 'profil', om: 'profil' })[a] || 'forside';

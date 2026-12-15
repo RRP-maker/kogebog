@@ -8,15 +8,15 @@ const Konti = (() => {
   let T = {}; // forløbet: { id, mail }
 
   // ---------- Fejl ----------
-  const fejlBoks = '<p class="fejlboks" id="ko-fejl" role="alert" hidden></p>';
+  const fejlBoks = '<p class="fejlboks" id="ko-fejl" role="alert" tabindex="-1" hidden></p>';
   const nulstilFejl = () => {
     const b = $('#ko-fejl'); if (b) { b.hidden = true; b.textContent = ''; }
     document.querySelectorAll('#app [aria-invalid]').forEach(f => { f.removeAttribute('aria-invalid'); f.setAttribute('aria-describedby', f.dataset.hint || ''); });
   };
-  const visFejl = (felt, tekst) => {
+  const visFejl = (felt, tekst, fokus = true) => {
     const b = $('#ko-fejl'); b.textContent = tekst; b.hidden = false;
     if (!felt) return b.focus();
-    felt.setAttribute('aria-invalid', 'true'); felt.setAttribute('aria-describedby', ['ko-fejl', felt.dataset.hint].filter(Boolean).join(' ')); felt.focus();
+    felt.setAttribute('aria-invalid', 'true'); felt.setAttribute('aria-describedby', ['ko-fejl', felt.dataset.hint].filter(Boolean).join(' ')); if (fokus) felt.focus();
   };
   const tekstAf = e => e instanceof Konto.KontoFejl ? e.message : ingenNet(e) ? 'Ingen forbindelse. Tjek nettet, og prøv igen.' : 'Det virkede ikke. Prøv igen om lidt.';
   const MAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -53,28 +53,30 @@ const Konti = (() => {
     const kendt = T.id && Konto.konti().find(k => k.id === T.id);
     const andre = Konto.konti().filter(k => k.fornyelse && k.id !== Konto.aktivId());
     const ude = !Konto.aktivId(); // ingen aktiv konto: kogebogen kan ikke ses uden login (profiler fase 7)
+    // Log ind B (Sider E, 2.60.0): en velkomst og ét kort med Google, mail og adgangskode
     app.innerHTML = `${Ikoner.tilbage(ude && !Konto.konti().length ? null : '#/profil/konti')}
-      <h2 data-tpdata>${kendt ? 'Log ind som ' + esc(kendt.navn || 'kontoen') : 'Log ind eller opret konto'}</h2>
-      ${ude && !kendt ? '<p class="tekst" id="ko-kun-inviterede">Kogebogen kræver en konto.</p>' : ''}
-      ${kendt && kendt.beskyttet ? '<p class="lille">Kontoen er beskyttet, så du skal logge ind for at bruge den.</p>' : ''}
+      <div class="forhaand" data-tpid="ko-velkomst">${kendt ? Profil.avatar(kendt.ikon, ' xl') : `<span class="velk-ikon" aria-hidden="true">${ik('gryde')}</span>`}
+        <h1 class="fh-t" data-tpid="ko-velkomst-t">${kendt ? 'Log ind som <span data-tpdata>' + esc(kendt.navn || 'kontoen') + '</span>' : 'Hvad skal vi lave?'}</h1>
+        <p class="lille" id="ko-kun-inviterede">${kendt && kendt.beskyttet ? 'Kontoen er beskyttet, så du skal logge ind for at bruge den.' : 'Opskrifter, tips og madplan for hele husstanden.'}</p></div>
       ${fejlBoks}
-      <button type="button" class="knap" id="ko-google" data-tpid="ko-google">Fortsæt med Google</button>
-      <p class="lille" id="ko-ny">Eller brug din mail. Er du ny, laver vi din konto.</p>
-      <form id="ko-form" novalidate>
-        <label for="ko-mail" class="lille">Mail</label>
-        <input id="ko-mail" class="felt felt-m" type="email" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" enterkeyhint="send" value="${esc(T.mail || '')}">
-        <button type="submit" class="knap hoved" data-tpid="ko-send-kode">${ik('tjek')} Send en kode til mailen</button>
-        <button type="button" class="knap" id="ko-til-adg" data-tpid="ko-til-adgangskode">${ik('laas')} Brug adgangskode i stedet</button>
-      </form>
+      <div class="kort glas login-k" data-tpid="ko-login">
+        <h2>${kendt ? 'Log ind' : 'Kom i gang'}</h2>
+        <button type="button" class="knap tilpas bred" id="ko-google" data-tpid="ko-google">Fortsæt med Google</button>
+        <form id="ko-form" novalidate>
+          <label for="ko-mail">Eller skriv din mail</label>
+          <small id="ko-ny">Er du ny, laver vi din konto.</small>
+          <input id="ko-mail" class="felt felt-m" type="email" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" enterkeyhint="send" value="${esc(T.mail || '')}" data-hint="ko-ny" aria-describedby="ko-ny">
+          <button type="submit" class="knap hoved bred" data-tpid="ko-send-kode">Send en kode</button>
+          <button type="button" class="link midt-l" id="ko-til-adg" data-tpid="ko-til-adgangskode">Brug adgangskode</button>
+        </form></div>
       ${privatliv}
       ${andre.length ? `<h2>Konti på denne enhed</h2>
         <div class="rakke">${andre.map(k => `<button type="button" class="knap" data-h="kontoSkift" data-v="${esc(k.id)}" data-tpid="ko-skift">Skift til <span data-tpdata>${esc(k.navn || 'kontoen')}</span></button>`).join('')}</div>` : ''}`;
     // Er tilmeldingen ikke åben for alle (fase 9), står det her
     api('rpc/tilmelding_aaben', { method: 'POST', body: {} }).then(aaben => {
       if (aaben) return;
-      const t = $('#ko-kun-inviterede'), n = $('#ko-ny');
-      if (t) t.textContent = 'Kogebogen kræver en konto. Lige nu kan kun dem, der har fået en invitation, lave en ny.';
-      if (n) n.textContent = 'Eller brug din mail. Er du ny, laver vi din konto, hvis du har en invitation.';
+      const n = $('#ko-ny');
+      if (n) n.textContent = 'Er du ny, laver vi din konto, hvis du har en invitation.';
     }).catch(() => {});
     const mail = $('#ko-mail');
     const tjek = () => {
@@ -173,40 +175,15 @@ const Konti = (() => {
   // ---------- Log ind ----------
   function logInd(id) { T = { id: id || null }; mailTrin(); }
 
-  // ---------- Opret konto: alder, mail, kode eller adgangskode, navn ----------
-  // En ny konto (efter koden eller Google): alder, adgangskode (kun med mail) og navn
+  // ---------- Opret konto (Sider E, 2.60.0): navn C (navn, brugernavn, ikon og alder), adgangskode A (kun med mail), børn B ----------
+  // Svarene gemmes på enheden en time (ALDER), så de ikke skal gives igen efter en genindlæsning. Kontoen oprettes først på sidste trin.
   function opret(trin) {
     const k = Konto.aktiv();
     if (trin === 'boern') return boernSide();
     if (!k) return location.replace('#/log-ind');
     if (k.navn) return location.replace('#/');
-    if (!trin) return alderTrin(k);
-    if (!svaret()) return location.replace('#/opret-konto');
-    if (trin === 'adgangskode') return nyAdgangskodeTrin(k);
+    if (trin === 'adgangskode' && svaret() && k.maade === 'email') return nyAdgangskodeTrin(k);
     navnTrin(k);
-  }
-
-  // Spørgsmålet kommer lige efter koden. Et barn under 15 får en låst konto, til en forælder siger ja (fase 11). Er børnekonti ikke åbne, slettes den igen (valg 8 og 14)
-  function alderTrin(k) {
-    app.innerHTML = `${Ikoner.tilbage(null)}
-      <h2>Ny konto</h2>
-      ${fejlBoks}
-      <form id="ko-form" novalidate>
-        <fieldset class="kilde-valg" data-tpid="ko-alder"><legend>Er du under 15 år?</legend>
-          <div class="valgrakke">
-            <label><input type="radio" name="alder" value="ja"> <span>Ja</span></label>
-            <label><input type="radio" name="alder" value="nej"> <span>Nej</span></label>
-          </div></fieldset>
-        <p class="lille">Vi spørger, fordi børn under 15 år skal have lov af en forælder.</p>
-        <button type="submit" class="knap hoved" data-tpid="ko-fortsaet">Fortsæt</button>
-      </form>`;
-    $('#ko-form').addEventListener('submit', e => {
-      e.preventDefault(); nulstilFejl();
-      const v = ($('#ko-form input[name=alder]:checked') || {}).value;
-      if (!v) return visFejl($('#ko-form input[name=alder]'), 'Vælg Ja eller Nej.');
-      lager.gem(ALDER, { t: Date.now(), barn: v === 'ja' });
-      location.hash = k.maade === 'email' ? '#/opret-konto/adgangskode' : '#/opret-konto/navn';
-    });
   }
 
   // Den nye konto slettes (kun en konto uden profil kan det) og logges ud på enheden
@@ -222,69 +199,130 @@ const Konti = (() => {
       <a class="knap" data-tpid="ko-til-forsiden" href="#/">${ik('hus')} Til forsiden</a>`;
   }
 
-  function nyAdgangskodeTrin(k) {
+  // Profilen oprettes, og brugernavnet sættes bagefter (profil_opret kender det ikke)
+  async function opretProfil(k, s) {
+    try {
+      await api('rpc/profil_opret', { method: 'POST', body: { navn: s.navn, ikon: s.ikon, under_15: !!s.barn, vilkaar: s.barn ? null : Om.VERSION } });
+    } catch (err) {
+      if (/allerede en profil/.test(err.message)) return efterLogin();
+      if (/Børnekonti kommer snart/.test(err.message)) { lager.fjern(ALDER); await fortryd(k); return Konto.genstart('#/opret-konto/boern'); } // børnekonti er ikke åbne endnu
+      throw err;
+    }
+    let bnFejl = false;
+    if (s.bn) { try { await api(`profiler?id=eq.${enc(k.id)}`, { method: 'PATCH', body: { brugernavn: s.bn } }); } catch (e) { console.error(e); bnFejl = true; } }
+    Konto.gemProfil({ navn: s.navn, ikon: s.ikon }); lager.fjern(ALDER);
+    const bn = bnFejl ? ' Brugernavnet blev ikke gemt. Vælg det igen under Profil.' : '';
+    lager.gem('besked', (s.barn ? `Hej ${s.navn}. Nu skal en forælder sige ja.` : `Velkommen, ${s.navn}. Din konto er klar.`) + bn);
+    Konto.genstart(s.barn ? '#/konto' : '#/');
+    return new Promise(() => {});
+  }
+  const forbindelse = err => ingenNet(err) ? 'Ingen forbindelse. Tjek nettet, og prøv igen.' : 'Kontoen blev ikke oprettet. Prøv igen om lidt.';
+
+  // Navn C: viser øverst, hvordan andre ser dig, mens man skriver og vælger
+  function navnTrin(k) {
+    const s = lager.hent(ALDER, null) || {}, g = svaret() ? s : {};
+    const ikon0 = g.ikon || Profil.tilfaeldigtIkon();
     app.innerHTML = `${Ikoner.tilbage(null)}
-      <h2>Vælg en adgangskode</h2>
+      <div class="forhaand" data-tpid="ko-forhaand" aria-hidden="true"><span id="ko-fh-av">${Profil.avatar(ikon0, ' xl')}</span>
+        <b class="fh-t" id="ko-fh-navn" data-tpdata>${esc(g.navn || 'Dit navn')}</b><small id="ko-fh-bn" data-tpdata>Sådan ser andre dig</small></div>
+      <h1 class="sr">Ny konto</h1>
+      ${fejlBoks}
+      <form id="ko-form" novalidate>
+        <label for="ko-navn">Dit navn</label>
+        <small id="ko-navn-hint">Din husstand og dine venner ser navnet og ikonet. Du kan ændre dem senere.</small>
+        <input id="ko-navn" class="felt felt-m" type="text" autocomplete="nickname" autocapitalize="words" maxlength="40" enterkeyhint="next" value="${esc(g.navn || '')}" data-hint="ko-navn-hint" aria-describedby="ko-navn-hint">
+        <label for="ko-bn">Brugernavn (valgfrit)</label>
+        <small id="ko-bn-hint">Venner kan finde dig med det. 3-20 tegn: små bogstaver, tal, punktum og bundstreg.</small>
+        <input id="ko-bn" class="felt felt-m" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="21" placeholder="@" value="${g.bn ? '@' + esc(g.bn) : ''}" data-hint="ko-bn-hint" aria-describedby="ko-bn-hint">
+        ${Profil.ikonValg(ikon0)}
+        <fieldset class="seg-rod" data-tpid="ko-alder"><legend>Er du under 15 år?</legend>
+          <small id="ko-alder-hint">Vi spørger, fordi børn under 15 år skal have lov af en forælder.</small>
+          <div class="seg">
+            <label class="knap"><input type="radio" name="alder" value="ja" class="sr"${g.barn === true ? ' checked' : ''} aria-describedby="ko-alder-hint"><span>Ja</span></label>
+            <label class="knap"><input type="radio" name="alder" value="nej" class="sr"${g.barn === false ? ' checked' : ''} aria-describedby="ko-alder-hint"><span>Nej</span></label>
+          </div></fieldset>
+        <div id="ko-barn" hidden><details class="ko-privat" data-tpid="ko-boern-privat"><summary>Sådan bruger Kogebogen dine data</summary>${Om.BOERN}</details>
+          <p class="lille">Brug gerne kun dit fornavn. Bagefter skal en forælder sige ja, før du kan bruge Kogebogen.</p></div>
+        <p class="lille" id="ko-voksen" hidden>Når du opretter kontoen, accepterer du <button type="button" class="link" data-h="omArk" data-v="vilkaar">vilkårene</button>. Læs også <button type="button" class="link" data-h="omArk" data-v="privatliv">privatlivsteksten</button>.</p>
+        <button type="submit" class="knap hoved bred" data-tpid="ko-opret-profil">${k.maade === 'email' ? 'Det er mig ›' : 'Opret konto ›'}</button>
+      </form>
+      <button type="button" class="link midt-l" id="ko-fortryd" data-tpid="ko-fortryd">Fortryd, og slet den nye konto</button>`;
+    const form = $('#ko-form'), felt = $('#ko-navn'), bn = $('#ko-bn');
+    const bnNorm = () => bn.value.trim().replace(/^@/, '').toLowerCase();
+    const alder = () => { const v = (form.querySelector('input[name=alder]:checked') || {}).value; return v ? v === 'ja' : null; };
+    const forhaand = () => {
+      $('#ko-fh-navn').textContent = felt.value.trim() || 'Dit navn';
+      $('#ko-fh-bn').textContent = (bnNorm() ? '@' + bnNorm() + ' · ' : '') + 'Sådan ser andre dig';
+      const i = (form.querySelector('input[name=ikon]:checked') || {}).value; if (i) $('#ko-fh-av').innerHTML = Profil.avatar(i, ' xl');
+      const b = alder(); $('#ko-barn').hidden = b !== true; $('#ko-voksen').hidden = b !== false;
+    };
+    form.addEventListener('input', forhaand); form.addEventListener('change', forhaand); forhaand();
+    // Brugernavnet tjekkes, når feltet forlades (som under Profil, brugernavn_tjek)
+    const bnTjek = async () => { const v = bnNorm(); if (!v) return ''; try { return await api('rpc/brugernavn_tjek', { method: 'POST', body: { navn: v } }) || ''; } catch (e) { console.error(e); return ''; } };
+    bn.addEventListener('blur', async () => { const t = await bnTjek(); if (t) visFejl(bn, t, false); else if (bn.getAttribute('aria-invalid')) nulstilFejl(); });
+    form.addEventListener('submit', e => {
+      e.preventDefault(); nulstilFejl();
+      const navn = felt.value.trim().replace(/\s+/g, ' '), ikon = (form.querySelector('input[name=ikon]:checked') || {}).value, barn = alder();
+      if (!navn) return visFejl(felt, 'Skriv dit navn.');
+      if (navn.length > 40) return visFejl(felt, 'Navnet må højst have 40 tegn.');
+      if (!ikon) return visFejl(form.querySelector('input[name=ikon]'), 'Vælg et ikon.');
+      if (barn === null) return visFejl(form.querySelector('input[name=alder]'), 'Svar Ja eller Nej til, om du er under 15 år.');
+      travl(form.querySelector('[type=submit]'), async () => {
+        const t = await bnTjek(); if (t) return visFejl(bn, t);
+        const svar = { t: Date.now(), barn, navn, ikon, bn: bnNorm() || null };
+        lager.gem(ALDER, svar);
+        if (k.maade === 'email') { location.hash = '#/opret-konto/adgangskode'; return; }
+        try { await opretProfil(k, svar); } catch (err) { console.error(err); visFejl(felt, forbindelse(err)); }
+      });
+    });
+    $('#ko-fortryd').addEventListener('click', e => travl(e.currentTarget, async () => { lager.fjern(ALDER); await fortryd(k); Konto.genstart('#/'); }));
+  }
+
+  // Adgangskode A: ét felt med krav, der tjekkes undervejs. Man kan springe over og bruge kode på mail.
+  // Længde frem for regler om tegn, og ikke en af de mest brugte (NIST SP 800-63B). Listen er kort og fanger kun de værste.
+  const MEST_BRUGTE = ['1234567890', '0123456789', '9876543210', '1234567891', '12345678910', '123456789a', 'a123456789', '1111111111', '0000000000', 'aaaaaaaaaa',
+    'qwertyuiop', 'qwertyuiopå', 'asdfghjkl', 'asdfghjklæø', 'zxcvbnm123', '1q2w3e4r5t', '1qaz2wsx3edc', 'qwerty1234', 'qwerty12345', '1234qwerty', 'abcdefghij', 'abcd123456',
+    'password12', 'password123', 'password1!', 'passw0rd12', 'iloveyou12', 'adgangskode', 'adgangskode1', 'adgangskode123', 'kodeord123', 'kodeordet1', 'hemmelighed', 'kogebogen1', 'kogebog123', 'kogebogen123', 'danmark123', 'sommer2026', 'vinter2026', 'kagemand123'];
+  const ADG_MIN = 10;
+  function nyAdgangskodeTrin(k) {
+    const s = lager.hent(ALDER, null) || {};
+    app.innerHTML = `${Ikoner.tilbage('#/opret-konto')}
+      <div class="mini-mig" data-tpid="ko-mini-mig">${Profil.avatar(s.ikon)}<span data-tpdata>${esc(s.navn || '')}${s.bn ? ' · @' + esc(s.bn) : ''}</span></div>
+      <h1>Vælg en adgangskode</h1>
+      <p class="lille">Så kan du logge ind uden at vente på en kode i mailen.</p>
       ${fejlBoks}
       <form id="ko-form" novalidate>
         <input type="email" autocomplete="username" value="${esc(T.mail || '')}" hidden>
-        <label for="ko-adgk" class="lille">Adgangskode</label>
-        <p class="lille" id="ko-adgk-hint">Mindst 8 tegn. Flere ord i træk er lette at huske, fx «gryde sol cykel kage». Du kan altid logge ind med en kode på mail i stedet.</p>
-        <input id="ko-adgk" class="felt felt-m" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" enterkeyhint="go" data-hint="ko-adgk-hint" aria-describedby="ko-adgk-hint">
-        <label class="skift"><input type="checkbox" id="ko-vis"> <span>Vis adgangskoden</span></label>
-        <button type="submit" class="knap hoved" data-tpid="ko-adg-ok">${ik('tjek')} Fortsæt</button>
-      </form>`;
-    const felt = $('#ko-adgk'), form = $('#ko-form');
-    felt.focus();
-    $('#ko-vis').addEventListener('change', e => { felt.type = e.target.checked ? 'text' : 'password'; });
-    form.addEventListener('submit', e => {
-      e.preventDefault(); nulstilFejl();
-      if (!felt.value) return visFejl(felt, 'Vælg en adgangskode.');
-      if (felt.value.length < 8) return visFejl(felt, 'Adgangskoden skal have mindst 8 tegn.');
-      travl(form.querySelector('[type=submit]'), async () => {
-        try { await Konto.vaelgAdgangskode(felt.value); location.hash = '#/opret-konto/navn'; }
-        catch (err) { console.error(err); visFejl(felt, tekstAf(err)); }
-      });
-    });
-  }
-
-  function navnTrin(k) {
-    const barn = (svaret() || {}).barn;
-    app.innerHTML = `${Ikoner.tilbage(null)}
-      <h2>Navn og ikon</h2>
-      ${fejlBoks}
-      <form id="ko-form" novalidate>
-        <label for="ko-navn" class="lille">Navn</label>
-        <p class="lille" id="ko-navn-hint">${barn ? 'Brug gerne kun dit fornavn. ' : ''}Din husstand og dine venner ser navnet og ikonet. Du kan ændre dem senere.</p>
-        <input id="ko-navn" class="felt felt-m" type="text" autocomplete="nickname" autocapitalize="words" maxlength="40" enterkeyhint="done" data-hint="ko-navn-hint" aria-describedby="ko-navn-hint">
-        ${Profil.ikonValg(Profil.tilfaeldigtIkon())}
-        ${barn ? `<details class="ko-privat" data-tpid="ko-boern-privat" open><summary>Sådan bruger Kogebogen dine data</summary>${Om.BOERN}</details>
-          <p class="lille">Bagefter skal en forælder sige ja, før du kan bruge Kogebogen.</p>`
-        : '<p class="lille">Når du opretter profilen, accepterer du <button type="button" class="link" data-h="omArk" data-v="vilkaar">vilkårene</button>. Læs også <button type="button" class="link" data-h="omArk" data-v="privatliv">privatlivsteksten</button>.</p>'}
-        <button type="submit" class="knap gem" data-tpid="ko-opret-profil">${ik('tjek')} Opret profil</button>
+        <label for="ko-adgk">Adgangskode</label>
+        <div class="pw-r"><input id="ko-adgk" class="felt felt-m" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" enterkeyhint="go" data-hint="ko-krav" aria-describedby="ko-krav">
+          <button type="button" class="knap mini" id="ko-vis" aria-pressed="false" aria-label="Vis adgangskoden">Vis</button></div>
+        <ul class="krav" id="ko-krav" data-tpid="ko-krav"><li data-k="laengde">${ik('tjek')}<span>Mindst ${ADG_MIN} tegn</span></li><li data-k="brugt">${ik('tjek')}<span>Ikke en af de mest brugte</span></li></ul>
+        <p class="lille">Tip: tre-fire ord i træk er lette at huske og svære at gætte, fx «gryde sol cykel kage».</p>
+        <button type="submit" class="knap hoved bred" data-tpid="ko-adg-ok">Opret konto ›</button>
       </form>
-      <button type="button" class="knap annuller" id="ko-fortryd" data-tpid="ko-fortryd">Fortryd, og slet den nye konto</button>`;
-    const felt = $('#ko-navn'), form = $('#ko-form');
-    felt.focus();
+      <button type="button" class="link midt-l" id="ko-spring" data-tpid="ko-spring">Spring over. Jeg bruger kode på mail</button>`;
+    const felt = $('#ko-adgk'), form = $('#ko-form'), vis = $('#ko-vis');
+    const krav = v => ({ laengde: v.length >= ADG_MIN, brugt: !!v && !MEST_BRUGTE.includes(v.toLowerCase()) && !/^(.)\1+$/.test(v) && v.toLowerCase() !== String(T.mail || '').toLowerCase() });
+    const opdater = () => { const r = krav(felt.value); form.querySelectorAll('.krav li').forEach(li => li.classList.toggle('opfyldt', r[li.dataset.k])); };
+    felt.addEventListener('input', opdater);
+    vis.addEventListener('click', () => { const v = felt.type === 'password'; felt.type = v ? 'text' : 'password'; vis.textContent = v ? 'Skjul' : 'Vis'; vis.setAttribute('aria-pressed', v); vis.setAttribute('aria-label', v ? 'Skjul adgangskoden' : 'Vis adgangskoden'); });
+    const opret = async () => { try { await opretProfil(k, s); } catch (err) { console.error(err); visFejl(null, forbindelse(err)); } };
     form.addEventListener('submit', e => {
       e.preventDefault(); nulstilFejl();
-      const navn = felt.value.trim().replace(/\s+/g, ' '), ikon = (form.querySelector('input[name=ikon]:checked') || {}).value;
-      if (!navn) return visFejl(felt, 'Skriv dit navn.');
-      if (!ikon) return visFejl(form.querySelector('input[name=ikon]'), 'Vælg et ikon.');
-      if (navn.length > 40) return visFejl(felt, 'Navnet må højst have 40 tegn.');
+      const r = krav(felt.value);
+      if (!felt.value) return visFejl(felt, 'Vælg en adgangskode, eller tryk «Spring over».');
+      if (!r.laengde) return visFejl(felt, `Adgangskoden skal have mindst ${ADG_MIN} tegn.`);
+      if (!r.brugt) return visFejl(felt, 'Den adgangskode bruger mange. Vælg en anden, fx tre-fire ord i træk.');
       travl(form.querySelector('[type=submit]'), async () => {
-        try {
-          await api('rpc/profil_opret', { method: 'POST', body: { navn, ikon, under_15: !!barn, vilkaar: barn ? null : Om.VERSION } });
-          Konto.gemProfil({ navn, ikon }); lager.fjern(ALDER);
-          lager.gem('besked', barn ? `Hej ${navn}. Nu skal en forælder sige ja.` : `Velkommen, ${navn}. Din konto er klar.`); Konto.genstart('#/');
-        } catch (err) {
-          if (/allerede en profil/.test(err.message)) return efterLogin();
-          if (/Børnekonti kommer snart/.test(err.message)) { lager.fjern(ALDER); await fortryd(k); return Konto.genstart('#/opret-konto/boern'); } // børnekonti er ikke åbne endnu
-          console.error(err); visFejl(felt, ingenNet(err) ? 'Ingen forbindelse. Tjek nettet, og prøv igen.' : 'Profilen blev ikke oprettet. Prøv igen om lidt.');
+        if (!T.adgOk) { // vælges kun én gang, også hvis profilen skal prøves igen
+          try { await Konto.vaelgAdgangskode(felt.value); T.adgOk = true; }
+          catch (err) { console.error(err); return visFejl(felt, tekstAf(err)); }
         }
+        await opret();
       });
     });
-    $('#ko-fortryd').addEventListener('click', e => travl(e.currentTarget, async () => { await fortryd(k); Konto.genstart('#/'); }));
+    $('#ko-spring').addEventListener('click', e => travl(e.currentTarget, opret));
+    felt.focus();
   }
 
   // ---------- Konti på denne enhed (sidekort: #/profil/konti) ----------

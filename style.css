@@ -1546,7 +1546,7 @@ input[type=range]:disabled { opacity: .5; cursor: default; }
 .pr-link-t small { display: inline; margin-left: 8px; color: var(--blyant); font-size: 17px; }
 .pr-medlemmer { gap: 0; }
 .ikonvalg-rod { display: flex; flex-direction: column; margin: var(--m) 0 var(--pt); }
-.ikonvalg { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; padding: 3px; }
+.ikonvalg { display: grid; grid-template-columns: repeat(auto-fill, 72px); gap: 8px; padding: 0; } /* faste spor à 72 + 8 px, så ikonerne står på gitteret (Sider E) */
 .ikonvalg label { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 64px; box-sizing: border-box; border: 2px solid transparent; border-radius: var(--r-16); cursor: pointer; }
 .ikonvalg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .ikonvalg .ikonvalg-i { display: inline-flex; width: 32px; height: 32px; color: var(--blaek); line-height: 0; }
@@ -2080,3 +2080,58 @@ button.pr-rk { width: 100%; background: none; border: 0; padding: 0; font: inher
 .knap.bred { display: flex; width: 100%; justify-content: center; box-sizing: border-box; }
 .kort.konto { display: flex; flex-direction: column; }
 .kort.konto .lille { margin: 0; }
+
+/* Sider E (2.60.0): uden bjælke. Log ind, Opret konto, Spærret konto og landingssiderne (invitation, venne-link, delt opskrift og samtykke) */
+body.uden-bjaelke { --nav-b: 0px; --nav-l: 0px; }
+body.uden-bjaelke :is(#nav, #hjaelper, #hjaelper-vis) { display: none; }
+.forhaand { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.forhaand .fh-t { top: 0; margin: 0; font: 29px/32px var(--hoved); font-weight: 400; overflow-wrap: anywhere; }
+.forhaand > small, .forhaand > .lille { margin: 0; font-size: 17px; line-height: 32px; color: var(--blyant); }
+.avatar.mini.xl { width: 96px; height: 96px; border-width: 3px; }
+.avatar.mini.xl .ikon { width: 56px; height: 56px; }
+.velk-ikon { display: grid; place-items: center; width: 96px; height: 96px; }
+.velk-ikon .ikon { width: 80px; height: 80px; }
+.kort.login-k { display: flex; flex-direction: column; }
+.kort.login-k form { display: flex; flex-direction: column; }
+.link.midt-l { display: flex; align-items: center; justify-content: center; align-self: stretch; width: 100%; min-height: var(--tryk-min); box-sizing: border-box; text-align: center; } /* hele rækken, så venstre kant står på gitteret */
+/* Ja/Nej som to faner (Opret konto, samtykke). Radioerne er skjulte (.sr), og hele fanen kan trykkes. */
+.seg-rod { border: 0; margin: 0; padding: 0; min-width: 0; }
+.seg-rod > legend { padding: 0; }
+.seg { display: grid; grid-template-columns: round(down, 50%, 8px) minmax(0, 1fr); gap: 0; padding: 0; height: var(--knap-h); box-sizing: border-box; overflow: hidden; border-radius: var(--r-pille); background: var(--glas); box-shadow: inset 0 0 0 1px var(--glaskant); } /* rammen er en skygge, så fanerne står på trin */
+.seg label.knap { position: relative; height: var(--knap-h); padding: 0; background: none; border: 0; box-shadow: none; justify-content: center; display: grid; place-items: center; min-width: 0; border-radius: var(--r-pille); font-size: 20px; cursor: pointer; color: var(--blaek); }
+.seg label:has(input:checked) { background: var(--valgt); }
+.seg label > span { color: var(--blaek); line-height: 32px; }
+.seg label:has(input:checked) > span { color: var(--paa-valgt); }
+.seg label:has(input:focus-visible) { outline: 3px solid var(--gryde); outline-offset: -4px; }
+.seg label:has(input:checked) { box-shadow: inset 0 0 0 4px var(--glas); } /* den valgte fane som en pille inde i rammen */
+/* Adgangskode A */
+.mini-mig { display: flex; align-items: center; gap: var(--afs-1); font-size: 17px; line-height: 24px; color: var(--blyant); }
+.mini-mig > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.pw-r { display: flex; align-items: center; gap: var(--afs-1); }
+.pw-r > input { flex: 1; min-width: 0; }
+.pw-r > .knap.mini { flex: none; min-width: 80px; justify-content: center; }
+.krav { list-style: none; margin: 0; padding: 0; }
+.krav li { display: flex; align-items: center; gap: var(--afs-1); min-height: 32px; font-size: 17px; line-height: 32px; color: var(--blyant); }
+.krav .ikon { flex: none; width: 24px; height: 24px; --i1: none; opacity: .35; }
+.krav li.opfyldt { color: var(--blaek); }
+.krav li.opfyldt .ikon { opacity: 1; color: var(--tp-groen); }
+/* Børn B: tre trin (samme byggeklods som beskederne: .besk-top og .besk-t) */
+.kort.trin3 { list-style: none; margin: 0; display: flex; flex-direction: column; gap: var(--afs-2); }
+.trin3 > li { display: flex; flex-direction: column; }
+.trin3 .nr.hik { border-radius: 50%; background: none; border: 2px solid var(--rude-kant); font: 24px/1 var(--hoved); color: var(--blyant); }
+.trin3 .nr .ikon { width: 28px; height: 28px; --i1: none; }
+.trin3 .gjort .nr.hik { background: var(--gem); border-color: var(--gem-kant); color: var(--paa-gem); }
+.trin3 .nu .nr.hik { border-color: var(--hovedhandling-kant); color: var(--blaek); }
+.trin3 > li:not(.gjort):not(.nu) .besk-t { color: var(--blyant); }
+/* Spærret konto */
+.venter-ill { position: relative; display: grid; place-items: center; width: 128px; height: 128px; margin-inline: auto; border-radius: 50%; background: color-mix(in srgb, var(--ik-mynte) 40%, transparent); }
+.venter-ill > .ikon { width: 80px; height: 80px; }
+.venter-ill .ur-p { position: absolute; right: 0; bottom: 0; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--glas); border: 1px solid var(--glaskant); }
+.venter-ill .ur-p .ikon { width: 32px; height: 32px; }
+/* Delt opskrift */
+.kort.delt-bar { display: flex; align-items: center; gap: var(--afs-1); font-size: 17px; line-height: 24px; }
+.lnd-hero { display: grid; place-items: center; height: 160px; border-radius: var(--kort-r); background: color-mix(in srgb, var(--kat-hovedret, var(--ik-smoer)) 55%, transparent); border: 1px solid var(--glaskant); }
+.lnd-hero .ikon { width: 80px; height: 80px; }
+.otitel { overflow-wrap: anywhere; }
+/* Samtykke: måned og år side om side */
+.to-felt, .to-felt .felt-g { display: contents; } /* måned og år under hinanden: side om side kan de ikke stå på gitteret ved alle bredder */

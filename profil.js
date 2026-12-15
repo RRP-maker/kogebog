@@ -228,6 +228,14 @@ const Profil = (() => {
   // Byggeklodser til Sider C (Husstande, Beskeder, Venner og Børn): et lille ikon i en farvet flise, en rund avatar og en stak af avatarer
   const avatar = (ikon, kl = '') => `<span class="avatar mini${kl}" aria-hidden="true">${ik(ikon || 'person')}</span>`;
   const hik = (ikon, bf, kl = '') => `<span class="hik${kl}" style="--bf:var(${bf})" aria-hidden="true">${ik(ikon)}</span>`;
+  // Toppen på siderne uden bjælke (Sider E): et stort ikon, en overskrift og en linje under
+  const forhaand = (ikon, titel, under = '', tpid = 'forhaand') => `<div class="forhaand" data-tpid="${tpid}">${avatar(ikon, ' xl')}<h1 class="fh-t">${titel}</h1>${under ? `<p class="lille">${under}</p>` : ''}</div>`;
+  // Svarknapperne under et link: Nej tak og ja. Uden login går ja til log ind, og linket huskes (ventendeLink).
+  const linkSvar = (ja, nejH, jaH, v, tpid) => Konto.aktiv()
+    ? `<div class="to-knap" data-tpid="${tpid}"><button type="button" class="knap" data-tpid="${tpid}-nej" data-h="${nejH}">Nej tak</button><button type="button" class="knap gem" data-tpid="${tpid}-ja" data-h="${jaH}" data-v="${esc(v)}">${ja}</button></div>`
+    : `<div class="to-knap" data-tpid="${tpid}"><button type="button" class="knap" data-tpid="${tpid}-nej" data-h="linkGlem">Nej tak</button><a class="knap gem" data-tpid="${tpid}-ja" href="#/log-ind">${ja}</a></div>
+      <p class="lille midt">Du logger ind først. Har du ingen konto, kan du oprette en.</p>`;
+  const linkDoed = (titel, e) => `${forhaand('person', titel)}<p class="tekst">${e && ingenNet(e) ? 'Ingen forbindelse. Tjek nettet, og prøv igen.' : 'Linket virker ikke mere. Det kan være for gammelt eller allerede brugt. Bed om et nyt.'}</p>`;
   const stak = ms => `<span class="stak-av" aria-hidden="true">${ms.slice(0, 3).map(m => avatar(m.ikon)).join('')}</span>`;
   function navneTekst(h) { // «Dig, Mette og Ida» eller «Dig, Far og 2 andre»
     const n = h.medlemmer.filter(m => m.godkendt).map(m => m.id === mig() ? 'Dig' : m.navn).sort((a, b) => (b === 'Dig') - (a === 'Dig'));
@@ -427,34 +435,27 @@ const Profil = (() => {
         <p class="lille">Kogebogen er stadig lukket for nye konti. Den, du inviterer, skal også have en invitation fra Rasmus for at kunne oprette sig.</p>` });
   }
 
-  // ---------- Invitationen (#/invitation/<token>) ----------
+  // ---------- Invitationen (#/invitation/<token>), A: husstanden og svar ----------
   // Før man er logget ind, viser link_kort kun afsenderens navn og husstandens navn (for et gyldigt link). Linket huskes til efter log ind.
   async function invitation(token) {
+    let v;
     if (!Konto.aktiv()) {
       lager.gem('ventendeLink', token);
-      const kv = await api('rpc/link_kort', { method: 'POST', body: { token } }).catch(() => null);
-      app.innerHTML = `${Ikoner.tilbage('#/')}
-        <h2>Du er inviteret</h2>
-        <p class="tekst">${kv && kv.fra ? `<span data-tpdata>${esc(kv.fra)}</span> inviterer dig til husstanden <span data-tpdata>${esc(kv.husstand || '')}</span>.` : 'Nogen har inviteret dig til en husstand i Kogebogen.'} Log ind, eller opret en konto, så kan du sige ja.</p>
-        <a class="knap hoved" data-tpid="inv-log-ind" href="#/log-ind">${ik('laasop')} Log ind eller opret konto</a>`;
-      return;
+      v = await api('rpc/link_kort', { method: 'POST', body: { token } }).catch(() => null);
+      if (!v || v.slags !== 'husstand') { app.innerHTML = `${Ikoner.tilbage('#/log-ind')}${linkDoed('Invitationen')}`; return; }
+      v = { fra: { navn: v.fra, ikon: 'person' }, husstand: v.husstand };
+    } else {
+      henter();
+      try { v = await api('rpc/link_vis', { method: 'POST', body: { token } }); }
+      catch (e) { console.error(e); app.innerHTML = `${Ikoner.tilbage('#/profil')}${linkDoed('Invitationen', e)}`; return; }
+      if (v.slags !== 'husstand') { app.innerHTML = `${Ikoner.tilbage('#/profil')}${forhaand('person', 'Invitationen')}<p class="tekst">Det her link er ikke en invitation til en husstand.</p>`; return; }
     }
-    henter();
-    let v;
-    try { v = await api('rpc/link_vis', { method: 'POST', body: { token } }); }
-    catch (e) {
-      console.error(e);
-      app.innerHTML = `${Ikoner.tilbage('#/profil')}<h2>Invitationen</h2><p class="tekst">${ingenNet(e) ? 'Ingen forbindelse. Tjek nettet, og prøv igen.' : 'Linket virker ikke mere. Det kan være for gammelt eller allerede brugt. Bed om et nyt.'}</p>`;
-      return;
-    }
-    if (v.slags !== 'husstand') { app.innerHTML = `${Ikoner.tilbage('#/profil')}<h2>Invitationen</h2><p class="tekst">Det her link er ikke en invitation til en husstand.</p>`; return; }
-    const fra = v.fra ? v.fra.navn : 'En bruger';
-    app.innerHTML = `${Ikoner.tilbage('#/profil')}
-      <h2>Du er inviteret</h2>
-      <p class="tekst"><span data-tpdata>${esc(fra)}</span> inviterer dig til husstanden <span data-tpdata>${esc(v.husstand || '')}</span>.</p>
-      <p class="lille">I en husstand deler I varer derhjemme, madplan og indkøb.</p>
-      <div class="rakke"><button class="knap annuller" type="button" data-tpid="inv-nej" data-h="invitationNej">Nej tak</button>
-        <button class="knap hoved" type="button" data-tpid="inv-ja" data-h="invitationJa" data-v="${esc(token)}">${ik('tjek')} Ja tak</button></div>`;
+    const fra = esc(v.fra ? v.fra.navn : 'En bruger');
+    app.innerHTML = `${Ikoner.tilbage(Konto.aktiv() ? '#/profil' : '#/log-ind')}
+      ${forhaand(v.fra && v.fra.ikon, `<span data-tpdata>${fra}</span> inviterer dig`, 'til husstanden', 'inv-top')}
+      <div class="kort huskort" style="--bf:var(--ik-mynte)" data-tpid="inv-hus"><div class="hk-top">${hik('hus', '--ik-mynte', ' stor')}<span class="hk-t"><strong class="hk-navn" data-tpdata>${esc(v.husstand || '')}</strong></span></div></div>
+      <p class="lille">I en husstand deler I opskrifter, tips, varer derhjemme, madplan og indkøb.</p>
+      ${linkSvar('Gå med', 'invitationNej', 'invitationJa', token, 'inv')}`;
   }
 
   Object.assign(H, {
@@ -483,7 +484,8 @@ const Profil = (() => {
       try { await api('rpc/medlem_fjern', { method: 'POST', body: { husstand: hid, profil: pid } }); toast(`${n} er fjernet`); await hentHusstande(); husstand(hid); }
       catch (e) { console.error(e); el.disabled = false; fejlbesked(ingenNet(e) ? 'Ingen forbindelse. Tjek nettet, og prøv igen.' : 'Medlemmet blev ikke fjernet. Prøv igen om lidt.'); }
     },
-    invitationNej() { location.hash = '#/profil'; },
+    invitationNej() { lager.fjern('ventendeLink'); location.hash = '#/profil'; },
+    linkGlem() { lager.fjern('ventendeLink'); location.hash = '#/log-ind'; },
     async invitationJa(el) {
       el.disabled = true;
       try {
@@ -497,7 +499,7 @@ const Profil = (() => {
   // Kontoens status (fase 11): et barn, der venter på en forælder, er på pause eller lige er fyldt 15, kan kun se sin egen statusside
   const spaerret = () => !!Konto.aktivId() && !!P.konto && P.konto.status !== 'aktiv';
   const erVoksen = () => !P.konto || !P.konto.voksen_fra;
-  return { start, klar, side, link, konto: () => P.konto, spaerret, erVoksen, husstande, husstand, forlad, invitation, avatar, hik, stak, venkort, besked, indAendret, navIkon, erUdvikler, husstandId, husstandFelt, favoritter, saetFavorit, erMin, ikonValg, tilfaeldigtIkon, indlaesNavne, maerkeTekst,
+  return { start, klar, side, link, forhaand, linkSvar, linkDoed, konto: () => P.konto, spaerret, erVoksen, husstande, husstand, forlad, invitation, avatar, hik, stak, venkort, besked, indAendret, navIkon, erUdvikler, husstandId, husstandFelt, favoritter, saetFavorit, erMin, ikonValg, tilfaeldigtIkon, indlaesNavne, maerkeTekst,
     flere, alle, viste, valgt, husNavn, erMedlem, alleHus: () => P.husstande, medlemmer, medlem, arbejdsHus, saetArbejdsHus, opskriftVises, kanRette, kanSlette, tipVises, husVaelger, mig,
     navn: () => P.navn || (Konto.aktiv() || {}).navn || '', navnPaa: id => navne[id] || '' };
 })();
