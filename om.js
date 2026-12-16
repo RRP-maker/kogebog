@@ -2,7 +2,7 @@
 // Teksterne er udkastet fra lovgivning §12, rettet til det, appen gør. Alle sider kan læses uden login (DSA art. 12, GDPR art. 13).
 // Ændres vilkår eller privatlivstekst væsentligt, så skift VERSION. Så skal alle voksne acceptere igen (tjekVilkaar).
 const Om = (() => {
-  const VERSION = '2026-12-01';
+  const VERSION = '2026-12-16'; // 16. dec.: Publicér (fase 13)
   const MAIL = 'Rasmusrefslund@outlook.dk';
   const mailLink = `<a href="mailto:${MAIL}" data-tpdata>${MAIL}</a>`;
   const ODS = 'https://digital-strategy.ec.europa.eu/en/policies/dsa-out-court-dispute-settlement';
@@ -16,6 +16,7 @@ const Om = (() => {
       <li>Kogebogen gemmer din mail, dit navn og ikon, dit brugernavn, hvis du vælger et, dine indstillinger og det, du laver: opskrifter, billeder, tips, varer, madplan og indkøb.</li>
       <li>Det bruges kun til, at appen virker for dig og dem, du deler med.</li>
       <li>Din husstand ser det, du deler med husstanden. Andre ser kun det, du selv deler med dem. Ingen ser din mail.</li>
+      <li>Publicerer du en opskrift, kan alle med linket læse den, også uden konto.</li>
       <li>Ingen reklamer, ingen sporing, intet salg af data. Data ligger hos Supabase i Sverige.</li>
       <li>Du kan hente dine data og slette din konto under Profil.</li>
     </ul>`;
@@ -32,6 +33,8 @@ const Om = (() => {
       <li>Hvornår du sidst brugte appen: så konti, ingen bruger, kan slettes. Hvilke måneder du har brugt appen, tælles til rapporten om aktive brugere. Kun antallet gemmes, når måneden er slut.</li>
       <li>Anmeldelser og klager: dit navn, din mail og det, du skriver, for at behandle dem og svare dig.</li>
       <li>Forslag til appens tips: Rasmus' svar til dig. Svaret slettes efter 90 dage.</li>
+      <li>Publicerede opskrifter: hvornår du publicerede, og om dit navn skal vises.</li>
+      <li>Gemte opskrifter: hvilke publicerede opskrifter du har gemt, så du kan finde dem og få besked, hvis de forsvinder.</li>
       <li>Invitationer til en husstand: hvem der inviterede hvem. De slettes, når der er svaret, eller efter 14 dage.</li>
       <li>Under 15 år: datoen for din 15-årsdag og hvem der gav samtykket og hvornår. Datoen slettes på dagen.</li>
       <li>Når Rasmus åbner en af dine opskrifter: hvornår, formålet og hans begrundelse, så du kan se det. Loggen slettes med din konto.</li>
@@ -43,6 +46,8 @@ const Om = (() => {
       <li>Husstanden: det, du deler med husstanden.</li>
       <li>Venner og bestemte personer: kun det, du deler med dem. Importerede opskrifter deles uden billedet fra kilden.</li>
       <li>Andre brugere: dit navn, brugernavn og ikon, kun hvis du selv har slået «Kan findes ved søgning» til. Det er slået fra fra start.</li>
+      <li>Alle med linket: en opskrift, du selv har publiceret, med dine egne billeder til den. Dit navn står på, medmindre du slår det fra. Den står ikke i lister eller søgninger. Du kan trække den tilbage når som helst, men det, andre har set eller gemt imens, kan ikke hentes tilbage. Børn under 15 og importerede opskrifter kan ikke publiceres. Giver du en publiceret opskrift videre, forbliver den publiceret uden navn, til den nye ejer vælger.</li>
+      <li>Har nogen gemt en af dine publicerede opskrifter, ser de kun titlen og opskriften, ikke hvem du er, medmindre dit navn står på.</li>
       <li>Et tip, du foreslår til alle: Rasmus ser det, når du har foreslået det. Godkender han det, ser alle det uden dit navn.</li>
       <li>Forældre: et barn under 15 års opskrifter, også de private.</li>
       <li>Anmelder du noget, ser Rasmus dit navn og din mail. Ejeren af det, du anmelder, ser dem ikke.</li>
@@ -69,7 +74,7 @@ const Om = (() => {
     <ol class="sl-liste">
       <li><strong>Hvem står bag?</strong> Rasmus Refslund Pedersen, ${mailLink}. Appen er gratis og drives uden firma.</li>
       <li><strong>Hvem må bruge den?</strong> Alle. Er du under 15 år, skal en forælder godkende din konto.</li>
-      <li><strong>Det må du dele:</strong> dine egne opskrifter, billeder og tips. Importerede opskrifter deles uden for husstanden uden billedet fra kilden.</li>
+      <li><strong>Det må du dele:</strong> dine egne opskrifter, billeder og tips. Importerede opskrifter deles uden for husstanden uden billedet fra kilden. Publicerer du en opskrift, skal tekst og billeder være dine egne.</li>
       <li><strong>Det må du ikke dele:</strong> andres billeder eller tekst uden lov, oplysninger om andre personer uden deres lov, og indhold, der krænker, truer, er farligt eller på anden måde ulovligt.</li>
       <li><strong>Dine tips til alle.</strong> Foreslår du et tip til appens tips, og godkender Rasmus det, må appen vise det til alle uden dit navn, rette det og beholde det, også hvis du sletter din konto. Skriv det med dine egne ord.</li>
       <li><strong>Anmeldelser.</strong> Ser du en opskrift eller et af appens tips, du mener er ulovligt eller bryder vilkårene, så tryk «Anmeld». Rasmus læser alle anmeldelser selv. Der bruges ingen automatik. Du får svar under Profil › Beskeder.</li>
@@ -104,6 +109,7 @@ const Om = (() => {
     <h3>Det bestemmer du og din forælder</h3>
     <ul class="sl-liste">
       <li>Du kan ikke dele uden for husstanden, få venner eller få opskrifter fra andre, før en voksen siger ja.</li>
+      <li>Du kan ikke publicere opskrifter, så alle kan se dem, før du fylder 15.</li>
       <li>Vil du med i en ny husstand, skal din forælder sige ja.</li>
       <li>Siger ingen forælder ja inden 30 dage, bliver din nye konto slettet igen.</li>
       <li>Din forælder kan sætte din konto på pause. Så bliver den slettet efter 30 dage. Du får en mail 7 dage før.</li>

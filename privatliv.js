@@ -66,6 +66,7 @@ Filen indeholder din mail. Gem den et sikkert sted.
     app.innerHTML = `${Ikoner.tilbage('#/profil/privatliv')}
       <h1>Hvem kan se hvad?</h1>
       <p class="tekst">Din husstand ser det, du deler med husstanden. Andre ser kun det, du selv deler med dem. Ingen ser din mail.</p>
+      <p class="tekst">Publicerer du en opskrift, kan alle med linket læse den, også uden konto. Den står ikke i lister eller søgninger.</p>
       <p class="lille">Læs mere i <a href="#/om/privatliv">privatlivsteksten</a>.</p>`;
   }
   function hentSide() {
@@ -205,8 +206,8 @@ Filen indeholder din mail. Gem den et sikkert sted.
   async function beskeder() {
     henter();
     const id = visning;
-    let t, m, v, ts, hi;
-    try { [t, m, v, ts, hi] = await Promise.all([tilbud(), Anmeld.hent(), Deling.hentVenner(), TipForslag.svar(), invitationer()]); }
+    let t, m, v, ts, hi, gm;
+    try { [t, m, v, ts, hi, gm] = await Promise.all([tilbud(), Anmeld.hent(), Deling.hentVenner(), TipForslag.svar(), invitationer(), Deling.gemte()]); }
     catch (e) {
       console.error(e);
       if (id === visning) app.innerHTML = `${Ikoner.tilbage('#/profil')}<h2>Beskeder</h2><p class="tekst">${ingenNet(e) ? 'Ingen forbindelse. Tjek nettet, og prøv igen.' : 'Beskederne kunne ikke hentes. Prøv igen om lidt.'}</p>`;
@@ -214,7 +215,7 @@ Filen indeholder din mail. Gem den et sikkert sted.
     }
     if (id !== visning) return;
     // Beskeder A: «Venter på dit svar» (venneanmodninger og tilbud om opskrifter, med svarknapper) og «Tidligere» (afgørelser, advarsler og svar)
-    const venter = v.til_mig.length + t.length + hi.length, tidligere = Anmeld.beskederHtml(m) + TipForslag.svarHtml(ts);
+    const venter = v.til_mig.length + t.length + hi.length, tidligere = Anmeld.beskederHtml(m) + TipForslag.svarHtml(ts) + gemtHtml(gm);
     const venKort = p => Profil.besked({ ikon: p.ikon, navn: esc(p.navn), tekst: 'Vil være venner med dig', tpid: 've-anmodning', tpinst: p.id,
       nej: `<button type="button" class="knap" data-h="venSvar" data-v="nej:${esc(p.id)}" aria-label="Nej tak til ${esc(p.navn)}">Nej tak</button>`,
       ja: `<button type="button" class="knap gem" data-h="venSvar" data-v="ja:${esc(p.id)}" aria-label="Ja tak til ${esc(p.navn)}">Ja tak</button>` });
@@ -235,6 +236,17 @@ Filen indeholder din mail. Gem den et sikkert sted.
       ${!venter && !tidligere.trim() ? '<p class="tomt">Ingen beskeder lige nu. Her kommer invitationer, venneanmodninger, tilbud om opskrifter og svar fra Rasmus.</p>' : ''}`;
   }
 
+  // Gemte publicerede opskrifter, der ikke er publiceret mere (fase 13): titlen, hvorfor og hvornår. Ved «fjernet» Rasmus' regel, uden navne.
+  const GEMT_GRUND = { privat: 'Ejeren har trukket den tilbage, så den ikke er publiceret mere.', slettet: 'Ejeren har slettet den.' };
+  function gemtHtml(gm) {
+    const ud = (gm || []).filter(g => g.forsvandt);
+    if (!ud.length) return '';
+    return `<h3>Gemte opskrifter, der er væk</h3>
+      <ul class="ko-liste">${ud.map(g => `<li data-tpid="pv-gemt" data-tpinst="${esc(g.id)}">
+        <p class="tekst">«<span data-tpdata>${esc(g.titel)}</span>» kan ikke ses mere (${dato(g.forsvandt)}).</p>
+        <p class="lille">${g.grund === 'fjernet' ? `Rasmus har fjernet den, fordi den bryder ${g.grundlag === 'lov' ? 'loven' : '<a href="#/om/vilkaar">vilkårene</a>'}${g.regel ? `: <span data-tpdata>${esc(g.regel)}</span>` : ''}.` : GEMT_GRUND[g.grund] || ''}</p>
+        <button type="button" class="knap" data-tpid="pv-gemt-fjern" data-h="gemtFjern" data-v="${esc(g.id)}">Fjern beskeden</button></li>`).join('')}</ul>`;
+  }
   const invitationer = () => api('rpc/mine_invitationer', { method: 'POST', body: {} }).then(r => r || []);
 
   Object.assign(H, {

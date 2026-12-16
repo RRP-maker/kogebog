@@ -2,6 +2,16 @@
 
 Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
 
+## 2.62.0 · Publicér (fase 13)
+- **«Publicér» i «Hvem kan se den?»:** det fjerde valg (ikonet `verden`). Alle med linket (`#/se/<id>`) kan læse opskriften, også uden konto. Den står ikke i lister eller søgninger. Aldrig forvalgt. Trækkes tilbage ved at vælge et andet valg. Ejeren vælger «Vis mit navn» (standard til). Efter publicering vises linket med QR-kode, og «Del linket» står i arket.
+- **Hvem må:** kun ejeren, kun voksne med lov til at dele uden for husstanden, ikke importerede opskrifter (teksten er en andens). Databasen tjekker det (`adgang.vagt_publiceret`). Børn og importerede ser en kort forklaring.
+- **Afgjort af Rasmus 16. dec.:** pause og låst konto skjuler ikke en publiceret opskrift; fjernet (anmeldelse) gør. Gives den videre, forbliver den publiceret. Navnet skjules dog, til den nye ejer vælger, og et barn kan ikke eje en publiceret opskrift (så trækkes den tilbage). Importerede kan ikke publiceres.
+- **Den offentlige side:** opskriften, egne billeder (aldrig billeder fra kilden), navnet hvis ejeren har valgt det. Logget ind: Gem (bogmærke under Opskrifter › Delt med mig), Kopiér til mine (hvis ejeren tillader det) og Anmeld. Uden login: «Log ind for at gemme den» og Anmeld som mail.
+- **Besked, når en gemt opskrift forsvinder** (fjernet af Rasmus, trukket tilbage eller slettet), under Profil › Beskeder med grunden. Ved «fjernet» står reglen, ikke begrundelsen til ejeren (den kan nævne ejeren).
+- **Database (`profiler_16_publicer`, `profiler_16b_publicer_anon`):** kolonnerne `publiceret` og `vis_navn`, tabellen `gemte`, funktionerne `publiceret_vis` (også anon), `gem_publiceret`, `gemte_vis`, en lagerpolitik for billeder til publicerede opskrifter, og `anmeld` og `opskrift_kopier` virker for publicerede. Testmatrix 57 ok. `get_advisors`: kun de kendte advarsler om funktioner.
+- **Tekster:** privatlivsteksten (hvad gemmes, hvem kan se hvad, kort udgave), vilkårene punkt 3, teksten til børn og «Hvem kan se hvad?» under Privatliv. `Om.VERSION` er 2026-12-16, så voksne accepterer igen.
+- **Målt** (skyens Chrome mod en lokal kopi): den offentlige side uden login mod den rigtige database (ikke fundet) og med opfangede svar ved 340, 390 og 1024 px, lyst og mørkt: 0 fund. Arket, Beskeder og listen med opfangede svar (falsk login): ingen nye fund; «Skift» og de to ruder har de samme fund som 2.61.0.
+
 ## 2.61.0 · Sider F: Værkstedet (udkast 2, fase 12)
 - **Forsiden (B):** tre tal øverst (ingredienser til gennemgang, anmeldelser og klager, foreslåede tips), «Venter på dig» med Ingredienser, Anmeldelser og Foreslåede tips (hver med antal) og «Værktøj» med Designer, Private opskrifter og Billeder. Designer og Billeder er flyttet til egne sider (`#/vaerksted/designer`, `#/vaerksted/billeder`) med de samme felter og `data-tpid` som før. Forsiden henter kun det, Rasmus' rolle må læse; et tal, der ikke kunne hentes, står som «–».
 - **Anmeldelser (A):** faner Venter, Afgjort, Klager og Rapport. Hver anmeldelse og klage er en række (billede, titel, grund og tid), der folder sig ud til det hele som før (Afgør, Pålidelig indberetter, Fare for liv, Tvist, Advar, Svar på klagen). Tilmelding, rapporten og hentning af begrundelser ligger under Rapport.

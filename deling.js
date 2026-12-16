@@ -184,9 +184,11 @@ const Deling = (() => {
     catch (e) { console.error(e); return fejlbesked(svarTekst(e, 'Delingen kunne ikke hentes. Prøv igen om lidt.')); }
     const hs = Profil.alleHus(), valgt = new Set(modt.map(m => m.id));
     const andre = modt.filter(m => !v.venner.some(x => x.id === m.id)), importeret = !r.ophav || r.ophav === 'importeret';
-    // Hvem kan se den? A (Sider B): tre trin som valg (Kun mig, husstanden, husstanden og venner). Venner vælges under det tredje. Publicér kommer i fase 13.
-    const nuTrin = r.deles_med_venner || modt.length ? 'venner' : r.husstand_id ? 'hus:' + r.husstand_id : 'privat';
-    const valg = (v, ikon, titel, under) => `<label class="valgk kort" data-tpid="hv-${v === 'privat' || v === 'venner' ? v : 'hus'}"><input type="radio" name="hv-trin" value="${esc(v)}" class="sr"${nuTrin === v ? ' checked' : ''}><span class="okc" aria-hidden="true" data-del>${ik('tjek')}</span>${ik(ikon)}<span class="ret-t"><span>${titel}</span><small>${under}</small></span></label>`;
+    // Hvem kan se den? A (Sider B): tre trin som valg (Kun mig, husstanden, husstanden og venner). Venner vælges under det tredje.
+    // Fase 13 (2.62.0): det fjerde valg «Publicér». Aldrig forvalgt. Kun voksne med lov til at dele ude og kun egne opskrifter (databasen tjekker det også).
+    const kanPubl = v.maa_dele && Profil.erVoksen() && !importeret;
+    const nuTrin = r.publiceret ? 'alle' : r.deles_med_venner || modt.length ? 'venner' : r.husstand_id ? 'hus:' + r.husstand_id : 'privat';
+    const valg = (v, ikon, titel, under) => `<label class="valgk kort" data-tpid="hv-${v === 'privat' || v === 'venner' || v === 'alle' ? v : 'hus'}"><input type="radio" name="hv-trin" value="${esc(v)}" class="sr"${nuTrin === v ? ' checked' : ''}><span class="okc" aria-hidden="true" data-del>${ik('tjek')}</span>${ik(ikon)}<span class="ret-t"><span>${titel}</span><small>${under}</small></span></label>`;
     const vennerHtml = !v.maa_dele ? '' : `<div class="hv-venner" data-tpid="hv-venner">
           ${hs.length > 1 ? `<label for="hv-hus">Husstanden</label><select id="hv-hus" name="hv-hus">${hs.map(h => `<option value="${esc(h.id)}"${r.husstand_id === h.id ? ' selected' : ''}>${esc(h.navn)}</option>`).join('')}<option value=""${r.husstand_id ? '' : ' selected'}>Ingen husstand</option></select>` : ''}
           <fieldset class="kilde-valg"><legend>Venner</legend>
@@ -197,6 +199,11 @@ const Deling = (() => {
             ${andre.map(p => `<label class="skift"><input type="checkbox" name="hv-ven" value="${esc(p.id)}" checked> <span data-tpdata>${esc(p.navn)}</span></label>`).join('')}</fieldset>
             <small>Fjern fluebenet, så kan personen ikke se opskriften mere.</small>` : ''}
         </div>`; // vises kun under «Husstanden og venner» (sættes ind, så motoren giver den nøgler)
+    const alleHtml = `<div class="hv-alle" data-tpid="hv-alle">
+          <p class="lille">Den står ikke i lister eller søgninger. Du kan trække den tilbage når som helst. Det, andre har set eller gemt imens, kan ikke hentes tilbage.</p>
+          <label class="skift" data-tpid="hv-navn"><input type="checkbox" name="hv-navn"${r.vis_navn !== false ? ' checked' : ''}> <span>Vis mit navn på opskriften</span></label>
+          ${r.publiceret ? `<button type="button" class="knap" data-tpid="hv-alle-link" data-h="publiceretLink" data-v="${esc(r.id)}">${ik('link')} Del linket</button>` : ''}
+        </div>`; // vises kun under «Publicér»
     const d = ark(`<h2>Hvem kan se den?</h2>
       <form id="hv-form" novalidate>
         <p class="fejlboks" id="hv-fejl" role="alert" tabindex="-1" hidden></p>
@@ -204,10 +211,13 @@ const Deling = (() => {
           ${valg('privat', 'laas', 'Kun mig', 'Privat')}
           ${hs.map(h => valg('hus:' + h.id, 'hus', `<span data-tpdata>${esc(h.navn)}</span>`, 'Alle i husstanden kan se og tilpasse')).join('')}
           ${v.maa_dele ? valg('venner', 'venner', hs.length ? 'Husstanden og venner' : 'Venner', 'Venner kan kun læse') : ''}
+          ${kanPubl || r.publiceret ? valg('alle', 'verden', 'Publicér', 'Alle med linket kan læse den, også uden konto') : ''}
         </div>
+        ${nuTrin === 'alle' ? alleHtml : ''}
+        ${!kanPubl && !r.publiceret && v.maa_dele ? `<p class="lille">${importeret ? 'Importerede opskrifter kan ikke publiceres, fordi teksten er en andens.' : 'Du kan publicere opskrifter, når du er 15.'}</p>` : ''}
         ${!v.maa_dele ? '<p class="lille">Din forælder skal give lov, før du kan dele uden for husstanden.</p>' : `
         ${nuTrin === 'venner' ? vennerHtml : ''}
-        <label class="skift" data-tpid="hv-kopier"><input type="checkbox" name="hv-kopier"${r.maa_kopieres ? ' checked' : ''}> <span>Venner må kopiere den</span></label>
+        <label class="skift" data-tpid="hv-kopier"><input type="checkbox" name="hv-kopier"${r.maa_kopieres ? ' checked' : ''}> <span id="hv-kopier-t">${nuTrin === 'alle' ? 'Andre må kopiere den' : 'Venner må kopiere den'}</span></label>
         <small>De får deres egen kopi, som de selv ejer.</small>
         <button type="button" class="knap" data-tpid="hv-send" data-h="sendTilPerson">${ik('person')} Send til en person</button>
         <small>Et link, der virker én gang i 14 dage. Personen behøver ikke være din ven eller kunne findes.</small>
@@ -223,12 +233,16 @@ const Deling = (() => {
     // Gemmer valgene. «Send til en person» og «Giv opskriften videre» kalder den først, så intet går tabt, når arket skifter
     d._gem = async knap => {
       boks.hidden = true; knap.disabled = true;
-      const trin = (form.querySelector('input[name=hv-trin]:checked') || {}).value || 'privat', venner = trin === 'venner';
-      const hus = trin.startsWith('hus:') ? trin.slice(4) : venner ? (form.elements['hv-hus'] ? form.elements['hv-hus'].value || null : (hs[0] || {}).id || null) : null;
-      const alle = venner && !!(form.elements['hv-alle'] && form.elements['hv-alle'].checked); // «Kun mig» og en husstand fjerner delingen med venner
+      const trin = (form.querySelector('input[name=hv-trin]:checked') || {}).value || 'privat', publ = trin === 'alle', venner = trin === 'venner';
+      // «Publicér» lader husstand og venner stå. De andre valg trækker publiceringen tilbage
+      const hus = publ ? r.husstand_id || null : trin.startsWith('hus:') ? trin.slice(4) : venner ? (form.elements['hv-hus'] ? form.elements['hv-hus'].value || null : (hs[0] || {}).id || null) : null;
+      const alle = publ ? !!r.deles_med_venner : venner && !!(form.elements['hv-alle'] && form.elements['hv-alle'].checked); // «Kun mig» og en husstand fjerner delingen med venner
       const kopier = !!(form.elements['hv-kopier'] && form.elements['hv-kopier'].checked);
-      const nu = new Set(venner ? [...form.querySelectorAll('input[name=hv-ven]:checked')].map(x => x.value) : []);
+      const nu = publ ? new Set(valgt) : new Set(venner ? [...form.querySelectorAll('input[name=hv-ven]:checked')].map(x => x.value) : []);
       const ret = {};
+      if (publ !== !!r.publiceret) ret.publiceret = publ ? new Date().toISOString() : null; // tidspunktet sættes af databasen
+      const navn = publ && form.elements['hv-navn'] ? form.elements['hv-navn'].checked : r.vis_navn !== false;
+      if (publ && navn !== (r.vis_navn !== false)) ret.vis_navn = navn;
       if (hus !== (r.husstand_id || null)) ret.husstand_id = hus;
       if (v.maa_dele && alle !== !!r.deles_med_venner) ret.deles_med_venner = alle;
       if (v.maa_dele && kopier !== !!r.maa_kopieres) ret.maa_kopieres = kopier;
@@ -240,21 +254,32 @@ const Deling = (() => {
         }
         knap.disabled = false;
         const aendret = Object.keys(ret).length || [...nu].some(p => !valgt.has(p)) || [...valgt].some(p => !nu.has(p));
+        const nyPubl = !!ret.publiceret;
         Object.assign(r, ret); valgt.clear(); nu.forEach(p => valgt.add(p));
-        return { ok: true, aendret };
+        return { ok: true, aendret, nyPubl };
       } catch (err) { console.error(err); knap.disabled = false; boks.textContent = svarTekst(err, 'Delingen blev ikke gemt. Prøv igen om lidt.'); boks.hidden = false; boks.focus(); return { ok: false }; }
     };
-    form.addEventListener('change', e => { if (e.target.name !== 'hv-trin') return; const vv = $('.hv-venner', d); if (e.target.value === 'venner' && !vv && vennerHtml) $('.valgk-gruppe', d).insertAdjacentHTML('afterend', vennerHtml); else if (e.target.value !== 'venner' && vv) vv.remove(); });
+    form.addEventListener('change', e => {
+      if (e.target.name !== 'hv-trin') return;
+      const vv = $('.hv-venner', d), va = $('.hv-alle', d);
+      if (e.target.value === 'venner' && !vv && vennerHtml) $('.valgk-gruppe', d).insertAdjacentHTML('afterend', vennerHtml); else if (e.target.value !== 'venner' && vv) vv.remove();
+      if (e.target.value === 'alle' && !va) $('.valgk-gruppe', d).insertAdjacentHTML('afterend', alleHtml); else if (e.target.value !== 'alle' && va) va.remove();
+      const kt = $('#hv-kopier-t', d); if (kt) kt.textContent = e.target.value === 'alle' ? 'Andre må kopiere den' : 'Venner må kopiere den';
+    });
     form.addEventListener('submit', async e => {
       e.preventDefault();
       const s = await d._gem(e.submitter || $('[type=submit]', form));
-      if (s.ok) { lukArk(); toast('Gemt'); route(); }
+      if (s.ok) { lukArk(); toast(s.nyPubl ? 'Opskriften er publiceret' : 'Gemt'); route(); if (s.nyPubl) publiceretLinkArk(r.id); }
     });
   }
+  // Linket til en publiceret opskrift (#/se/<id>)
+  const publiceretLinkArk = rid => linkArk({ titel: 'Linket til opskriften', url: adresse('#/se/' + rid), delTekst: 'En opskrift fra min kogebog.', qrNavn: 'QR-kode med linket til opskriften',
+    tekst: '<p class="lille">Alle med linket kan læse opskriften, også uden konto. Vælg et andet valg under «Hvem kan se den?» for at trække den tilbage.</p>' });
 
   // Linjen under titlen: hvem kan se opskriften. n: antal personer i opskrift_modtagere (kun ejeren kan læse dem)
   function linje(r, n = 0) {
     if (!mig()) return '';
+    if (r.publiceret) return 'Publiceret. Alle med linket kan læse den.';
     if (r.ejer !== mig()) return Profil.erMedlem(r.husstand_id) ? '' : `Delt med dig af <span data-tpdata>${esc(Profil.navnPaa(r.ejer) || 'en anden')}</span>.`;
     const dele = [r.husstand_id ? `husstanden <span data-tpdata>${esc(Profil.husNavn(r.husstand_id) || 'du ikke er med i mere')}</span>` : '',
       r.deles_med_venner ? 'alle dine venner' : '', n ? (n === 1 ? '1 person mere' : `${n} personer mere`) : ''].filter(Boolean);
@@ -292,6 +317,44 @@ const Deling = (() => {
       <div class="rakke skaerm">${r.maa_kopieres ? `<button class="knap" data-tpid="kopier" data-h="kopierTilMine" data-v="${esc(r.id)}">${ik('plus')} Kopiér til mine</button>` : ''}
         <button class="knap" data-tpid="anmeld" data-h="anmeldDelt" data-v="${esc(r.id)}">${ik('flag')} Anmeld</button></div>`;
     maal._delt = r;
+  }
+
+  // ---------- En publiceret opskrift (#/se/<id>, fase 13, 2.62.0) ----------
+  // Alle med linket kan læse den, også uden konto. publiceret_vis giver kun opskriften, egne billeder og navnet, hvis ejeren har valgt det.
+  // Logget ind: Gem (bogmærke under Opskrifter › Delt med mig), Kopiér til mine (hvis ejeren tillader det) og Anmeld. Uden login: Anmeld er en mail.
+  const offentligHent = rid => api('rpc/publiceret_vis', { method: 'POST', body: { opskrift: rid } }).catch(e => { console.error(e); return null; });
+  async function offentligSide(rid, maal = app, d) {
+    const id = visning, ude = !Konto.aktiv();
+    if (maal === app && !d) henter();
+    if (!d) d = await offentligHent(rid);
+    if (id !== visning) return;
+    const tilb = maal !== app ? rudeLuk() : Ikoner.tilbage(ude ? '#/log-ind' : opskriftFra || '#/opskrifter', 'skaerm');
+    if (!d) { maal.innerHTML = `${tilb}${Profil.forhaand('verden', 'Opskriften kan ikke ses')}<p class="tekst">Den findes ikke, eller den er ikke publiceret mere.</p>`; return; }
+    await Promise.all([Billeder.signer(d.billeder.map(b => b.sti), { stor: true }), Katalog.sikr()]);
+    if (id !== visning) return;
+    let grp; try { grp = ingGrupper(d); } catch (e) { grp = [{ navn: null, ing: (d.ingredienser || []).filter(x => !('g' in x)).map(x => ({ ...x, n: x.t || x.n })) }]; } // kataloget kan mangle uden login
+    const trin = trinAf(d), mail = `mailto:${Om.MAIL}?subject=${enc('Anmeldelse af en opskrift i Kogebogen')}&body=${enc(`Opskrift: ${adresse('#/se/' + d.id)}\nHvad er galt?\n`)}`;
+    const knapper = ude
+      ? `<a class="knap" data-tpid="se-log-ind" href="#/log-ind" data-h="seLogInd" data-v="${esc(d.id)}">${ik('person')} Log ind for at gemme den</a>
+         <a class="knap" data-tpid="anmeld" href="${mail}">${ik('flag')} Anmeld</a>`
+      : d.egen ? `<a class="knap" data-tpid="se-egen" href="#/opskrifter/${esc(d.id)}">${ik('gryde')} Åbn i din kogebog</a>`
+      : `<button class="knap${d.gemt ? ' valgt' : ''}" data-tpid="se-gem" data-h="gemPubl" data-v="${esc(d.id)}" aria-pressed="${!!d.gemt}">${ik(d.gemt ? 'stjerne' : 'stjerne0')} ${d.gemt ? 'Gemt' : 'Gem'}</button>
+         ${d.maa_kopieres ? `<button class="knap" data-tpid="kopier" data-h="kopierTilMine" data-v="${esc(d.id)}">${ik('plus')} Kopiér til mine</button>` : ''}
+         <button class="knap" data-tpid="anmeld" data-h="anmeldDelt" data-v="${esc(d.id)}">${ik('flag')} Anmeld</button>`;
+    maal.innerHTML = `${tilb}
+      <div class="titelrakke opsk-felt" data-tpid="opsk-titel"><h1 data-tpdata>${esc(d.titel)}</h1></div>
+      <p class="lille opsk-felt" data-tpid="opsk-deling">${ik('verden')} ${d.navn ? `Publiceret af <span data-tpdata>${esc(d.navn)}</span>.` : 'Publiceret.'} Alle med linket kan læse den.</p>
+      ${d.beskrivelse ? `<p class="tekst opsk-felt" data-tpid="opsk-beskrivelse" data-tpdata>${esc(d.beskrivelse)}</p>` : ''}
+      ${Billeder.toppen(d.billeder, d.titel)}
+      <section class="opsk-felt" data-tpid="opsk-ingredienser"><h2 class="opsk">Ingredienser</h2>${d.portioner ? `<p class="lille">${d.portioner} ${d.portioner === 1 ? 'portion' : 'portioner'}</p>` : ''}
+        <ul class="ing">${grp.length ? grp.map(g => (g.navn ? `<li class="grp">${esc(g.navn)}</li>` : '') + g.ing.map(i => `<li><span>${esc(visIng(i))}</span></li>`).join('')).join('') : '<li class="lille">Ingen ingredienser.</li>'}</ul></section>
+      <section class="opsk-felt" data-tpid="opsk-trin"><h2 class="opsk">Sådan gør du</h2>
+        ${trin.length ? trinGrupper(trin).map(g => `${g.navn ? `<h3 class="trin-over">${esc(g.navn)}</h3>` : ''}<ol class="trin" style="counter-reset: trin ${g.trin[0].i}">${g.trin.map(t => `<li>${esc(t.t)}${
+          t.del.length ? `<ul class="deltrin">${t.del.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${Billeder.trinHtml(d.billeder, t.i)}</li>`).join('')}</ol>`).join('') : '<p class="lille">Der er ingen trin.</p>'}</section>
+      ${d.noter ? `<section class="opsk-felt" data-tpid="opsk-noter"><h2 class="opsk">Noter</h2><p class="tekst" data-tpdata>${esc(d.noter)}</p></section>` : ''}
+      <div class="rakke skaerm">${knapper}</div>
+      <p class="lille">Fra Kogebogen, en gratis app uden reklamer. <a href="#/om/privatliv">Privatliv</a> · <a href="#/om/vilkaar">Vilkår</a></p>`;
+    maal._delt = { ...d, ejer: null }; // Kopiér til mine og Anmeld finder titlen her
   }
 
   // «Kopiér til mine»: kopien lægges i en af ens husstande eller er privat
@@ -412,8 +475,26 @@ const Deling = (() => {
     },
     kopierTilMine(el) { kopierArk(el.dataset.v, (S && S.r && S.r.id === el.dataset.v ? S.r : (el.closest('#app, .rude-indhold') || {})._delt || {}).titel || 'Opskriften'); },
     anmeldDelt(el) { const r = (el.closest('#app, .rude-indhold') || {})._delt; if (r) Anmeld.ark(Anmeld.valgFor(r, [])); },
-    hvemKanSe() { if (S && S.r) hvemArk(S.r); }
+    hvemKanSe() { if (S && S.r) hvemArk(S.r); },
+    publiceretLink(el) { publiceretLinkArk(el.dataset.v); },
+    seLogInd(el) { lager.gem('ventendeLink', '#/se/' + el.dataset.v); }, // efter log ind kommer man tilbage til opskriften
+    async gemPubl(el) {
+      const ja = el.getAttribute('aria-pressed') !== 'true'; el.disabled = true;
+      try {
+        await api('rpc/gem_publiceret', { method: 'POST', body: { opskrift: el.dataset.v, ja } });
+        el.setAttribute('aria-pressed', ja); el.classList.toggle('valgt', ja); el.innerHTML = `${ik(ja ? 'stjerne' : 'stjerne0')} ${ja ? 'Gemt' : 'Gem'}`;
+        toast(ja ? 'Gemt under Opskrifter › Delt med mig' : 'Fjernet fra dine gemte');
+      } catch (e) { console.error(e); fejlbesked(svarTekst(e, 'Det blev ikke gemt. Prøv igen om lidt.')); }
+      el.disabled = false;
+    },
+    async gemtFjern(el) { // en besked om en gemt opskrift, der ikke er publiceret mere
+      el.disabled = true;
+      try { await api(`gemte?id=eq.${enc(el.dataset.v)}`, { method: 'DELETE' }); const k = el.closest('li, .kort'); if (k) k.remove(); toast('Beskeden er fjernet'); }
+      catch (e) { console.error(e); el.disabled = false; fejlbesked(svarTekst(e, 'Beskeden blev ikke fjernet. Prøv igen om lidt.')); }
+    }
   });
 
-  return { venner, landing, linkArk, linje, delte, begraenset, begraensetSide, svarTekst, hentVenner, personSide, husk: p => fundne.set(p.id, p) }; // husk: en person fundet i Opskrifternes søgning kan åbnes
+  // Mine gemte publicerede opskrifter (aktive og forsvundne)
+  const gemte = () => api('rpc/gemte_vis', { method: 'POST', body: {} }).catch(e => { console.error(e); return []; });
+  return { venner, landing, linkArk, linje, delte, begraenset, begraensetSide, offentligSide, offentligHent, gemte, svarTekst, hentVenner, personSide, husk: p => fundne.set(p.id, p) }; // husk: en person fundet i Opskrifternes søgning kan åbnes
 })();
