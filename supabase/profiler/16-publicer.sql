@@ -164,3 +164,13 @@ end $p$;
 revoke execute on function public.gem_publiceret(uuid, boolean) from anon;
 revoke execute on function public.gemte_vis() from anon;
 revoke all on table public.gemte from anon;
+
+-- Migration profiler_16c_gemte_eksport: gemte kommer med i «Hent dine data» (min_eksport). Sletning: gemte følger profilen (on delete cascade fra slet_data).
+do $p$
+declare d text := pg_get_functiondef('public.min_eksport()'::regprocedure);
+  a text := $a$    'aktiv_i_maaned', (select coalesce(jsonb_agg(x.maaned), '[]'::jsonb) from adgang.aktive x where x.profil_id = m)$a$;
+begin
+  if position(a in d) = 0 then raise exception 'min_eksport: linjen findes ikke'; end if;
+  execute replace(d, a, $b$    'gemte_opskrifter', (select coalesce(jsonb_agg(to_jsonb(g) - 'profil_id' order by g.gemt), '[]'::jsonb) from public.gemte g where g.profil_id = m),
+$b$ || a);
+end $p$;
