@@ -6,13 +6,13 @@ const ClaudeEkstra = (() => {
   const side = ({ tilbage, titel, tekst1, husk, pre, kopierH, gemH, gemTekst, plads, ekstra = '', udenEgen = false }) => {
     app.innerHTML = `${Ikoner.tilbage(tilbage)}<h1>${esc(titel)}</h1>
       <ol class="trin vejledning">
-        <li>${tekst1}
+        <li><p>${tekst1}</p>
           ${udenEgen ? '' : `<textarea id="egen" data-tpid="egen-tekst" rows="5" data-husk="${husk}" placeholder="Skriv her" aria-label="Din besked"></textarea>
           ${felter(pre + '-egen', 'egen')}`}
           <button class="knap hoved stor formknap" data-tpid="${pre}-kopier" data-h="${kopierH}">${ik('gnist')} Kopiér besked</button></li>
-        <li>Åbn Claude, og sæt beskeden ind, hvis feltet er tomt.
+        <li><p>Åbn Claude, og sæt beskeden ind, hvis feltet er tomt.</p>
           <div class="rakke venstre"><a class="knap stor" data-tpid="aabn-claude" id="aabnClaude" href="https://claude.ai/new" target="_blank" rel="noopener">Åbn Claude ›</a></div></li>
-        <li>Kopiér Claudes svar, og sæt det ind her:
+        <li><p>Kopiér Claudes svar, og sæt det ind her:</p>
           <textarea id="claudesvar" data-tpid="claude-svar" rows="7" data-husk="${husk}Svar" placeholder="${plads}" aria-label="Claudes svar"></textarea>
           ${felter(pre + '-svar', 'claudesvar')}</li>
       </ol>

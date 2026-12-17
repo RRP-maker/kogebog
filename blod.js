@@ -203,7 +203,8 @@ const Blod = (() => {
       // linjerne (i et gitter eller en ombrudt række) tages oppefra, og det, en linje vokser, skubber de næste ned.
       // En række, der ikke ombrydes, er én linje (2.56.0: før fik hvert barn sin egen, og en tæller blev lagt i trappe).
       const lin = [];
-      born.map((b, i) => i).sort((a, b) => rk[a].top - rk[b].top).forEach(i => { const l = lin.find(L => !linjer || Math.abs(rk[L[0]].top - rk[i].top) < 2); if (l) l.push(i); else lin.push([i]); });
+      const mt = born.map(([, cc]) => rk.length && parseFloat(cc.marginTop) || 0), kt = i => rk[i].top - mt[i]; // linjen findes ud fra kanten med margen (to ruder: listen har -16 px og står i samme linje som opskriften)
+      born.map((b, i) => i).sort((a, b) => kt(a) - kt(b)).forEach(i => { const l = lin.find(L => !linjer || Math.abs(kt(L[0]) - kt(i)) < 2); if (l) l.push(i); else lin.push([i]); });
       let A = 0;
       for (const L of lin) {
         const top = linjer ? Math.min(...L.map(i => rk[i].top)) : indTop, SL = S + A;
@@ -219,7 +220,7 @@ const Blod = (() => {
           } else {
             const dd = mod(O - (rc.top + scrollY - ty(c) + SL), T), strakt = /stretch|normal/.test(cc.alignSelf === 'auto' ? cs.alignItems : cc.alignSelf) && rc.height >= r.height - 1;
             if (!strakt && dd > .25 && dd < T - .25) { d = dd; skriv.push([c, 'ra', off + d]); } // et udstrakt barn følger rækken
-            if (sc === 'kol' || sc === 'boks') g = walk(c, SL + d, false, O, linje);
+            if (sc === 'kol' || sc === 'boks') g = walk(c, SL + d, sc === 'kol' && fri && !pyntet(cc), O, linje); // en upyntet kolonne (fx opskriften i to ruder) har fri tekst på linjerne
             else if (sc === 'raekke') g = rad(c, cc, rc, SL + d, O, linje, fri && !pyntet(cc));
             if (sc !== 'kol') { const h = rc.height + g, hr = op(h, T); if (hr - h > .5 && !c.matches('svg, img')) { skriv.push([c, 'h', hr]); g += hr - h; } }
             const w = rc.width, wr = op(w, T);

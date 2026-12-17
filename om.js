@@ -258,7 +258,7 @@ const Om = (() => {
         ${raekke('Pause for klager uden grund', p.grundloese_klager)}
       </tbody></table>
       <p class="lille">Afgørelserne gemmes i det format, som EU's gennemsigtighedsdatabase bruger. De sendes ikke dertil, fordi tilmeldingen er lukket for små tjenester som Kogebogen.</p>
-      <button type="button" class="knap" data-tpid="gs-csv" id="gs-csv">${ik('hent')} Hent rapporten (CSV i en zip-fil)</button>`;
+      <button type="button" class="knap" data-tpid="gs-csv" id="gs-csv">${ik('hent')} Hent som CSV (zip)</button>`;
     $('#gs-aar').addEventListener('change', e => gennemsigtighed(Number(e.target.value)));
     $('#gs-csv').addEventListener('click', () => csv(g));
   }

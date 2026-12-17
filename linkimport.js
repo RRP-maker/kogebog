@@ -66,19 +66,19 @@ const LinkImport = (() => {
     const gemt = lager.hent('linksFaerdig', []).length;
     app.innerHTML = `${Ikoner.tilbage('#/opskrifter')}<h1>Importér opskrift</h1>
       <ol class="trin vejledning">
-        <li>Sæt et link ind, sæt teksten fra en side ind, eller skriv opskriften selv. Har du flere links, så skriv ét på hver linje.
+        <li><p>Sæt et link ind, sæt teksten fra en side ind, eller skriv opskriften selv. Har du flere links, så skriv ét på hver linje.</p>
           <textarea id="imp" data-tpid="importer-tekst" rows="6" data-husk="importTekst" placeholder="https://… eller din opskrift" aria-label="Link eller opskrift"></textarea>
           ${feltKnapper('importer', 'imp')}
           <p class="lille">Skriver du selv? Navnet øverst. Så «Ingredienser» med én på hver linje, og «Sådan gør du» med trinnene.</p>
           <p class="lille">Har du opskriften i en fil? Word, PDF, tekst, mail eller en gemt hjemmeside. Tryk på «Vælg fil».</p>
           <div class="rakke venstre"><button type="button" class="knap" data-tpid="importer-fil" data-h="vaelgFil">Vælg fil</button></div>
           <input type="file" id="imp-fil" hidden accept=".txt,.md,.html,.htm,.eml,.json,.csv,.tsv,.rtf,.docx,.pdf,text/plain,text/html,application/pdf,message/rfc822,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></li>
-        <li>${Profil.husVaelger('imp-hus', 'Gem opskrifterne i husstanden')}Tryk på Importér. Links henter jeg fra nettet, også fra TikTok, Instagram og Facebook, når opskriften står i teksten under opslaget. Hold siden åben imens.
+        <li>${Profil.husVaelger('imp-hus', 'Gem opskrifterne i husstanden')}<p>Tryk på Importér. Links henter jeg fra nettet, også fra TikTok, Instagram og Facebook, når opskriften står i teksten under opslaget. Hold siden åben imens.</p>
           <div class="rakke venstre">
             <button class="knap hoved stor" data-tpid="importer-start" data-h="startLinks">${ik('gryde')} Importér</button>
             <button class="knap stor" data-tpid="importer-stop" data-h="stopLinks" hidden>Stop</button>
           </div></li>
-        <li>Her kan du følge med:
+        <li><p>Her kan du følge med:</p>
           <p class="tekst-m" data-tpid="importer-status" id="status">Intet er startet endnu.</p>
           <div class="felt felt-s importbar" role="progressbar" aria-label="Fremdrift" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="barfyld"></i></div>
           <div id="fejlomraade"></div></li>

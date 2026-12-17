@@ -585,14 +585,14 @@ ${linjer.join('\n')}
       app.innerHTML = `${top}
       <p class="lille">Til at lægge dubletter sammen og flytte ord som «finthakket» fra navnet. Intet gemmes, før du har set ændringerne.</p>
       <ol class="trin vejledning">
-        <li>Kopiér listen over ingredienser, og giv den til Claude.
+        <li><p>Kopiér listen over ingredienser, og giv den til Claude.</p>
           <div class="rakke iv-knapper"><button type="button" class="knap mini" data-tpid="iv-kopier" data-h="ivKopier">${ik('gnist')} Kopiér listen</button>
             <a class="knap mini" data-tpid="iv-aabn" href="https://claude.ai/new" target="_blank" rel="noopener">Åbn Claude</a></div></li>
-        <li>Kopiér Claudes svar, og sæt det ind her:
+        <li><p>Kopiér Claudes svar, og sæt det ind her:</p>
           <textarea id="ivsvar" class="felt-s" rows="1" data-husk="ivSvar" placeholder='{ "ingredienser": [ … ] }' aria-label="Claudes rettelser"></textarea>
           <div class="felt-knapper"><button type="button" class="knap mini" data-tpid="iv-saet" data-h="saetInd" data-v="ivsvar">Sæt ind</button>
             <span class="hoejre">${Ikoner.rund('fortryd', 'Fortryd', 'data-tpid="iv-fortryd" data-h="fortrydRyd" data-v="ivsvar" hidden')}<button type="button" class="knap mini slet" data-tpid="iv-ryd" data-h="rydFelt" data-v="ivsvar">Ryd</button></span></div></li>
-        <li>Se, hvad der bliver ændret. Intet gemmes endnu.
+        <li><p>Se, hvad der bliver ændret. Intet gemmes endnu.</p>
           <div class="rakke iv-knapper"><button type="button" class="knap mini hoved" data-tpid="iv-vis" data-h="ivVis">Vis ændringerne</button></div></li>
       </ol>
       <div id="iv-fejl"></div>

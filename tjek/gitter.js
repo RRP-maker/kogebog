@@ -3,9 +3,9 @@
 // Regler (tolerance 0,6 px, grundlinje 1,5 px):
 //   linje       fri tekst (uden for kort, felter og knapper): første og sidste linjes grundlinje står på en baggrundslinje
 //   trin        kasser (pyntede flader, felter, knapper, billeder): top, venstre kant og højde i hele trin (8 px), regnet fra linjerne og kolonnens venstre kant
-//   overlap     to elementer, der ikke er inden i hinanden, ligger oven på hinanden
+//   overlap     to elementer, der ikke er inden i hinanden, ligger oven på hinanden (ikke et åbent ark over siden bag det)
 //   skaerm      noget går ud over skærmen (vandret), uden for en række, der scrolles
-//   tryk        tryk-mål under 44 × 44 px (inkl. ::after-flader). Links inde i løbende tekst er undtaget
+//   tryk        tryk-mål under 44 × 44 px (inkl. ::after-flader). Links og begreber inde i løbende tekst er undtaget (WCAG 2.5.8)
 //   trykoverlap to tryk-flader overlapper
 //   noegle      et element, Designer ikke kan vælge (ingen data-flyt eller data-bn, ikke en del af et andet element). Fra fase 3 har også data en nøgle
 // Gitter.tjek({ trin: 8 }) giver { tal: { linje: n, ... }, fund: [{ type, hvor, tekst, v }] }. Gitter.sidst() giver de samme fund med elementet (Designers «Vis afvigelser»).
@@ -56,7 +56,7 @@ const Gitter = (() => {
         if (x.matches(SKIP) || (el.tagName === 'DETAILS' && !el.open && x.tagName !== 'SUMMARY')) continue; // en lukket details viser kun sin summary
         const cs = getComputedStyle(x); if (!synlig(x, cs)) continue;
         const r = x.getBoundingClientRect(), fri = cs.position === 'fixed' || cs.position === 'sticky';
-        if (x.matches(TRYK) && !(x.matches('a') && x.parentElement && tekstNoder(x.parentElement) && /^inline$/.test(cs.display))) trykEl.push(x);
+        if (x.matches(TRYK) && !(x.parentElement && tekstNoder(x.parentElement) && (x.matches('a') ? /^inline$/ : x.matches('button.begreb') ? /^inline/ : /^$/).test(cs.display))) trykEl.push(x); // et ord i en sætning (link eller begreb) er undtaget
         const kontrol = x.matches(KONTROL), inline = /^inline$/.test(cs.display), pcs = x.parentElement && getComputedStyle(x.parentElement);
         const iTekst = /^inline/.test(cs.display) && x.parentElement && (tekstNoder(x.parentElement) || /^inline$/.test(pcs.display)); // en del af en tekst
         if (inline || iTekst || (iKasse && x.matches('svg, img') && !x.matches('.ikon-fri'))) { if (!kontrol) gaa(x, iKasse, rod); continue; } // ikoner inde i en kasse er dele af den
@@ -87,7 +87,7 @@ const Gitter = (() => {
     const kasser = elementer.map(x => { const r = x.getBoundingClientRect(); return [x, { l: r.left, t: r.top, r: r.right, b: r.bottom }]; });
     for (let i = 0; i < kasser.length; i++) for (let j = i + 1; j < kasser.length; j++) {
       const [a, ra] = kasser[i], [b, rb] = kasser[j];
-      if (a.contains(b) || b.contains(a) || !ind(ra, rb)) continue;
+      if (a.contains(b) || b.contains(a) || !ind(ra, rb) || (!!a.closest('#ark') !== !!b.closest('#ark'))) continue; // et åbent ark står over en skærm bag siden
       ny('overlap', b, 'over ' + hvor(a));
     }
     // tryk-mål
@@ -95,7 +95,7 @@ const Gitter = (() => {
     for (const [x, f] of flader) if (Math.min(f.r - f.l, f.b - f.t) < 44 - .5) ny('tryk', x, `${(f.r - f.l).toFixed(0)} × ${(f.b - f.t).toFixed(0)}`);
     for (let i = 0; i < flader.length; i++) for (let j = i + 1; j < flader.length; j++) {
       const [a, fa] = flader[i], [b, fb] = flader[j];
-      if (a.contains(b) || b.contains(a) || !ind(fa, fb)) continue;
+      if (a.contains(b) || b.contains(a) || !ind(fa, fb) || (!!a.closest('#ark') !== !!b.closest('#ark'))) continue;
       ny('trykoverlap', b, 'med ' + hvor(a));
     }
     return { tal, fund };

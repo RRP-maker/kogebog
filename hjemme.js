@@ -277,11 +277,11 @@ Hvis jeg glemmer billederne, så bed mig om at tage dem.`;
     const d = ark(`<h2>Tilføj med Claude</h2>
       <small>Tag billeder af dit køleskab og dine skabe. Claude laver en liste, som du sætter ind her.</small>
       <ol class="trin vejledning">
-        <li>Åbn Claude. Beskeden står klar.
+        <li><p>Åbn Claude. Beskeden står klar.</p>
           <div class="rakke venstre"><a class="knap mini" data-tpid="hjc-aabn" href="https://claude.ai/new?q=${q}" target="_blank" rel="noopener">Åbn Claude ›</a>
           <button type="button" class="knap mini" data-tpid="hjc-kopier" data-h="hjcKopier">Kopiér besked</button></div></li>
         <li>Tag billeder af køleskab, fryser og skabe, og sæt dem på hos Claude. Står feltet tomt, så sæt beskeden ind.</li>
-        <li>Kopiér Claudes svar, og sæt det ind her:
+        <li><p>Kopiér Claudes svar, og sæt det ind her:</p>
           <textarea id="hjcsvar" class="felt-s" rows="1" data-husk="hjcSvar" placeholder='[ { "navn": "gulerødder" } ]' aria-label="Claudes svar"></textarea>
           <div class="felt-knapper"><button type="button" class="knap mini" data-tpid="hjc-saet" data-h="saetInd" data-v="hjcsvar">Sæt ind</button></div></li>
       </ol>
