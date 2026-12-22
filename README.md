@@ -20,7 +20,7 @@ En delt kogebog som statisk web app: opskrifter og tips i et kladdehæfte, med h
 | `hjemme.js` | Listen «Hvad har du derhjemme?» på siden Hvad kan jeg lave? (SQL i `hjemme.sql`) |
 | `sw.js`, `manifest.webmanifest` | Installér på hjemmeskærm, læs uden internet |
 
-Tabeller: `opskrifter` (med `koekken`), `tips`, `favoritter`, `stjerner`, `madplan` (én række med valg og plan). Alle har åben læse- og skriveadgang.
+Databasen er låst: alle tabeller har adgangsregler, og appen kræver login. Uden login kan man kun læse layout, farver og ingredienskataloget og se en publiceret opskrift på dens eget link. SQL ligger i `supabase/`, og reglerne for kode og database står i `CLAUDE.md` og `docs/regler/`.
 
 **Format i databasen (ingen ekstra kolonner):**
 - `opskrifter.ingredienser` er en liste. `{ "g": "Sovs" }` er en overskrift, resten er `{ m, e, n }`.
@@ -28,18 +28,7 @@ Tabeller: `opskrifter` (med `koekken`), `tips`, `favoritter`, `stjerner`, `madpl
 
 ## Tilpas siden
 
-Tabellen `tilpasning` gemmer rettede tekster, størrelser og farver. Opret den i Supabase (SQL Editor):
-
-```sql
-create table tilpasning (noegle text primary key, tekst text, stoerrelse numeric, farve text, baggrund text);
-alter table tilpasning enable row level security;
-create policy "aaben" on tilpasning for all using (true) with check (true);
-alter table tilpasning add column skjult boolean;
-alter table tilpasning add column pos text; -- feltets plads, «dx,dy»
-alter table tilpasning add column felt text; -- feltets størrelse: s, m eller l
-alter table tilpasning add column laast boolean; -- feltet er låst
-alter table tilpasning add column ikkeflyt boolean; -- feltet kan ikke flyttes
-```
+Tabellen `tilpasning` gemmer ændringer fra Designer: tekster, størrelser, farver og pladser. Alle kan læse dem, men kun rollen «udvikler» kan ændre dem.
 
 ## Kilder og licens
 Mange af ingrediensnavnene stammer fra DTU Fødevareinstituttet, *Fødevaredatabasen (Frida)*, version 6.1, https://frida.fooddata.dk, udgivet under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.da). Navnene er ændret (tilstande som «rå» er fjernet, og navnene er sat i ental, sorteret i egne kategorier). Se `supabase/dtu-ingredienser.json` og `supabase/dtu-tvivl.json`.

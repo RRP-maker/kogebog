@@ -1,6 +1,6 @@
 # Ændringer i Kogebog
 
-Nyeste øverst. Hver version har et git-tag (`v1.1.0` osv.). Beslutninger skrives under versionen.
+Nyeste øverst. Hver version har sit eget commit. Beslutninger skrives under versionen.
 
 ## 2.62.1 · Slutmåling (fase 14)
 - **Målt** med det nye `tjek/maal.py` (skyens Chrome, testkontoen, skrivninger opfanget, reduceret bevægelse): 50 sider med login og 4 uden, ved 340, 390, 430, 744, 820 og 1024 px, mørkt tema ved 390 og 1024 og stor tekst (150 % zoom på 390 px = 260 CSS-px). Før (live 2.62.0): 96-123 fund pr. bredde og 216 ved stor tekst, heraf 36-48 på Værkstedets Designer-side og 13-26 fra arket «Nye vilkår» over forsiden. Efter: 0 fund på alle sider undtagen Designer-siden (én farveprøve 4 px fra trinnet, og to chips uden for skærmen ved 260 px). To ruder i mørkt tema gav én gang 46 fund midt i et sideskift; målt igen: 0. Ingen konsolfejl.
