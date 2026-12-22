@@ -2,6 +2,13 @@
 
 Nyeste øverst. Hver version har sit eget commit. Beslutninger skrives under versionen.
 
+## Natlig kopi af databasen (22. dec. 2026, ingen ny appversion)
+- **Hver nat** gemmes alle Kogebogens tabeller i det låste skema `kopier` i samme database (`supabase/profiler/17-natlig-kopi.sql`, migration `profiler_17_natlig_kopi`). Kopier slettes, før de er 7 dage gamle. Ingen eksisterende tabeller er ændret.
+- **Tjekket:** første kopi 44 tabeller og 1.833 rækker. Det planlagte job er set køre af sig selv (flyttet midlertidigt til dagtid og sat tilbage). `opskrifter` gendannet til en midlertidig tabel: 50 af 50, ingen forskelle. Appens offentlige nøgle bliver afvist udefra. Testmatrix 17: 41 ok, 16: 57 ok. `get_advisors`: kun to nye INFO-fund (RLS uden politik på kopierne, med vilje).
+- **Plads:** ca. 2,9 MB pr. kopi, omkring 45 MB for hele databasen med en uges kopier. Grænsen er 500 MB. Over 350 MB tages ingen kopi, så kopierne ikke kan låse appen.
+- **Beslutning:** login (mail og adgangskoder) kopieres ikke, så en slettet konto kan ikke gendannes herfra. Billedfiler er heller ikke med. Kopierne er ikke med i `min_eksport()` og `slet_data()`, fordi de udløber af sig selv.
+- **Ikke gjort endnu:** privatlivsteksten i `om.js` siger stadig 30 dage. Den nye tekst venter på Rasmus' ja.
+
 ## 2.62.1 · Slutmåling (fase 14)
 - **Målt** med det nye `tjek/maal.py` (skyens Chrome, testkontoen, skrivninger opfanget, reduceret bevægelse): 50 sider med login og 4 uden, ved 340, 390, 430, 744, 820 og 1024 px, mørkt tema ved 390 og 1024 og stor tekst (150 % zoom på 390 px = 260 CSS-px). Før (live 2.62.0): 96-123 fund pr. bredde og 216 ved stor tekst, heraf 36-48 på Værkstedets Designer-side og 13-26 fra arket «Nye vilkår» over forsiden. Efter: 0 fund på alle sider undtagen Designer-siden (én farveprøve 4 px fra trinnet, og to chips uden for skærmen ved 260 px). To ruder i mørkt tema gav én gang 46 fund midt i et sideskift; målt igen: 0. Ingen konsolfejl.
 - **To ruder (iPad og Mac):** opskriften til højre stod 4 px ved siden af trinnet, og dens tekst stod ikke på linjerne (15 fund). Motoren finder nu en linje i et gitter ud fra kanten med margen (listen har -16 px) og lægger fri tekst på linjerne i en upyntet kolonne. Luk og Fuld skærm står på trinnet (ingen -6 px).
